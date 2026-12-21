@@ -1,10 +1,10 @@
 # One Take Harness
 
-**Write music worth hearing again.** When composing, give more time and thought to developing the piece, shaping each part and choosing sounds than to mixing and mastering.
+**Write music worth hearing again.** What makes you want to play it again? Improvise while the idea is still open. Give the writing, playing and sounds more time than the mix and master.
 
-Read the entire tool guide below before working. For a new piece also read [Musical taste](TASTE.md) and [Production pipeline](WORKFLOW.md) in full, then follow the pipeline in order. Before brainstorming run `python3 kit/inspire.py`. For edits use the relevant stages and preserve everything outside the request.
+Read the entire tool guide below before working. For a new piece also read [Musical taste](TASTE.md) and [Production pipeline](WORKFLOW.md) in full, then follow the pipeline in order. For edits use the relevant stages and preserve everything outside the request.
 
-The user's brief comes first. The guide explains capabilities. Choose the writing method, form, instrumentation and processing yourself. Use Python freely. Open linked manuals for details as needed.
+Follow the user's brief. Everything it leaves open is yours to invent. Use Python freely.
 
 ## How to judge sound
 

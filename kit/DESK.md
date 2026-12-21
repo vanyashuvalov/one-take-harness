@@ -9,11 +9,11 @@ One musical clock. Positions and lengths use quarter-note beats from zero. Audio
 ```python
 from desk import Song, Clip, voice, mix
 
-song = Song(120, key="D minor")
-rim = Clip("rim", hit_path, "x... ..x.")
-line = Clip("lead", voice(note_path, root=60), "1 - #7 . 3+5 . Eb4 .", step=.5)
+song = Song(tempo, key=tonality)
+rim = Clip("rim", hit_path, rhythm)
+line = Clip("lead", voice(note_path, root=recorded_pitch), phrase, step=step)
 song.scene(rim, line, bars=2)
-song.scene(rim.change(pattern="..x. x..."), line, at=song.bar(2), key="E major")
+song.scene(rim.change(pattern=variation), line, at=song.bar(2), key=local_key)
 print(song.view(2))
 audio = mix(song, 0, song.bar(3))
 ```
@@ -37,7 +37,7 @@ from desk import take, previews
 
 song.hits("drums", hit_path, positions, align=True)
 song.phrase("bass", bass_voice, [(0, "1", .5), (.76, "b2", .25), (1, 38, .5)], octave=2)
-song.loop("break", loop_path, source_bpm=165, repeats=2)
+song.loop("break", loop_path, source_bpm=loop_tempo, repeats=2)
 print(song.check(mono=["bass", "break"]))
 other = take(song, "bass", other_voice)
 files = previews("takes-01", {"first": mix(song, 0, end), "second": mix(other, 0, end)})

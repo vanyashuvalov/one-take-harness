@@ -2,20 +2,22 @@
 
 For new music follow these stages in order. Revisit decisions freely. Keep short evidence in the sketch. Disclose unavailable material or checks. Never invent a listening result.
 
-## 1. Find a distinctive idea
+## 1. Open the brief
 
-Read [Musical taste](TASTE.md). Run `python3 kit/inspire.py` once without arguments before brainstorming. Save the words. Explore associations while preserving the brief. Sketch the audible idea in a sentence. You can discard the words and revise the idea.
+Read [Musical taste](TASTE.md). What about the request makes you curious? Keep the user's choices intact. Leave room to discover the piece as you play.
 
 ## 2. Research the brief before composing
 
 - **Lineage.** Trace the relevant scene, era and producers. Compare a neighboring style. Identify what distinguishes the rhythm, bass, phrasing or sound in recordings.
 - **Audio.** Start with every supplied reference. Reach at least three distinct recordings using permitted sources. Hear representative clips through [native audio](EAR.md#audio-input) when available. Keep a link or ID, timestamp and interaction between parts for each. Compare a repeat or transition. For reconstructions use [pitch comparison](reference/tools.md) before scoring and on the aligned draft. Check octaves, source tuning and competing voices.
 - **Technique.** Seek practical demonstrations on YouTube, TikTok or producer channels. Use the [video tool](reference/tools.md#practical-evidence) on supplied tutorials first. Check relevant passages with audio and frames where accessible. Distinguish watching, listening and reading.
-- **Sources.** Describe the playing gesture and tone. When the sound depends on a scene or instrument, search the web directly for relevant kits or recordings before committing. Open a promising publisher page and inspect the material. Use `s.box.packs` and `s.box.pack` to browse, `s.box.find` and `s.box.pick` for individual hits and instruments. One kit across many results or a blocked download calls for another source. Respect fixed user sources. Use public terms and verify rights and credits. Reference access alone grants no sampling rights.
+- **Sources.** Explore sounds for the gesture you imagine. A recording can suggest a new gesture too. When the sound depends on a scene or instrument, search the web directly for relevant kits or recordings before committing. Open a promising publisher page and inspect the material. Use `box.packs` and `box.pack` to browse, `box.find` and `box.pick` for individual hits and instruments. One kit across many results or a blocked download calls for another source. Respect fixed user sources. Use public terms and verify rights and credits. Reference access alone grants no sampling rights.
 
 ## 3. Play and compare
 
-Use [Session](SESSION.md). For pitched parts including bass, favor sampled one-shots or multisamples. Use synthesis or a hybrid when it suits the sound. Design percussion freely. A hit or melody can use one source or several independent layers. Choose direct playing, reusable phrases or both. Before writing a helper, check the tool guide for the operation.
+Give yourself room to improvise in [Session](SESSION.md). Try genuinely different musical ideas in sound before settling on a direction. What does the recording make you want to play? Let its attack, movement or decay reshape a phrase if the result excites you. Keep the take you want to build on. Leave the sketches playable so you can come back to them.
+
+For pitched parts including bass, favor sampled one-shots or multisamples. Use synthesis or a hybrid when it suits the sound. Design percussion freely. A hit or melody can use one source or several independent layers. Choose direct playing, reusable phrases or both. Before writing a helper, check the tool guide for the operation.
 
 Imagine how the instrument should behave in this phrase. Compare character, articulation and movement against the surrounding parts. Consider how repetition, pitch changes, layering or processing might change what you like about a sound.
 

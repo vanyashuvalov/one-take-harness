@@ -7,17 +7,17 @@ from desk import Song, voice, chain
 from rack import Rack
 from pedalboard import Delay
 
-song = Song(110, key="F minor")
+song = Song(tempo, key=tonality)
 rack = Rack(song)
 drum = rack.add("rim", hit_path, align=True)
 keys = rack.add("keys", voice(note_path, root=60))
-song.scene(drum.clip("x..."), keys.clip("1 - 3 ."), bars=4)
-print(rack.view(bar=0, bars=4))
+song.scene(drum.clip(rhythm), keys.clip(phrase), bars=length)
+print(rack.view(bar=0, bars=length))
 print(rack["keys"].settings())
 keys.patch(voice, path=note_path, root=60, release=.1)
 keys.tweak(release=.25).set(gain_db=-2, pan=.1)
 keys.fx("echo", chain(Delay(delay_seconds=.3, mix=.15)))
-audio = rack.render(end=song.bar(4))
+audio = rack.render(end=song.bar(length))
 ```
 
 Names, paths and musical values are session inputs. `view` counts starts, including each note of a chord. It does not measure loudness or sustain.

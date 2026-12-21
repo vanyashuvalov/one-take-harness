@@ -1,10 +1,10 @@
 # One Take Harness
 
-**Write music worth hearing again.** When composing, give more time and thought to developing the piece, shaping each part and choosing sounds than to mixing and mastering.
+**Write music worth hearing again.** What makes you want to play it again? Improvise while the idea is still open. Give the writing, playing and sounds more time than the mix and master.
 
-Read the entire tool guide below before working. For a new piece also read [Musical taste](kit/TASTE.md) and [Production pipeline](kit/WORKFLOW.md) in full, then follow the pipeline in order. Before brainstorming run `python3 kit/inspire.py`. For edits use the relevant stages and preserve everything outside the request.
+Read the entire tool guide below before working. For a new piece also read [Musical taste](kit/TASTE.md) and [Production pipeline](kit/WORKFLOW.md) in full, then follow the pipeline in order. For edits use the relevant stages and preserve everything outside the request.
 
-The user's brief comes first. The guide explains capabilities. Choose the writing method, form, instrumentation and processing yourself. Use Python freely. Open linked manuals for details as needed.
+Follow the user's brief. Everything it leaves open is yours to invent. Use Python freely.
 
 ## How to judge sound
 
@@ -23,8 +23,8 @@ Before choosing, bring full cards and legible plots into context. For comparison
 
 ### Find and play
 
-- Sound Box automatically analyzes imported sounds. Cards show spectral balance, attack, decay, resonances and stereo. On short sounds, `motion` and `texture~` suggest how tonal and noise-like components change over time. Compare these cues when native audio is unavailable.
-- [Session](kit/SESSION.md) · `from session import Session, Pattern, voice`. In a prepared room run `python3 sketch.py` with the supplied import path. Start `s = Session(bpm, key=key)`, `box = s.box`. One clock. Bars start at zero. Positions and lengths are in beats unless marked otherwise.
+- `from soundbox import SoundBox` · `box = SoundBox()` lets you explore sounds before choosing a tempo. Imports are analyzed automatically. Cards show spectral balance, attack, decay, resonances and stereo. On short sounds, `motion` and `texture~` suggest how tonal and noise-like components change over time. Compare these cues when native audio is unavailable.
+- [Session](kit/SESSION.md) · `from session import Session, Pattern, voice`. Run `python3 sketch.py`. Share the box with `s = Session(bpm, box=box)` or start with `s = Session(bpm)` and use `s.box`. Optional `key=`. Bars start at zero. Times use beats unless marked.
 - [Sound Box](kit/SOUND_BOX.md) · Search the web for scene-specific kits. `print(box.packs(*queries))` finds publisher pages. `p=box.pack(page_or_zip)`, `p.find(term)`, `p.pick(name)` import selected audio. For multiple archives inspect `box.pack_links(page)`.
 - `print(box.find(*queries, keys=pitches))` searches banks and hits. Omit keys for hits. `box.pick(token_or_list)` loads them. `root=` tunes a shot. `similar_to=`, `near`, `alternatives` find neighbors. `box.add` imports. `refresh`, `recent`, `info`, `original`, `history`, `events` show evidence. `instruments` searches banks, `instrument` maps roots. [Sample tools](kit/SAMPLES.md) handle providers, previews, originals and fallback. `desk.py sounds` searches disk.
 - [Rack](kit/RACK.md) · `s.add(part, source)` accepts a hit path, array or pitched player. Use `align=True` for hit alignment, `voice(path, root)` for tuned samples, [zones](kit/sound/performance.md) for articulations. `coverage` checks roots. `swap`, `undo_swap`, `layer`, `remove` change the rack.

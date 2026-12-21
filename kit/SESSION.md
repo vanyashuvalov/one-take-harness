@@ -5,8 +5,11 @@ In a prepared room, plain `python3` can import the tools from any project folder
 ```python
 from session import Session, voice, Pattern
 
-s = Session(tempo, key=tonality)
-# Pick a provisional recording from the results for the part you imagined.
+from soundbox import SoundBox
+
+box = SoundBox()
+print(box.find(*queries))
+s = Session(tempo, box=box, key=tonality)
 s.add("lead", s.box.pick(draft_id))
 s.add("hit", s.box.pick(drum_id), align=True)
 s.scene({"lead": melody, "hit": rhythm}, bars=length)
