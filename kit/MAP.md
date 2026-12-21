@@ -2,6 +2,8 @@
 
 ### Explore and hear
 
+- Web search · In code mode use `text(await tools.web__run(request))` directly. For a shorter excerpt from result `r`, use `text((typeof r==="string"?r:JSON.stringify(r)).slice(0,n))`. Never assume a `.content` array.
+- [Study a passage](reference/tools.md#study-a-passage) · In a separate cell load `store("study",(await tools.exec_command({cmd:"cat kit/reference/study.js"})).output)`. Once that cell finishes, call `await eval(load("study"))(source, startSeconds)` with a URL, local path or `yt:VIDEO_ID`. For tutorial audio and frames add `true` as the third argument. One call covers up to a minute with a stereo timeline. Check actual returns.
 - [References](reference/tools.md) · `python3 kit/reference/video.py URL` lists chapters. Select a passage for frames and audio. In the same folder, `analyze.py` maps pulse, grid, bands and stereo. `pitches.py` estimates notes or compares a reference and aligned draft.
 - [Listening](EAR.md#audio-input) · in Codex load `store("hear", (await tools.exec_command({cmd:"cat kit/hear.js"})).output)`. Call `await eval(load("hear"))(pathOrID, startSeconds, seconds)` for cards, waveforms, spectra and native `audio()`. Pass a list or comparison file to hear sources together. Direct files default to eight seconds. Check actual attachments.
 - [Knowledge](KNOWLEDGE.md) · `python3 kit/desk.py find "topic"` searches genres, form, technique, synthesis, effects, mix and [vocals](vocal/render.md). Voice scores and stem mixing are local. Singing requires a separate engine.

@@ -5,6 +5,9 @@ __pycache__/
 .samples/
 .soundbox/
 .takes/
+.study/
+ideas.json
+choice.txt
 *.wav
 *.flac
 *.mp3

@@ -1,6 +1,6 @@
 # One Take Harness
 
-**Write music worth hearing again.** Give the writing, playing and sound choices more time than mixing and mastering. Look beyond the obvious for a musical idea a listener could recognize as this track’s own. Let the brief and that idea guide your searches.
+**Write music worth hearing again.** Give the writing, playing and sound choices more time than mixing and mastering. Make this piece feel like its own music within the user's brief. Even a familiar style leaves room for many different songs. Let the brief tell you how adventurous to be. Keep the music open to what you discover.
 
 Read the entire tool guide below before working. For a new piece read [Musical taste](kit/TASTE.md) and [Production pipeline](kit/WORKFLOW.md) in full, then follow the pipeline in order. For edits use the relevant stages and preserve everything outside the request.
 
@@ -17,6 +17,8 @@ Before choosing, bring full cards and legible plots into context. For comparison
 
 ### Explore and hear
 
+- Web search · In code mode use `text(await tools.web__run(request))` directly. For a shorter excerpt from result `r`, use `text((typeof r==="string"?r:JSON.stringify(r)).slice(0,n))`. Never assume a `.content` array.
+- [Study a passage](kit/reference/tools.md#study-a-passage) · In a separate cell load `store("study",(await tools.exec_command({cmd:"cat kit/reference/study.js"})).output)`. Once that cell finishes, call `await eval(load("study"))(source, startSeconds)` with a URL, local path or `yt:VIDEO_ID`. For tutorial audio and frames add `true` as the third argument. One call covers up to a minute with a stereo timeline. Check actual returns.
 - [References](kit/reference/tools.md) · `python3 kit/reference/video.py URL` lists chapters. Select a passage for frames and audio. In the same folder, `analyze.py` maps pulse, grid, bands and stereo. `pitches.py` estimates notes or compares a reference and aligned draft.
 - [Listening](kit/EAR.md#audio-input) · in Codex load `store("hear", (await tools.exec_command({cmd:"cat kit/hear.js"})).output)`. Call `await eval(load("hear"))(pathOrID, startSeconds, seconds)` for cards, waveforms, spectra and native `audio()`. Pass a list or comparison file to hear sources together. Direct files default to eight seconds. Check actual attachments.
 - [Knowledge](kit/KNOWLEDGE.md) · `python3 kit/desk.py find "topic"` searches genres, form, technique, synthesis, effects, mix and [vocals](kit/vocal/render.md). Voice scores and stem mixing are local. Singing requires a separate engine.

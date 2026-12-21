@@ -7,7 +7,7 @@ from desk import Song, voice, chain
 from rack import Rack
 from pedalboard import Delay
 
-song = Song(110, key="F minor")
+song = Song(bpm, key=key)
 rack = Rack(song)
 drum = rack.add("rim", hit_path, align=True)
 keys = rack.add("keys", voice(note_path, root=60))
