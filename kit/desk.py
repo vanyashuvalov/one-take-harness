@@ -1,0 +1,112 @@
+"""Optional musical operations over an ordinary Song. No implicit processing."""
+from dataclasses import replace
+from pathlib import Path
+import numpy as np
+import soundfile as sf
+from music import SR, stereo
+from score import Song, Clip, key, pitch, onset_ms, phrase, hits
+from studio import fork, voice, instrument, audition
+
+
+def take(song, part, source, span=None):
+    """Swap a voice or one-shot on a branch. No changes to surrounding parts."""
+    branch = fork(song)
+    events = branch.region(*(span or (-np.inf, np.inf)), part=part)
+    if not events or any((e.key is not None) != callable(source) for e in events):
+        raise ValueError('Expected matching events and a compatible source')
+    branch.edit(events, lambda e: replace(e, source=source))
+    return branch
+
+
+def mix(song, start, end, *, mute=(), solo=(), fx=None):
+    """Part effects accept float stereo arrays. Render from zero for effect history."""
+    if not 0 <= start < end:
+        raise ValueError('Expected a positive beat range')
+    mute = (mute,) if isinstance(mute, str) else mute
+    solo = (solo,) if isinstance(solo, str) else solo
+    fx = fx or {}
+    out = np.zeros((song.frames(end)-song.frames(start), 2), np.float32)
+    for part in dict.fromkeys(e.part for e in song.events):
+        if part in mute or (solo and part not in solo):
+            continue
+        if part in fx:
+            raw = song.render(end, part=part)
+            wet = stereo(fx[part](raw))
+            if wet.shape != raw.shape:
+                raise ValueError('Effect must preserve timeline length')
+            out += wet[song.frames(start):]
+        else:
+            out += song.render(end, start, part)
+    return out
+
+
+def chain(*effects):
+    from pedalboard import Pedalboard
+    board = Pedalboard(list(effects))
+    # Reset between alternate takes to avoid leaking effect tails.
+    return lambda x: board(np.ascontiguousarray(x.T), SR, reset=True).T
+
+
+def play(plugin, notes, bpm, end):
+    """Render a whole MIDI phrase through a loaded instrument, including overlaps."""
+    from mido import Message
+    events = []
+    for beat, pitch, length, velocity in notes:
+        n = key(pitch)
+        if n != int(n) or length <= 0 or beat < 0 or not 1 <= velocity <= 127:
+            raise ValueError('Expected integer MIDI pitch, positive length and velocity')
+        for kind, pos in [('note_on', beat), ('note_off', beat+length)]:
+            events.append(Message(kind, note=int(n), velocity=velocity, time=pos*60/bpm))
+    # End a previous note before reattacking the same key at the same instant.
+    events.sort(key=lambda m: (m.time, m.type))
+    return stereo(plugin(events, duration=end*60/bpm, sample_rate=SR, num_channels=2, reset=True).T)
+
+
+def previews(folder, renders, *, match=False):
+    """Write separate float WAVs. Working copies never replace an earlier take."""
+    folder = Path(folder)
+    clips = list(renders.values())
+    if match:
+        clips, _ = audition(*clips)
+    folder.mkdir(parents=True, exist_ok=False)
+    files = {}
+    for i, (label, clip) in enumerate(zip(renders, clips)):
+        path = folder/f'{i+1:02}.wav'
+        sf.write(path, stereo(clip), SR, subtype='FLOAT')
+        files[label] = path
+    return files
+
+
+def sounds(folder, *terms):
+    """Local filename search with duration and channels. No bundled sound bank."""
+    for p in sorted(Path(folder).rglob('*')):
+        if p.suffix.lower() not in {'.wav','.flac','.mp3','.ogg','.aif','.aiff'} or not p.is_file():
+            continue
+        if all(t.casefold() in str(p.relative_to(folder)).casefold() for t in terms):
+            try:
+                info = sf.info(p)
+            except sf.LibsndfileError:
+                continue
+            yield p, round(info.duration, 3), info.channels
+
+
+def find(query, root=Path(__file__).resolve().parent):
+    """Search Markdown on demand, without loading the library into the session."""
+    for p in sorted(Path(root).rglob('*.md')):
+        name = p.relative_to(root).as_posix()
+        for i, line in enumerate(p.read_text().splitlines(), 1):
+            if query.casefold() in line.casefold() or (i == 1 and query.casefold() in name.casefold()):
+                yield f'{name}:{i} {line[:180]}'
+
+
+if __name__ == '__main__':
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('action', choices=['find', 'sounds'])
+    ap.add_argument('terms', nargs='+')
+    ap.add_argument('--limit', type=int, default=12)
+    a = ap.parse_args()
+    results = find(' '.join(a.terms)) if a.action == 'find' else sounds(*a.terms)
+    from itertools import islice
+    for row in islice(results, a.limit):
+        print(row)

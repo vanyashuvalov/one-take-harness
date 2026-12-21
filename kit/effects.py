@@ -1,0 +1,92 @@
+"""Optional processors for strips and the master. No automatic gain or signal chain."""
+from copy import copy
+import numpy as np
+from scipy.signal import butter, sosfilt
+from music import SR, stereo
+
+
+def _filter(hz, mode, order):
+    sos = butter(order,hz,btype=mode,fs=SR,output='sos')
+    return lambda x: sosfilt(sos,x,axis=0).astype('float32')
+
+
+def lowpass(hz, order=2):
+    return _filter(hz,'lowpass',order)
+
+
+def highpass(hz, order=2):
+    return _filter(hz,'highpass',order)
+
+
+def saturate(drive, *, mix=1.):
+    if not np.isfinite(drive) or drive<=0 or not 0<=mix<=1:
+        raise ValueError('Use positive drive and mix in [0,1]')
+    return lambda x: (1-mix)*x+mix*np.tanh(x*drive)
+
+
+def reverb(*, size, mix, damping=.5, width=1.):
+    from pedalboard import Reverb
+    from desk import chain
+    if not all(0 <= x <= 1 for x in (size,mix,damping,width)):
+        raise ValueError('Use reverb controls in [0,1]')
+    return chain(Reverb(room_size=size,damping=damping,width=width,wet_level=mix,dry_level=1-mix))
+
+
+def delay(*, seconds=None, beats=None, bpm=None, feedback=0., mix):
+    from pedalboard import Delay
+    from desk import chain
+    if (seconds is None)==(beats is None) or (beats is not None and not (bpm and bpm>0)):
+        raise ValueError('Supply seconds or beats with bpm')
+    length = seconds if seconds is not None else beats*60/bpm
+    if not np.isfinite(length) or length<=0 or not 0<=feedback<1 or not 0<=mix<=1:
+        raise ValueError('Use positive delay, mix in [0,1] and feedback in [0,1)')
+    return chain(Delay(delay_seconds=length,feedback=feedback,mix=mix))
+
+
+class Master:
+    def __init__(self):
+        self.effects = {}
+        self.bypass = set()
+        self.fade_seconds = 0.
+
+    def branch(self):
+        out = copy(self)
+        out.effects = self.effects.copy()
+        out.bypass = self.bypass.copy()
+        return out
+
+    def fx(self, name, effect=None, *, bypass=False):
+        if callable(name) and effect is None:
+            effect, name = name, f'insert-{len(self.effects)+1}'
+            while name in self.effects:
+                name += '+'
+        if effect is None:
+            self.effects.pop(name)
+        elif callable(effect):
+            self.effects[name] = effect
+        else:
+            raise TypeError('Use a stereo processor')
+        self.bypass.discard(name)
+        if bypass and effect is not None:
+            self.bypass.add(name)
+        return self
+
+    def fade_out(self, seconds):
+        if not np.isfinite(seconds) or seconds<0:
+            raise ValueError('Use a nonnegative fade length in seconds')
+        self.fade_seconds = seconds
+        return self
+
+    def process(self, raw, *, final=False):
+        y = raw
+        for name,fn in self.effects.items():
+            if name not in self.bypass:
+                y = stereo(fn(y))
+                if y.shape != raw.shape:
+                    raise ValueError(f'Master effect {name} changed the length')
+        # A listening window is not the ending. Only a final print gets the requested fade.
+        n = min(len(y),round(self.fade_seconds*SR)) if final else 0
+        if n:
+            y = y.copy()
+            y[-n:] *= np.linspace(1.,0.,n)[:,None] if n>1 else 0.
+        return y

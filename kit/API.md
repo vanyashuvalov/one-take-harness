@@ -1,0 +1,6 @@
+Optional Python helpers in music.py. Read, change or bypass them freely. No automatic mastering.
+- `from music import Song, load, replace, SR`. SR=44100. `s=Song(bpm)`. Time is absolute beats from zero, intervals [start,end). `s.frames(beats)`. Float stereo arrays (frames,2).
+- `s.sample(part, beat, source, gain=1., pan=0., duration=None, offset=0., rate=1.)`. Source path or array; offset in **source seconds**, duration in output beats (optional cap with 64-frame fade), playback rate >0. Pan -1..1. `load(path)` cached stereo read-only view.
+- `s.note(part, beat, key, duration, synth, gain=1., pan=0.)`. MIDI key. Supply any Python synth(hz, seconds, sr) returning mono or stereo samples including any release. No envelope added.
+- `s.events` is a plain list of immutable events. `s.region(start,end,part=None)` returns events by onset. `s.inspect(start,end,part=None,limit=12)` returns count and compact rows. `s.edit(selection, fn)` replaces each selected event with fn(event), None deletes. Use replace(event, field=value). `s.copy(start,end,to,part=None)` appends shifted copies.
+- `s.render(end, start=0, part=None)` returns raw stereo including overlaps, reruns synth callbacks. Use deterministic synth callbacks for repeatable renders. Mix/process directly in Python. Write with soundfile.write.

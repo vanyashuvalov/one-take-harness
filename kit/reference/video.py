@@ -1,0 +1,112 @@
+"""Inspect public YouTube/TikTok tutorials or extract a short local video window."""
+import argparse
+import json
+import math
+from pathlib import Path
+import re
+import subprocess
+import sys
+import secrets
+from urllib.parse import urlsplit
+
+ROOTS = ('youtube.com', 'youtu.be', 'tiktok.com')
+
+
+def remote(source):
+    url = urlsplit(source)
+    if not url.scheme:
+        if not Path(source).is_file():
+            raise ValueError('Local video not found')
+        return False
+    host = url.hostname or ''
+    if (url.scheme != 'https' or url.username is not None or url.port not in (None,443)
+            or not any(host == root or host.endswith('.'+root) for root in ROOTS)):
+        raise ValueError('Use a public HTTPS YouTube or TikTok video link')
+    return True
+
+
+def run(*args, timeout=60):
+    p = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True,
+                       text=True, errors='replace', timeout=timeout)
+    if p.returncode:
+        # Signed CDN links are short-lived and must stay out of author notes.
+        error = re.sub(r'https?://\S+', '[url]', p.stderr)
+        raise ValueError(error.strip()[-500:] or 'Media tool failed')
+    return p.stdout
+
+
+def fetch(url, *args):
+    # Ignore personal settings and credentials. Each invocation handles one video.
+    return run(sys.executable, '-m', 'yt_dlp', '--ignore-config', '--no-playlist',
+               '--no-plugin-dirs', '--no-progress', '--js-runtimes', 'node',
+               '--socket-timeout', '12', '--retries', '1', '--fragment-retries', '1',
+               '--match-filter', '!is_live', *args, '--', url, timeout=150)
+
+
+def info(source):
+    if remote(source):
+        raw = fetch(source, '--simulate', '--print',
+                    '%(.{id,title,channel,duration,chapters})j')
+        if not raw.strip():
+            raise ValueError('No playable video found')
+        return json.loads(raw)
+    return json.loads(run('ffprobe','-v','error','-show_entries',
+                          'format=duration:stream=codec_type,width,height','-of','json',
+                          str(Path(source).resolve())))
+
+
+def clip(source, start, seconds, out, frames=3):
+    if not (0 <= start < 86400 and 0.25 <= seconds <= 60 and 1 <= frames <= 10):
+        raise ValueError('Use a nonnegative start, 0.25–60 seconds and 1–10 frames')
+    online = remote(source)
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=False)
+    path, offset = source, start
+    if online:
+        # Keep the original soundtrack paired with the screen. Do not reuse a stale clip.
+        fetch(source, '--download-sections', f'*{start}-{start+seconds}',
+              '-f','bv[height<=1080][vcodec^=avc]+ba[ext=m4a]/b[height<=1080]/b',
+              '--merge-output-format','mp4', '-o', str(out/'clip.%(ext)s'))
+        path, = out.glob('clip.*')
+        offset = 0
+    else:
+        path = Path(source).resolve()
+    ff = ('ffmpeg','-nostdin','-v','error','-n')
+    wav = out/'audio.wav'
+    run(*ff,'-ss',str(offset),'-i',str(path),'-t',str(seconds),
+        '-map','0:a:0','-ar','44100','-ac','2',str(wav))
+    duration = float(info(str(wav))['format']['duration'])
+    if not math.isfinite(duration) or duration < seconds-0.12:
+        raise ValueError('Short soundtrack. Check duration and request a smaller window')
+    times = {}
+    for i in range(frames):
+        t = seconds*(i+.5)/frames
+        name = f'frame-{i+1}.jpg'
+        run(*ff,'-ss',str(offset+t),'-i',str(path),'-map','0:v:0',
+            '-frames:v','1','-q:v','2',str(out/name))
+        if not (out/name).is_file():
+            raise ValueError('Missing frame. Check the requested range')
+        times[name] = round(start+t,3)
+    # A manifest marks a complete inspection window. The times are requested source times.
+    result = dict(source=source,start=start,seconds=seconds,frames=times,audio=wav.name)
+    (out/'window.json').write_text(json.dumps(result,indent=2))
+    return result
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('source')
+    parser.add_argument('--start',type=float)
+    parser.add_argument('--seconds',type=float,default=12)
+    parser.add_argument('--frames',type=int,default=3)
+    parser.add_argument('--out')
+    a = parser.parse_args()
+    try:
+        if a.start is None:
+            result = info(a.source)
+        else:
+            folder = a.out or ('window-'+secrets.token_hex(4))
+            result = dict(folder=folder,**clip(a.source,a.start,a.seconds,folder,a.frames))
+        print(json.dumps(result,ensure_ascii=False))
+    except (ValueError,OSError,subprocess.TimeoutExpired) as exc:
+        parser.exit(1, f'Video unavailable: {exc}\n')

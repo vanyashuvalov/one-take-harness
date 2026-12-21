@@ -1,0 +1,13 @@
+.venv/
+.env*
+.DS_Store
+__pycache__/
+.samples/
+.soundbox/
+.takes/
+*.wav
+*.flac
+*.mp3
+*.ogg
+*.m4a
+*.mid

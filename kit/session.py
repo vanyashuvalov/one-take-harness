@@ -1,0 +1,627 @@
+"""Play a Desk score through Rack, compare one lane in context and verify an export."""
+from bisect import bisect_right
+from collections import Counter
+from copy import copy
+from dataclasses import replace
+from functools import wraps
+from pathlib import Path
+import os
+import subprocess
+from tempfile import TemporaryDirectory, mkdtemp
+
+import numpy as np
+import soundfile as sf
+
+from desk import Song, Clip, SR, voice, chain, fork, sounds
+from rack import Rack
+from multisample import Bank
+from instruments import phrase_keys, sample_items
+from studio import audition
+from pattern import Pattern, PatternEditor
+from arranger import Arranger
+from phrase_tools import usage
+from score import ownership
+from soundbox import SoundBox, active
+
+
+def _track(method):
+    """Capture tool boundaries without serializing notes, DSP callbacks or private text."""
+    @wraps(method)
+    def call(self, *args, **kwargs):
+        box = self._box
+        if box is None:
+            return method(self, *args, **kwargs)
+        details = {k: kwargs[k] for k in ('bar', 'bars', 'match') if k in kwargs}
+        with box.operation('session.'+method.__name__, session=self._session, **details) as log:
+            result = method(self, *args, **kwargs)
+            if isinstance(result, dict):
+                for key in ('file', 'path', 'mix'):
+                    if key in result:
+                        log['output'] = Path(result[key]).name
+                if 'plots' in result and 'stems' in result:
+                    log.update(stems=len(result['stems']), pages=len(result['plots']))
+            return result
+    return call
+
+
+def _audio(x):
+    if not len(x) or not np.isfinite(x).all() or not np.any(x):
+        raise ValueError('Empty, silent or non-finite render. Check the range, sources and mutes.')
+    return x
+
+
+def deliver(path, audio, *, box=None, session=None, assigned=None):
+    """Write once. Verify the actual encoded file before publishing a new name."""
+    # Authors can master a Session render in free Python. Record the actual published file
+    # on that path too, without implying that an external effect chain was observed.
+    box = active() if box is None else box
+    if box is None:
+        return _write_take(path, audio)
+    with box.operation('deliver', session=session, format=Path(path).suffix.lower()):
+        report = _write_take(path, audio)
+        try:
+            take = box.add(path, action='export')
+            box.event('take.saved', session=session, id=take.stem, assigned=assigned)
+        except Exception as exc:
+            # Delivery is already committed. Never tell a producer to overwrite a good take.
+            report['index_warning'] = type(exc).__name__
+            box.event('take.saved', 'index_error', session=session, error=type(exc).__name__)
+        return report
+
+
+def _write_take(path, audio):
+    path = Path(path)
+    fmt = path.suffix.lower()
+    if fmt not in ('.wav','.mp3'):
+        raise ValueError('Use a .wav or .mp3 destination')
+    if path.exists():
+        raise FileExistsError(f'{path} already exists. Choose a new take name.')
+    x = _audio(np.asarray(audio,dtype=np.float32))
+    if x.ndim!=2 or x.shape[1]!=2:
+        raise ValueError('Expected a stereo array at 44100 Hz')
+    path.parent.mkdir(parents=True,exist_ok=True)
+    with TemporaryDirectory(dir=path.parent) as tmp:
+        draft = Path(tmp)/('take'+fmt)
+        if fmt=='.wav':
+            sf.write(draft,x,SR,subtype='FLOAT')
+        else:
+            subprocess.run(['ffmpeg','-v','error','-f','f32le','-ar',str(SR),'-ac','2','-i','pipe:0',
+                            '-map_metadata','-1','-codec:a','libmp3lame','-b:a','320k',str(draft)],
+                           input=x.astype('<f4',copy=False).tobytes(),check=True)
+        decoded,rate = sf.read(draft,dtype='float32',always_2d=True)
+        if rate!=SR or decoded.shape[1]!=2 or abs(len(decoded)-len(x))>SR*.05:
+            raise ValueError('Decoded length, rate or channel count changed unexpectedly')
+        _audio(decoded)
+        # Same filesystem, atomic no-clobber link. Neither previews nor delivery change gain.
+        os.link(draft,path)
+    peak = float(np.max(abs(decoded)))
+    return dict(path=str(path), seconds=round(len(decoded)/SR,3), peak_dbfs=round(20*np.log10(peak),2),
+                over_full_scale=peak>1, rms_lr=np.sqrt(np.mean(decoded**2,axis=0)).round(5).tolist(),
+                last_50ms_peak=float(np.max(abs(decoded[-SR//20:]))))
+
+
+class Bar(Arranger):
+    """Bar-local beats, with live rack sources and optional local harmony."""
+    def __init__(self, session, index, key):
+        self.session = session
+        self.index = index
+        self.at = session.song.bar(index)
+        self.key = key
+
+    def note(self, part, beat, value, duration, gain=1., pan=0., *, octave=4, transpose=0):
+        return self.phrase(part, [(beat, value, duration)], gain=gain, pan=pan,
+                           octave=octave, transpose=transpose)
+
+    def phrase(self, part, notes, **options):
+        source = self.session[part].source
+        if not callable(source):
+            raise ValueError(f'{part} is a sample. Use hit or hits.')
+        self.session.song.phrase(part, source, notes, at=self.at, key=self.key, **options)
+        return self
+
+    def hit(self, part, beat, gain=1., rate=1., pan=0., **options):
+        return self.hits(part, [beat], gain=gain, rate=rate, pan=pan, **options)
+
+    def hits(self, part, beats, **options):
+        source = self.session[part].source
+        if callable(source):
+            raise ValueError(f'{part} is pitched. Use note or phrase.')
+        self.session.song.hits(part, source, beats, at=self.at, **options)
+        return self
+
+
+class Session(PatternEditor, Rack):
+    def __init__(self,bpm,*,key=None,beats_per_bar=4,box=None):
+        from uuid import uuid4
+        super().__init__(Song(bpm,key=key,beats_per_bar=beats_per_bar))
+        self._session = uuid4().hex
+        self._swaps = {}
+        self._box = active() if box is None else box
+        if self._box is not None:
+            self._box.event('session.open', session=self._session)
+            self._box.start()
+
+    @property
+    def box(self):
+        if self._box is None:
+            self._box = SoundBox()
+            for strip in self.strips.values():
+                strip._box = self._box
+                patch = getattr(strip, '_patch', None)
+                strip.set(source=strip.source)
+                if patch is not None:
+                    strip._patch = patch
+        return self._box
+
+    def _ids(self, names):
+        return {name: getattr(self[name], '_sound_id', None) for name in names if name in self.strips}
+
+    @_track
+    def add(self, name, source, **settings):
+        return super().add(name, source, **settings)
+
+    @_track
+    def layer(self, part, name, source, *, gain=1., pan=0., bar=0, bars=None,
+              transpose=0, align=None):
+        """Copy attacks to a new strip. Later edits to either lane stay independent."""
+        original = self[part]
+        if name in self.strips or any(e.part == name for e in self.song.events):
+            raise ValueError(f'{name} already has a strip or score events')
+        if not np.isfinite([gain, transpose, bar]).all() or gain <= 0 or bar < 0:
+            raise ValueError('Use positive gain, finite transpose and a nonnegative bar')
+        if bars is not None and (not np.isfinite(bars) or bars <= 0):
+            raise ValueError('Use a positive bar count')
+        # Include pickups before beat zero when copying the whole performance.
+        start = -np.inf if bar == 0 and bars is None else self.song.bar(bar)
+        end = np.inf if bars is None else self.song.bar(bar+bars)
+        events = [e for e in self.song.events if e.part == part and start <= ownership(e) < end]
+        if not events:
+            raise ValueError(f'No attacks from {part} in this range')
+        pitched = callable(source)
+        if pitched != callable(original.source) or any((e.key is not None) != pitched for e in events):
+            raise ValueError('Layer notes with a player and hits with a sample')
+        if transpose and not pitched:
+            raise ValueError('Transpose applies to pitched parts only')
+        # Recompute alignment on the new sample. Keep mix controls and inserts separate.
+        strip = self.add(name, source, gain_db=20*np.log10(gain), pan=pan,
+                         align=original.align if align is None else align)
+        self.song.events.extend(replace(e, part=name, source=strip.source,
+                                        key=e.key+transpose if pitched else None) for e in events)
+        return strip
+
+    @_track
+    def arrangement(self, bar=0, bars=8):
+        """Per-bar attacks, held events, common sources and doubled lines without rendering."""
+        start, end = self._span(bar, bars)
+        edges = [self.song.bar(i) for i in range(bar, bar+bars+1)]
+        lanes = {name: {} for name in self.strips}
+        # Use actual bar boundaries for pickups and non-integer meters. A gate
+        # ending exactly on a boundary does not occupy the following bar.
+        for e in self.song.events:
+            if e.part in self.removed or e.beat >= end:
+                continue
+            lane = lanes.setdefault(e.part, {})
+            i = bisect_right(edges, e.beat)-1
+            if i >= 0:
+                lane.setdefault(i, []).append(e)
+            if e.duration is not None and e.beat+e.duration > start:
+                for j in range(i+1, bars):
+                    if edges[j] >= e.beat+e.duration:
+                        break
+                    lane.setdefault(j, [])
+
+        lines = [f'bars {bar}..{bar+bars-1} | starts (- held) | source']
+        sources, patterns = {}, {}
+        for name, lane in lanes.items():
+            strip = self.strips.get(name)
+            label = 'score only'
+            if strip:
+                source = strip.source
+                uid = getattr(strip, '_sound_id', None)
+                path = getattr(source, 'sample_path', source)
+                if uid:
+                    key, label = uid, uid[:12]
+                elif isinstance(source, Bank):
+                    key = tuple(source.ids)
+                    label = f'{source.title} ({len(source.roots)} roots)'
+                elif isinstance(path, (str, Path)):
+                    key, label = Path(path).absolute(), Path(path).name
+                else:
+                    key, label = id(source), getattr(source, '__name__', type(source).__name__)
+                sources.setdefault(key, []).append(name)
+                if strip.mute:
+                    label += ' (mute)'
+            cells = ['.']*bars
+            for i, events in lane.items():
+                cells[i] = str(len(events)) if events else '-'
+                if not events or (strip and strip.mute):
+                    continue
+                # Match score attacks and interval shape up to a constant transposition.
+                # Gain, gate and patch may differ even on an intentional double.
+                base = min((e.key for e in events if e.key is not None), default=0)
+                shape = tuple(sorted((e.beat, e.key is not None, (e.key or 0)-base) for e in events))
+                patterns.setdefault((i, shape), []).append((name, base))
+            lines.append(f"{name} | {' '.join(cells)} | {label}")
+        for names in sources.values():
+            if len(names) > 1:
+                lines.append('shared source | '+', '.join(names))
+        matches = {}
+        for (i, _), group in patterns.items():
+            if len(group) > 1:
+                names = tuple(n if p == group[0][1] else f'{n} ({p-group[0][1]:+g})' for n,p in group)
+                matches.setdefault(names, []).append(bar+i)
+        for names, indices in matches.items():
+            lines.append('same attacks '+','.join(map(str, sorted(indices)))+' | '+', '.join(names))
+        return '\n'.join(lines)
+
+    @_track
+    def remove(self, name):
+        strip = super().remove(name)
+        self._swaps.pop(name, None)
+        return strip
+
+    def _cover(self, names, *, retry=False):
+        from instruments import cover
+        for name in sorted(names):
+            strip = self[name]
+            if not strip.follow or not isinstance(strip.source,Bank):
+                continue
+            current = strip.source
+            keys = phrase_keys(self,name,-np.inf,np.inf)
+            if not getattr(current,'follow_score',False):
+                continue
+            source = cover(self._box or current._box,current,keys,retry=retry)
+            if source is not current:
+                patch = getattr(strip,'_patch',None)
+                strip.set(source=source)
+                if patch is not None:
+                    strip._patch = patch
+                history = self._swaps.get(name)
+                if history and history[-1][1] is current:
+                    history[-1] = history[-1][0],source
+
+    @_track
+    def coverage(self, part, *, retry=False):
+        from instruments import coverage
+        self._cover([part],retry=retry)
+        return coverage(self,part)
+
+    def render(self, end, start=0, *, solo=(), mute=(), master=True, final=False, _stems=None):
+        flags = dict(master=master, final=final, _stems=_stems)
+        if not 0<=start<end:
+            raise ValueError('Expected a positive beat range')
+        solo = (solo,) if isinstance(solo, str) else tuple(solo)
+        mute = (mute,) if isinstance(mute, str) else tuple(mute)
+        names = {e.part for e in self.song.events if e.beat < end and e.part in self.strips}
+        names.difference_update(mute)
+        if solo:
+            names.intersection_update(solo)
+        self._cover(n for n in names if not self[n].mute)
+        if self._box is None:
+            return super().render(end, start, solo=solo, mute=mute, **flags)
+        ids = self._ids(sorted(n for n in names if not self[n].mute))
+        # Effects can carry notes from earlier bars. Record the routed performance up to
+        # the endpoint separately from individual samples visibly attached to an audition.
+        banks = {}
+        for name in ids:
+            source = self[name].source
+            if isinstance(source, Bank):
+                keys = phrase_keys(self,name,-np.inf,end)
+                banks[name] = dict(ref=source.ref, ids=list(dict.fromkeys(source.at(k).stem for k in keys)),
+                                   events=len(keys), provider=getattr(source,'provider_id',None))
+        with self._box.operation('render', session=self._session, start=start, end=end,
+                                 routed=ids, banks=banks, master=master, final=final) as log:
+            hits = self._dry.hits
+            result = super().render(end, start, solo=solo, mute=mute, **flags)
+            # Measure surviving events through the render endpoint, including insert history.
+            origins = Counter((e.part, getattr(e, 'from_pattern', False)) for e in self.song.events
+                              if e.part in ids and e.beat < end)
+            log.update(phrases=usage(self.song.events, ids, end),
+                       event_paths={n: dict(pattern=origins[n, True], other=origins[n, False]) for n in ids})
+            log.update(cache_hits=self._dry.hits-hits,
+                       inserts=len(self.master.effects) if master else 0,
+                       fade_s=self.master.fade_seconds if master and final else 0.,
+                       modes={n:self[n].mode for n in ids if self[n].mode!='poly'})
+            return result
+
+    @_track
+    def swap(self, part, sound):
+        """Change the source only. Pitched parts take a player such as voice(path, root)."""
+        strip = self[part]
+        before = strip.source, getattr(strip, '_patch', None), getattr(strip, '_sound_id', None)
+        strip.set(source=sound)
+        history = self._swaps.setdefault(part, [])
+        if history and history[-1][1] is not before[0]:
+            history.clear()  # A manual reassignment starts a new undo chain.
+        history.append((before, strip.source))
+        if self._box:
+            self._box.event('source.swap', session=self._session, part=part,
+                            previous=before[2], current=strip._sound_id)
+        return strip
+
+    @_track
+    def undo_swap(self, part):
+        strip = self[part]
+        history = self._swaps.get(part)
+        if not history or strip.source is not history[-1][1]:
+            raise ValueError('No current swap to undo on this part')
+        (source, patch, uid), _ = history[-1]
+        strip.set(source=source)
+        if patch is not None:
+            strip._patch = patch
+        history.pop()
+        # Re-resolving an immutable path can produce a different Path object.
+        if history:
+            history[-1] = history[-1][0], strip.source
+        if self._box:
+            self._box.event('source.restore', session=self._session, part=part, current=uid)
+        return strip
+
+    @_track
+    def listen(self, part=None, *, sound=None, bar=0, bars=1, solo=(), mode='stereo', rate=None, final=False):
+        """Hear a bar range, optionally trying a replacement over the same backing."""
+        from listen import prepare
+        if (part is None) != (sound is None):
+            raise ValueError('Pass both part and sound for a temporary replacement, or neither')
+        start, end = self._span(bar, bars)
+        box = self.box
+        variant = self.branch() if part is not None else self
+        if part is not None:
+            variant[part].set(source=sound)
+        audio = variant.render(end, start, solo=solo,final=final)
+        clip = prepare(audio, folder=box.clips, mode=mode, rate=rate)
+        from soundview import bind
+        # Keep the rack available at the palette audition, including sounds
+        # outside the search adapters. Muted and unrelated solo lanes stay out.
+        names = [part] if part is not None else ([solo] if isinstance(solo, str) else solo or variant.strips)
+        items = [dict(id=uid, label=name, kind='source')
+                 for name,uid in variant._ids(names).items() if uid and not variant[name].mute]
+        for name in names:
+            if name in variant.strips and not variant[name].mute and isinstance(variant[name].source,Bank):
+                items.extend(sample_items(variant[name].source,phrase_keys(variant,name,start,end),name))
+        bind(box, clip['file'], items)
+        box.event('clip.prepare', session=self._session, clip=Path(clip['file']).name,
+                  mode=mode, channels=clip['channels'], rate=clip['rate'], frames=clip['frames'])
+        return clip
+
+    def audition(self, part, query=None, *, blind=False, reel=False, **options):
+        """Compare alternative instruments on the current performance and backing."""
+        if blind:
+            from blind import audition
+            return audition(self, part, query, reel, options)
+        if reel:
+            raise ValueError('The ordinary audition already includes a reel')
+        from instruments import audition
+        return audition(self, part, query, **options)
+
+    def blind_trial(self, folder):
+        """Reopen an unchanged blind trial and allow applying a choice to this rack."""
+        from blind import reopen
+        trial = reopen(folder, box=self.box)
+        trial._session = self
+        return trial
+
+    def bar(self, index, *, key=None):
+        # Only the origin is fixed. Pickups and tails may cross the bar line.
+        return Bar(self, index, key)
+
+    @_track
+    def scope(self, *parts, bar=0, bars=1, folder='.takes', final=False):
+        """Inspect the mix and any selected stems. Use *s.strips for the entire rack."""
+        from scope import inspect_audio, brief
+        start,end = self._span(bar,bars)
+        if len(set(parts))!=len(parts):
+            raise ValueError('Name each instrument once')
+        for name in parts:
+            if name not in self.strips:
+                raise KeyError(name)
+        root = Path(folder)
+        root.mkdir(parents=True,exist_ok=True)
+        dest = Path(mkdtemp(prefix='scope-',dir=root))
+        # Use numbered files so arbitrary instrument names never become paths.
+        stems = {name:dest/f'{i}.wav' for i,name in enumerate(parts,1)}
+        # Stream the exact post-insert takes into files while summing. A second
+        # pass can change stateful sounds and keeping every wet lane costs RAM.
+        pending = stems.copy()
+        def capture(name,audio):
+            if name in pending:
+                sf.write(pending.pop(name),audio,SR,subtype='FLOAT')
+        mix = self.render(end,start,_stems=capture,final=final)
+        mix_path = dest/'0.wav'
+        sf.write(mix_path,mix,SR,subtype='FLOAT')
+        # Muted and empty lanes remain visible in their requested positions.
+        if pending:
+            silence = np.zeros_like(mix)
+            for path in pending.values():
+                sf.write(path,silence,SR,subtype='FLOAT')
+        rows = inspect_audio([mix_path,*stems.values()],out=dest/'scope',labels=['[mix]',*parts])
+        plots = list(dict.fromkeys(str(dest/row['plot']) for row in rows))
+        # Only flag a physically short file. A staccato sample or a pitch sweep
+        # can be intentional, and the engine must not loop it to satisfy a number.
+        spans = {}
+        for name in parts:
+            if isinstance(self[name].source,Bank) and not self[name].mute:
+                from instruments import coverage
+                data = coverage(self,name)
+                spans[name] = {k:data[k] for k in ('roots','short_gates','first_short','ref')}
+        summary = brief(rows,self.song.bpm)
+        for name,d in spans.items():
+            if d['short_gates']:
+                summary += f"\n{name}: {d['short_gates']} gates exceed available audio across the score. First: {d['first_short'][0]}"
+        return dict(folder=str(dest), summary=summary, coverage=spans,
+                    stems={name:str(path) for name,path in stems.items()},
+                    mix=str(mix_path), plot=plots[0], plots=plots, data=str(dest/'scope.json'))
+
+    def branch(self):
+        """Copy musical decisions. Large recordings and DSP callbacks stay shared."""
+        other = copy(self)
+        other.master = self.master.branch()
+        other._swaps = {name: history.copy() for name, history in self._swaps.items()}
+        other.song = fork(self.song)
+        other.removed = self.removed.copy()
+        other.strips = {}
+        for name,strip in self.strips.items():
+            new = copy(strip)
+            new.effects = strip.effects.copy()
+            new.bypass = strip.bypass.copy()
+            other.strips[name] = new
+        return other
+
+    @_track
+    def scene(self,patterns,*,bar=0,bars=1,key=None,replace=False):
+        """Replace only named lanes by Pattern start or direct event onset."""
+        if not patterns:
+            raise ValueError('Supply one or more lanes')
+        start,end = self._span(bar,bars)
+        clips = []
+        events = []
+        for name,pattern in patterns.items():
+            strip = self[name]
+            if isinstance(pattern,Pattern):
+                count = round((end-start)/pattern.beats)
+                if count <= 0 or abs(count*pattern.beats-(end-start))>1e-8:
+                    raise ValueError(f'{name}: pattern does not tile the requested span. Try place().')
+                for j in range(count):
+                    events.extend(pattern.compile(name,strip.source,start+j*pattern.beats,
+                                                  self.song.bpm,key or self.song.key))
+                continue
+            clip = pattern if isinstance(pattern,Clip) else strip.clip(pattern)
+            if clip.part!=name or clip.source is not strip.source:
+                raise ValueError(f'Use {name!r} and its current strip source for this clip')
+            clips.append(clip)
+        staged = fork(self.song)
+        if replace:
+            staged.events = [e for e in staged.events if e.part not in patterns or not start<=ownership(e)<end]
+        if clips:
+            staged.scene(*clips,at=start,bars=bars,key=key)
+        staged.events.extend(events)
+        self.song.events = staged.events
+        return self
+
+    def _span(self,bar,bars):
+        if bar<0 or bars<=0:
+            raise ValueError('Use a nonnegative start bar and positive bar count')
+        return self.song.bar(bar),self.song.bar(bar+bars)
+
+    @_track
+    def preview(self,*,bar=0,bars=1,solo=(),folder='.takes'):
+        start,end = self._span(bar,bars)
+        return _reel({'mix':self.render(end,start,solo=solo)},folder,False)
+
+    @_track
+    def compare(self,part,*,sources=None,patterns=None,patches=None,bar=0,bars=1,key=None,
+                match=False,folder='.takes'):
+        """Compare one lane, keeping all other parts identical across takes."""
+        choices = [x for x in (sources, patterns, patches) if x is not None]
+        if len(choices)!=1:
+            raise ValueError('Supply exactly one of sources, patterns or patches')
+        options = choices[0]
+        if not isinstance(options,dict) or len(options)<2:
+            raise ValueError('Provide at least two labelled alternatives')
+        if self[part].mute:
+            raise ValueError(f'{part} is muted')
+        start,end = self._span(bar,bars)
+        # Cache post-insert lanes but preserve the mixer's summation order. Adding
+        # a pre-summed bed can change float32 rounding even when every part matches.
+        cache = {}
+        renders = {}
+        lanes = {}
+        originals = {}
+        played = {}
+        gains = {}
+        # A processor on the master needs the real history of the summed signal.
+        begin = 0 if self.master.effects else start
+        at = self.song.frames(start)-self.song.frames(begin)
+        for label,value in options.items():
+            variant = self.branch()
+            if patterns is not None:
+                variant.scene({part:value},bar=bar,bars=bars,key=key,replace=True)
+            elif patches is not None:
+                # A patch receives a private strip, preserving notes and the other instruments.
+                value(variant[part])
+            else:
+                variant[part].set(source=value)
+            if sources is not None and self._box is not None:
+                originals[label] = variant._ids([part])[part]
+            lane = variant.render(end,begin,solo=part,master=False)
+            played[label] = variant[part].source
+            lanes[label] = lane[at:]
+            if not np.any(lanes[label]):
+                raise ValueError(f'{label}: no sound from {part} in this range')
+            factor = 1.
+            if match:
+                # Compare the selected instrument against an unchanged accompaniment.
+                # Whole-mix matching alone leaves a louder candidate at an advantage.
+                from blind import _gains
+                factor = float(_gains([next(iter(lanes.values())),lanes[label]],SR,lane=True)[1])
+            gains[label] = round(20*np.log10(factor),4)
+            audio = np.zeros_like(lane)
+            for name in dict.fromkeys(e.part for e in variant.song.events):
+                if name == part:
+                    audio += lane*factor
+                else:
+                    if name not in cache:
+                        cache[name] = self.render(end,begin,solo=name,master=False)
+                    audio += cache[name]
+            renders[label] = self.master.process(audio)[at:]
+        reel = _reel(renders,folder,match)
+        reel['lane_gain_db'] = gains
+        # Measure just the changed part before any audition gain. The reel keeps full context.
+        from incoming import announce
+        reel['stems'] = {}
+        items = []
+        for i,(label,lane) in enumerate(lanes.items()):
+            path = Path(reel['file']).with_name(f'lane-{i}.wav')
+            sf.write(path,lane,SR,subtype='FLOAT')
+            reel['stems'][label] = str(path)
+            announce(path,f'{part} / {label}')
+            if self._box is not None:
+                if sources is not None and isinstance(played[label], Bank):
+                    # Preserve each played recording, including roots used by held notes.
+                    group = sample_items(played[label],phrase_keys(self,part,start,end),label,
+                                         cue_s=reel['starts_s'][label])
+                    if group:
+                        items.extend(group)
+                        continue
+                uid = originals.get(label)
+                kind = 'source' if uid else 'rendered lane'
+                if not uid:
+                    uid = self._box.add(path, action='render').stem
+                items.append(dict(id=uid, label=str(label), kind=kind, cue_s=reel['starts_s'][label]))
+        if items:
+            from soundview import bind
+            bind(self._box, reel['file'], items)
+            reel['scope'] = items
+        return reel
+
+    @_track
+    def export(self,path,*,bars,tail_beats=0,mono=()):
+        """Render the active rack including the specified number of release beats."""
+        if tail_beats<0:
+            raise ValueError('Tail must be nonnegative')
+        _,end = self._span(0,bars)
+        score = self.score()
+        issues = score.check(mono=mono)
+        report = deliver(path,self.render(end+tail_beats,final=True), box=self._box, session=self._session,
+                         assigned=self._ids(self.strips))
+        report.update(issues=len(issues),first_issues=issues[:5],
+                      starts_after_end=sum(e.beat>=end+tail_beats for e in score.events))
+        return report
+
+
+def _reel(renders,folder,match):
+    # A fresh folder keeps short experiments rerunnable without overwriting previous takes.
+    root = Path(folder)
+    root.mkdir(parents=True,exist_ok=True)
+    tracks = [_audio(x) for x in renders.values()]
+    if match:
+        tracks,_ = audition(*tracks)
+    out = Path(mkdtemp(prefix='play-',dir=root))/'listen.wav'
+    cues = {}
+    with sf.SoundFile(out,'w',SR,2,subtype='FLOAT') as f:
+        for i,(name,track) in enumerate(zip(renders,tracks)):
+            if i:
+                f.write(np.zeros((SR//4,2),dtype='float32'))
+            cues[name] = round(f.tell()/SR,4)
+            f.write(track)
+    return dict(file=str(out),starts_s=cues,seconds=round(sf.info(out).duration,4))

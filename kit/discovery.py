@@ -1,0 +1,253 @@
+"""One metadata search for several ways to play a part. Only pick() fetches audio."""
+from concurrent.futures import ThreadPoolExecutor
+from collections import Counter
+from dataclasses import asdict, dataclass
+from hashlib import sha256
+from http.client import HTTPException
+from itertools import zip_longest
+import json
+import re
+from urllib.parse import urlsplit
+import warnings
+
+import soundfile as sf
+
+import banksearch
+import samples
+from score import key
+import vsco
+
+
+@dataclass(frozen=True)
+class Choice:
+    id: str
+    query: str
+    kind: str
+    hit: samples.Sample | banksearch.Hit | vsco.Hit
+
+    def __str__(self):
+        h = self.hit
+        name = ' '.join(h.title.split())[:88]
+        if self.kind == 'shot':
+            seconds = '' if h.seconds is None else f' {h.seconds:.2f}s'
+            label = h.id.split(':')[0] + seconds
+            if h.tags:
+                name += ' ['+' '.join(' '.join(h.tags[:4]).split())[:62]+']'
+        else:
+            label = h.source
+        return f'{self.id} {self.kind} {label} {h.license} | {name} ({self.query})'
+
+
+class Results(list):
+    def __init__(self):
+        super().__init__()
+        self.errors = {}
+        self.pages = None
+        self.origins = {}
+
+    def __str__(self):
+        rows = []
+        if self.pages:
+            rows.extend(['Publisher leads (verify rights and contents, use box.pack(page))', str(self.pages)])
+        if self.origins:
+            rows.append('Listed one-shots by provider or pack: '+str(self.origins))
+            if len(self.origins)==1:
+                rows.append('Single source. Search the web for the requested scene or try box.packs with different terms.')
+        rows.extend([str(x) for x in self] or ['No direct matches. Try a shorter public term or another source.'])
+        if self.errors:
+            rows.append('Partial search: '+' | '.join(dict.fromkeys(
+                key.split('/')[-1]+' '+reason for key,reason in self.errors.items())))
+        return '\n'.join(rows)
+
+
+def _weave(groups):
+    # Give each interpretation and source a turn before showing a second page of near names.
+    for row in zip_longest(*groups):
+        yield from (x for x in row if x is not None)
+
+
+def _one_shots(query, n, allow_by, similar_to, sources):
+    opts = dict(limit=n, allow_by=allow_by)
+    if similar_to:
+        return samples.similar(similar_to, **opts)
+    return samples.search(query, sources=sources, **opts)
+
+
+def _public_original(hit):
+    # Discovery persists only directly reusable public locations, never a signed link.
+    u = urlsplit(hit.original_url)
+    return u.scheme == 'https' and u.hostname and not (u.query or u.fragment or u.username)
+
+
+def _options(box, token):
+    with box._db() as db:
+        row = db.execute('SELECT data,ref FROM choices WHERE token=?', (token,)).fetchone()
+    if not row:
+        raise KeyError('Use a pick ID printed by box.find in this project')
+    return json.loads(row['data']), row['ref']
+
+
+def find(box, queries, *, keys, limit, allow_by, similar_to, max_seconds, sources=None, web=True):
+    if any(not isinstance(q,str) or '/' in q or '\\' in q or len(q)>500 for q in queries):
+        raise ValueError('Use short public phrases, never file paths or URLs')
+    terms = list(dict.fromkeys(' '.join(q.split()) for q in queries))
+    if type(limit) is not int or not 1 <= limit <= 48 or max_seconds <= 0:
+        raise ValueError('Use limit 1..48 and a positive max_seconds')
+    notes = None if keys is None else sorted(set(round(key(k)) for k in keys))
+    if notes is not None and (not notes or notes[0] < 0 or notes[-1] > 127):
+        raise ValueError('Use the absolute notes or MIDI numbers of the part')
+    if similar_to:
+        if str(similar_to).startswith('pick-'):
+            similar_to = _options(box, similar_to)[0]['id']
+        if not str(similar_to).removeprefix('freesound:').isdigit():
+            raise ValueError('Use a Freesound pick or public Freesound ID')
+        terms.append('similar')
+    if not terms or '' in terms:
+        raise ValueError('Supply public search phrases or similar_to')
+    out = Results()
+    providers = ('freesound','packs','openverse') if sources is None else (
+        [sources] if isinstance(sources,str) else list(sources))
+    if not providers or set(providers)-samples.PROVIDERS.keys():
+        raise ValueError(f'Use sources from {list(samples.PROVIDERS)} or box.packs for web pages')
+    if sources is not None and similar_to and providers!=['freesound']:
+        raise ValueError('Freesound similarity accepts only sources="freesound"')
+    n = min(32, max(limit, 10))
+    with box.operation('discovery.find', phrases=len(queries), keys=notes, similar=bool(similar_to)) as log:
+        # The bank adapters share cached indexes. Serialize lookups per adapter to
+        # avoid requesting the same remote tree once for every creative direction.
+        pools = [[] for _ in terms]
+        with (ThreadPoolExecutor(max_workers=4) as shots, ThreadPoolExecutor(1) as sfz,
+              ThreadPoolExecutor(1) as banks):
+            # A list of hits from one drum kit is not a search across kits.
+            # Surface live pages beside the direct hits, never as automatic imports.
+            drums = re.search(r'\b(?:drum|snare|kick|clap|hat|hi-hat|hihat|ride|cymbal|tom|breakbeat|percussion|kit)s?\b',
+                              ' '.join(terms),re.I)
+            pages = (shots.submit(box.packs,*terms,limit=4)
+                     if web and drums and sources is None and not similar_to else None)
+            jobs = []
+            def queue(i, kind, pool, fn, *args, **kwargs):
+                jobs.append((i, kind, pool.submit(fn, *args, **kwargs)))
+            for i,q in enumerate(terms):
+                by_sound = similar_to if i == len(terms)-1 else None
+                queue(i, 'shot', shots, _one_shots, q, n, allow_by, by_sound, providers)
+                if notes and not by_sound:
+                    queue(i, 'sfz', sfz, vsco.search, q, keys=notes, limit=4)
+                    queue(i, 'bank', banks, banksearch.search, q, limit=n)
+            counts = []
+            for i,kind,job in jobs:
+                try:
+                    hits = job.result()
+                except (OSError, HTTPException, ValueError, KeyError) as exc:
+                    out.errors[f'{i+1}/{kind}'] = type(exc).__name__
+                    continue
+                if kind == 'shot':
+                    for provider, message in hits.errors.items():
+                        # Keep the status useful without logging response URLs or messages.
+                        out.errors[f'{i+1}/{provider}'] = samples.provider_reason(message)
+                    # Many packs have no duration metadata. Keep them visible as unknown.
+                    hits = [h for h in hits if _public_original(h) and
+                            (h.seconds is None or 0 < h.seconds <= max_seconds) and
+                            h.id != 'freesound:'+str(similar_to).removeprefix('freesound:')]
+                if kind == 'bank':
+                    # Rotate only exact name ties across questions. A fixed provider
+                    # order otherwise gives the same GM bank every first position.
+                    grouped = {}
+                    for hit in hits:
+                        grouped.setdefault(hit.title, []).append(hit)
+                    hits = []
+                    for group in grouped.values():
+                        j = int(sha256(terms[i].encode()).hexdigest()[:8],16) % len(group)
+                        hits.extend(group[j:]+group[:j])
+                counts.append((i,kind,len(hits)))
+                pools[i].append([(kind,hit,terms[i]) for hit in hits])
+            if pages:
+                out.pages = pages.result()
+                out.errors.update({f'pages/index-{i}':v for i,v in out.pages.errors.items()})
+        # Stagger source families across questions, so even a short page can show
+        # both a single recording and a mapped instrument for the same musical role.
+        for i, groups in enumerate(pools):
+            groups[:] = [g for g in groups if g]
+            if groups:
+                shift = i % len(groups)
+                groups[:] = groups[shift:]+groups[:shift]
+        seen = set()
+        with box._db() as db:
+            for kind,h,q in _weave([_weave(groups) for groups in pools]):
+                if h.id in seen:
+                    continue
+                seen.add(h.id)
+                data = dict(kind=kind, id=h.id)
+                if kind == 'shot':
+                    # Previews are never substituted for originals. Store public
+                    # origin information only, never a temporary signed preview.
+                    data['sample'] = dict(asdict(h), preview_url='')
+                else:
+                    data['keys'] = notes
+                payload = json.dumps(data, sort_keys=True)
+                token = 'pick-'+sha256(payload.encode()).hexdigest()[:12]
+                db.execute('INSERT OR IGNORE INTO choices(token,data) VALUES(?,?)', (token,payload))
+                out.append(Choice(token, q, kind, h))
+                if len(out) == limit:
+                    break
+        out.origins = dict(Counter(o.hit.id.split(':')[0] for o in out if o.kind=='shot'))
+        log.update(counts=counts, results=[(o.id,o.hit.id) for o in out], errors=out.errors,
+                   origins=out.origins,web_pages=len(out.pages or ()))
+        return out
+
+
+def pick(box, token, *, root=None, retry=False):
+    if isinstance(token, (list,tuple)):
+        if root is not None:
+            raise ValueError('Check and assign each recording its own root')
+        out = {}
+        seen = set()
+        ids = dict.fromkeys(t.id if isinstance(t,Choice) else t for t in token)
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            jobs = {t:pool.submit(pick, box, t, retry=retry) for t in ids}
+            for t,job in jobs.items():
+                try:
+                    source = job.result()
+                except (OSError, KeyError, ValueError, OverflowError, HTTPException, sf.SoundFileError) as exc:
+                    warnings.warn(f'{t} unavailable: {samples.provider_reason(exc)}', stacklevel=2)
+                    continue
+                # Two providers can serve the same WAV. Keep both credits but play it once.
+                ref = source.ref if callable(source) else source.stem
+                if ref not in seen:
+                    out[t] = source
+                    seen.add(ref)
+        return out
+    if isinstance(token, Choice):
+        token = token.id
+    with box.operation('discovery.pick', token=token) as log:
+        data, ref = _options(box, token)
+        kind = data['kind']
+        # Retry an incomplete bank only when requested. Existing recall IDs must
+        # still reproduce what the composer actually heard before that retry.
+        if retry and kind == 'bank':
+            ref = None
+        log.update(provider=data['id'], cached=bool(ref))
+        if kind != 'shot' and root is not None:
+            raise ValueError('A bank already has mapped notes. Use root only for a shot.')
+        if ref:
+            value = box.path(ref) if kind == 'shot' else box.instrument(ref)
+        else:
+            if kind == 'shot':
+                sample = samples.Sample(**data['sample'])
+                path = samples.use(sample, folder=box.root/'.samples')
+                value = box.add(path, credit=dict(asdict(sample), kind='original'))
+            elif kind == 'sfz':
+                value = vsco.load(data['id'], box, keys=data['keys'])
+            else:
+                value = box.instrument(data['id'], keys=data['keys'])
+            ref = value.stem if kind == 'shot' else value.ref
+            # Only pin successful loads. A failed origin never picks a different sound.
+            with box._db() as db:
+                db.execute('UPDATE choices SET ref=? WHERE token=?', (ref,token))
+        if kind != 'shot':
+            value.follow_score = True
+        log['ref'] = ref
+        if root is not None:
+            # The search register is not the root of a single recording.
+            value = box.instrument({root:value}, title=data['sample']['title'])
+            log['player'] = value.ref
+        return value
