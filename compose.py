@@ -18,10 +18,12 @@ def author(room, prompt, *, sketch):
             '-c','memories.generate_memories=false','--sandbox','workspace-write']
     if sketch:
         args += ['-c','web_search="disabled"']
-    subprocess.run(args+['-'], input=prompt, cwd=room, text=True, check=True)
+    # A chat host must only see the pair, including when the sketchbook fails.
+    sink=subprocess.DEVNULL if sketch else None
+    subprocess.run(args+['-'], input=prompt, cwd=room, text=True, check=True, stdout=sink, stderr=sink)
 
 
-def compose(room, brief, run=author):
+def compose(room, brief, run=author, *, pair_only=False):
     if not brief.strip():
         raise ValueError('Provide an original music brief on stdin')
     # Commit to positions before the list exists. All other sketches stay in a
@@ -42,8 +44,15 @@ def compose(room, brief, run=author):
                 len({i.strip() for i in ideas})!=20):
             raise ValueError('Expected twenty distinct sketches')
         pair=[ideas[i] for i in positions]
+    if pair_only:
+        return pair
     run(room,brief+'\n\n'+PRODUCE+'\n'+json.dumps(pair,ensure_ascii=False),sketch=False)
 
 
 if __name__=='__main__':
-    compose(Path.cwd(),sys.stdin.read())
+    if sys.argv[1:]==['--pair-only']:
+        print(json.dumps(compose(Path.cwd(),sys.stdin.read(),pair_only=True),ensure_ascii=False))
+    elif len(sys.argv)==1:
+        compose(Path.cwd(),sys.stdin.read())
+    else:
+        raise SystemExit('Use compose.py [--pair-only] < brief.txt')

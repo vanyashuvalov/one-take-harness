@@ -2,7 +2,7 @@
 
 **Write music worth hearing again.** Give the writing, playing and sound choices more time than mixing and mastering. Make this piece feel like its own music within the user's brief. Even a familiar style leaves room for many different songs. Let the brief tell you how adventurous to be. Keep the music open to what you discover.
 
-Read the entire tool guide below before working. For a new piece read [Musical taste](kit/TASTE.md) and [Production pipeline](kit/WORKFLOW.md) in full, then follow the pipeline in order. For edits use the relevant stages and preserve everything outside the request.
+Read the entire tool guide below before working. For a new piece read [Musical taste](kit/TASTE.md) and [Production pipeline](kit/WORKFLOW.md) in full, then follow the pipeline in order. For edits preserve the original take and its sources first, work on a copy and keep everything outside the request intact.
 
 The user's brief comes first. The guide explains capabilities. Choose the writing method, form, instrumentation and processing yourself. Use Python freely. Open linked manuals for details as needed.
 
@@ -43,3 +43,4 @@ Before choosing, bring full cards and legible plots into context. For comparison
 - `s.audition(part, within=options, bar=i)` keeps the backing. Blind trials hide labels. `s.compare` switches sources, patches or patterns. `s.preview` and `desk.previews` render alternatives.
 - `s[part].settings()`, `patch`, `tweak`, `set(gain_db=db, pan=position)` control tone, mute and poly/mono/retrigger/legato modes. Use `fx` on strips or master for filters, saturation, delay, reverb, plug-ins or custom chains. Bypass inserts or fade the master.
 - `s.view()`, `s.arrangement()`, `s.song.view(i)`, `s.score().check(mono=parts)` show roles, starts and overlaps. `s.scope(*s.strips, bar=i)` checks the whole rack in one pass. Use `*parts` for a selection. Read `summary`, `plots`, `mix` and `stems`. `s.render(end, solo=parts)` renders beats. `s.export(path, bars=n)` verifies MP3/WAV. `session.deliver` accepts a finished stereo mix.
+- [Versions](kit/SESSION.md#project-versions) · `from versions import Versions`. Use `v=Versions()`, `v.save(label, take=path, files=inputs)`, `v.log()`, `v.diff(a,b)`, `v.restore(a, new_folder)`. Save edits with `source=new_folder, parent=a`.

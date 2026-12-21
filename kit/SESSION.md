@@ -56,3 +56,20 @@ Use any subset. The rack supplies the current instrument. Gains default to 1, pa
 - Use [Sound Box](SOUND_BOX.md) to find and hear different sources. After listening, set the chosen path or player in the sketch. Check `s.arrangement()` and [layer an existing phrase](RACK.md) where useful. Keep a motif with `s.scene({"lead": motifs[label]}, bar=0, bars=1, replace=True)`. A different range needs the corresponding bar arguments. `s.branch()` copies the decisions for larger experiments. Shared audio and plug-ins should be treated as immutable.
 - `s.view()` lists instruments. `s.song.view(0)` shows event starts. `s.score().check(mono=["bass"])` reports gate overlaps. [Rack](RACK.md) controls voice modes, inserts and the master bus. `s.preview(bar=0, bars=2)` makes a fresh listening file including the inserts.
 - `print(s.export("take.mp3", bars=length, tail_beats=tail, mono=["bass"]))` renders the current rack, checks the decoded file and reports level, ending and timing warnings. WAV is float, MP3 is 320 kbps. No gain changes or automatic fixes. Use a new filename each time. `deliver(path, stereo_audio)` also accepts your own finished 44.1 kHz stereo mix.
+
+## Project versions
+
+From the project root, save once the files are closed. Include the working score, local modules, needed samples, patches and credits. Give project-relative names. List only the inputs needed to edit the take. Include the local `.soundbox` folder if your script uses Box IDs or pick tokens. This may include extra private media. Keep history local.
+
+```python
+from versions import Versions
+v = Versions()
+a = v.save(label, take=export_path, files=inputs)
+print(v.log(), v.info(a))
+old_take = v.restore(a, "revision")
+# Work inside revision. Point the script at a new output name.
+b = v.save(new_label, source="revision", parent=a, take=new_output, files=updated_inputs)
+print(v.diff(a, b))
+```
+
+Each save captures a full file selection. Include unchanged dependencies again. Identical bytes occupy one object in `.takes/versions`. Restoring requires a fresh project subfolder. It returns the path of the original audio and never runs code. Use a new destination for each export. Check the restored script for absolute paths and external dependencies. The saved take is exact. Rebuilding custom code, external plug-ins or random sources can sound different. Freeze irreplaceable parts as audio. In-memory `s.branch()` shares DSP callbacks and recordings.
