@@ -107,11 +107,15 @@ Open the reel's `file` with the [hear helper](EAR.md#audio-input) before decidin
 ```python
 print(box.recent())
 print(box.listen(hit, seconds=2)["file"])
-print(s.listen(bar=i, bars=2)["file"])
-print(s.listen(part, sound=hit, bar=i)["file"])
+print(s.listen(bar=i, bars=2)["file"])                 # mix
+print(s.listen(part, bar=i)["file"])                   # one part, like solo=part
+print(s.listen(solo=[part, other], bar=i)["file"])     # group
+print(s.listen(part, sound=hit, bar=i)["file"])        # temporary replacement in the mix
 ```
 
-These calls prepare WAVs. **Pass the returned file to [native audio](EAR.md#audio-input)** to listen. Paths, plots and successful commands are insufficient evidence of hearing. Try `solo="snare"` on the mix or `mode="side"` to isolate the stereo difference. The default preserves native channels and rate on files. Session renders are stereo at 44.1 kHz. No automatic gain change. A replacement keeps events, timing and inserts. As with any rerender, use deterministic players and fresh effect state for a controlled comparison.
+Pass the WAV to [hear](EAR.md#audio-input) for source cards, plots and audio. A successful command alone does not confirm hearing. Try `mode="side"` to isolate the stereo difference. The default preserves native channels and rate on files. Session renders are stereo at 44.1 kHz. No automatic gain change.
+
+With `sound=`, the part name selects the replacement target. The backing plays unless you specify `solo=`, which must include the target. Replacements keep events, timing and inserts without changing the rack. Use deterministic players and fresh effect state for a controlled comparison.
 
 For pitched parts pass `voice(box.path(hit), root=midi)` as the replacement. Verify root and articulation. For larger comparisons use `s.compare(part, sources=choices)` or a branch. Keep decisions in the editable sketch. A live change with `s.swap(part, source)` can be undone in that Session using `s.undo_swap(part)`. The project retains the sound IDs and operation history across processes.
 

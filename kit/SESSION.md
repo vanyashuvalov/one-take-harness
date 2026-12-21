@@ -10,10 +10,14 @@ s = Session(tempo, key=tonality)
 s.add("lead", s.box.pick(draft_id))
 s.add("hit", s.box.pick(drum_id), align=True)
 s.scene({"lead": melody, "hit": rhythm}, bars=length)
+print(s.listen("lead", bar=i)["file"])         # solo with source cards
+print(s.listen(bar=i)["file"])                 # same passage in the mix
 print(s.audition("lead", within=other_players, bar=i))
 print(s.audition("hit", within=candidates, bar=i))
 print(s.compare("lead", patterns=motifs))
 ```
+
+Pass each file to [hear](EAR.md#audio-input). `s.listen("lead")` and `s.listen(solo="lead")` are equivalent. Use `solo=["lead", "hit"]` for a group. Adding `sound=` changes the meaning of the part name. `s.listen("hit", sound=candidate)` plays a [temporary replacement](SOUND_BOX.md#listen-and-revisit) with the backing.
 
 [Editable patterns](PATTERNS.md) work with the same Session. Write a grid or use event rows for free timing. Capture direct playing with `s.pattern(part, bar=i, bars=n)`. Use `vary` or `rewrite` for independent answers and `s.bar(i).sequence(*blocks)` to arrange groups of patterns.
 

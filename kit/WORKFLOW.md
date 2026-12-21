@@ -23,12 +23,12 @@ Compare the defining part against the same backing. Include a different bank or 
 
 ## 4. Compose and explore
 
-Treat the first arrangement as a draft. Before polishing the mix, revisit the music. What makes the parts compelling together? Where could the idea go further? Explore promising alternatives and keep the original wherever it works best.
+Give the parts time to take shape together. Explore while the music is open. Keep a first take that works. You can try another direction with `s.branch()` and `desk.previews` whenever you have an idea worth playing.
 
-Inspect `s.arrangement()` across a transition or return. Hear the draft. Use `s.branch()` and `desk.previews` if comparing arrangements helps. Check changes in context.
+Use `s.arrangement()` to see how parts meet across a transition or return. Listen where it helps you play. No artistic review loop or revision quota is required.
 
 ## 5. Verify and deliver
 
-**Required Scope check.** Run `s.scope(*s.strips, bar=i, bars=n)` for the mix and all instruments together. Pass selected names to focus on a subset. Inspect external processing with `scope.inspect_audio`. Check timing, unintended overlaps and tuning. Recheck affected parts after edits.
+**Required Scope check.** Run `s.scope(*s.strips, bar=i, bars=n)` for the mix and all instruments together. Pass selected names to focus on a subset. Inspect external processing with `scope.inspect_audio`. Check timing, unintended overlaps and tuning. If you fix a technical issue, verify that fix.
 
-Export and decode the deliverable. Check duration, channels, peaks and ending. Use native audio when available for references, drafts and decoded delivery including transitions and tail. Retry shorter excerpts if needed. Report relevant limitations and credits. Measurements describe the signal. Musical judgment belongs to listeners.
+Export and decode the deliverable. Check duration, channels, peaks and ending. When available, use native audio for references and the decoded delivery, including transitions and the tail. Retry shorter excerpts if needed. Report relevant limitations and credits. Measurements describe the signal. Musical judgment belongs to listeners.

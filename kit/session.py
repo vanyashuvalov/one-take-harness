@@ -312,6 +312,7 @@ class Session(PatternEditor, Rack):
         with self._box.operation('render', session=self._session, start=start, end=end,
                                  routed=ids, banks=banks, master=master, final=final) as log:
             hits = self._dry.hits
+            sample_hits = self._dry.sample_hits
             result = super().render(end, start, solo=solo, mute=mute, **flags)
             # Measure surviving events through the render endpoint, including insert history.
             origins = Counter((e.part, getattr(e, 'from_pattern', False)) for e in self.song.events
@@ -319,6 +320,7 @@ class Session(PatternEditor, Rack):
             log.update(phrases=usage(self.song.events, ids, end),
                        event_paths={n: dict(pattern=origins[n, True], other=origins[n, False]) for n in ids})
             log.update(cache_hits=self._dry.hits-hits,
+                       sample_hits=self._dry.sample_hits-sample_hits,
                        inserts=len(self.master.effects) if master else 0,
                        fade_s=self.master.fade_seconds if master and final else 0.,
                        modes={n:self[n].mode for n in ids if self[n].mode!='poly'})
@@ -358,22 +360,45 @@ class Session(PatternEditor, Rack):
         return strip
 
     @_track
-    def listen(self, part=None, *, sound=None, bar=0, bars=1, solo=(), mode='stereo', rate=None, final=False):
-        """Hear a bar range, optionally trying a replacement over the same backing."""
+    def listen(self, part=None, *, sound=..., bar=0, bars=1, solo=None, mode='stereo', rate=None, final=False):
+        """Prepare the mix, a solo part or group, or a temporary sound over the backing."""
         from listen import prepare
-        if (part is None) != (sound is None):
-            raise ValueError('Pass both part and sound for a temporary replacement, or neither')
+        # A missing candidate must not turn a requested replacement into a solo.
+        replace_source = sound is not ...
+        if sound is None:
+            raise ValueError('Pass a replacement source or omit sound=')
+        if replace_source and part is None:
+            raise ValueError('Name the part to replace with listen(part, sound=source)')
+        if part is not None and not replace_source:
+            if solo is not None:
+                raise ValueError('Choose either listen(part) or listen(solo=parts)')
+            solo = (part,)
+        # Freeze iterators once so the audio and its source cards use the same selection.
+        if solo is not None:
+            solo = (solo,) if isinstance(solo, str) else tuple(solo)
+            if not solo:
+                raise ValueError('Name at least one solo part or call listen() for the mix')
+            for name in solo:
+                if not isinstance(name, str):
+                    raise TypeError('Use a part name or solo=[name, ...] for a group')
+                if name not in self.strips:
+                    raise KeyError(name)
+            if len(set(solo)) != len(solo):
+                raise ValueError('Name each solo part once')
+            if replace_source and part not in solo:
+                raise ValueError('Include the replacement part in solo or omit solo for the mix')
         start, end = self._span(bar, bars)
         box = self.box
-        variant = self.branch() if part is not None else self
-        if part is not None:
+        # Only a replacement needs a branch. Its backing stays in the mix by default.
+        variant = self.branch() if replace_source else self
+        if replace_source:
             variant[part].set(source=sound)
-        audio = variant.render(end, start, solo=solo,final=final)
+        audio = variant.render(end, start, solo=solo or (), final=final)
         clip = prepare(audio, folder=box.clips, mode=mode, rate=rate)
         from soundview import bind
         # Keep the rack available at the palette audition, including sounds
         # outside the search adapters. Muted and unrelated solo lanes stay out.
-        names = [part] if part is not None else ([solo] if isinstance(solo, str) else solo or variant.strips)
+        names = solo or ([part] if replace_source else variant.strips)
         items = [dict(id=uid, label=name, kind='source')
                  for name,uid in variant._ids(names).items() if uid and not variant[name].mute]
         for name in names:

@@ -23,8 +23,8 @@ Before choosing, bring full cards and legible plots into context. For comparison
 
 ### Find and play
 
-- Sound Box automatically analyzes imported sounds. Cards show spectral balance, attack, decay, resonances and stereo. On short sounds, `motion` and `texture~` suggest how tonal and noise-like components change over time. Compare these cues when native audio is unavailable.
-- [Session](kit/SESSION.md) · `from session import Session, Pattern, voice`. In a prepared room run `python3 sketch.py` with the supplied import path. Start `s = Session(bpm, key=key)`, `box = s.box`. One clock. Bars start at zero. Positions and lengths are in beats unless marked otherwise.
+- Sound Box analyzes imports automatically. Cards show spectral balance, attack, decay, resonances and stereo. For short sounds, `motion` and `texture~` estimate changes in tone and noise. Use these cues when native audio is unavailable.
+- [Session](kit/SESSION.md) · `from session import Session, Pattern, voice`. Run `python3 sketch.py` in the prepared room. Start `s=Session(bpm, key=key)`, `box=s.box`. One clock, zero-based bars. Positions and lengths default to beats.
 - [Sound Box](kit/SOUND_BOX.md) · Search the web for scene-specific kits. `print(box.packs(*queries))` finds publisher pages. `p=box.pack(page_or_zip)`, `p.find(term)`, `p.pick(name)` import selected audio. For multiple archives inspect `box.pack_links(page)`.
 - `print(box.find(*queries, keys=pitches))` searches banks and hits. Omit keys for hits. `box.pick(token_or_list)` loads them. `root=` tunes a shot. `similar_to=`, `near`, `alternatives` find neighbors. `box.add` imports. `refresh`, `recent`, `info`, `original`, `history`, `events` show evidence. `instruments` searches banks, `instrument` maps roots. [Sample tools](kit/SAMPLES.md) handle providers, previews, originals and fallback. `desk.py sounds` searches disk.
 - [Rack](kit/RACK.md) · `s.add(part, source)` accepts a hit path, array or pitched player. Use `align=True` for hit alignment, `voice(path, root)` for tuned samples, [zones](kit/sound/performance.md) for articulations. `coverage` checks roots. `swap`, `undo_swap`, `layer`, `remove` change the rack.
@@ -37,6 +37,7 @@ Before choosing, bring full cards and legible plots into context. For comparison
 
 ### Compare and finish
 
-- `s.audition(part, within=options, bar=i)` keeps the backing. Blind trials hide labels. `s.compare` switches sources, patches or patterns. Hear the returned file. `s.listen` includes source cards. `s.preview` and `desk.previews` render alternatives.
+- `s.listen()` prepares the mix, `s.listen(part)` a solo, `s.listen(part, sound=source)` a temporary replacement in context. Pass the returned `file` to `hear` for source cards.
+- `s.audition(part, within=options, bar=i)` keeps the backing. Blind trials hide labels. `s.compare` switches sources, patches or patterns. `s.preview` and `desk.previews` render alternatives.
 - `s[part].settings()`, `patch`, `tweak`, `set(gain_db=db, pan=position)` control tone, mute and poly/mono/retrigger/legato modes. Use `fx` on strips or master for filters, saturation, delay, reverb, plug-ins or custom chains. Bypass inserts or fade the master.
 - `s.view()`, `s.arrangement()`, `s.song.view(i)`, `s.score().check(mono=parts)` show roles, starts and overlaps. `s.scope(*s.strips, bar=i)` checks the whole rack in one pass. Use `*parts` for a selection. Read `summary`, `plots`, `mix` and `stems`. `s.render(end, solo=parts)` renders beats. `s.export(path, bars=n)` verifies MP3/WAV. `session.deliver` accepts a finished stereo mix.

@@ -4,7 +4,7 @@ from hashlib import blake2b
 from pathlib import Path
 import numpy as np
 
-from music import SR, playback, stereo
+from music import SR, playback, playback_cache, stereo
 from multisample import Bank
 
 
@@ -15,6 +15,7 @@ class DryCache:
         self.entries = OrderedDict()
         self.size = 0
         self.hits = 0
+        self.sample_hits = 0
 
     def _key(self, lane, events, bpm):
         if lane is None:
@@ -135,6 +136,15 @@ def mono(song, events, strip, frames):
 
 
 def render(session, end, start, solo, mute, *, stems=None, master=True, final=False):
+    # Cache conversions, never performances. Re-run user voices and effects
+    # in score order from beat zero so previews retain their full history.
+    with playback_cache() as converted:
+        result = _mix(session, end, start, solo, mute, stems, master, final)
+        session._dry.sample_hits += converted.cache_info().hits
+        return result
+
+
+def _mix(session, end, start, solo, mute, stems, master, final):
     if not 0<=start<end:
         raise ValueError('Expected a positive beat range')
     song = session.score()
