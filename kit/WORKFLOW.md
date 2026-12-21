@@ -18,6 +18,8 @@ Stay with the brief long enough to get curious about what lies beyond your first
 
 ## 3. Play and compare
 
+What else could these same sounds play? While the first phrase is fresh, feel free to try a genuinely different musical idea on the same instruments. `alt = s.branch()` copies the score. For an existing phrase, `alt.bar(i).remove(parts, bars=n)` clears just those parts in the copy. Play into `alt.bar(i)` as usual. Pass `[x.preview(bar=i, bars=n)["file"] for x in (s, alt)]` to `hear`. Follow whichever idea draws you in.
+
 Use [Session](SESSION.md). For pitched parts including bass, favor sampled one-shots or multisamples. Use synthesis or a hybrid when it suits the sound. Design percussion freely. A hit or melody can use one source or several independent layers. Choose direct playing, reusable phrases or both. Before writing a helper, check the tool guide for the operation.
 
 Imagine how the instrument should behave in this phrase. Compare character, articulation and movement against the surrounding parts. Consider how repetition, pitch changes, layering or processing might change what you like about a sound.

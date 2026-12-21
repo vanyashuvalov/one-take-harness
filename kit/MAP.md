@@ -17,8 +17,9 @@
 ### Write and arrange
 
 - [Bar](SESSION.md) · `b = s.bar(i)`. Play `b.note(part, beat, pitch, duration)`, `b.hit(part, beat)`, `b.phrase(part, rows)` or `b.hits(part, beats)`. Use MIDI numbers, named notes, degree strings, accidentals, chords or a local `key=`.
+- **Same sounds, different music.** `alt = s.branch()`
 - [Pattern](PATTERNS.md) · start from a grid, `Pattern.notes(rows, beats=n)`, `Pattern.hits(rows, beats=n)` or capture `p = s.pattern(part, bar=i, bars=n)`. `p.vary` changes pitch, timing, dynamics or speed on a copy. `p.rewrite` replaces a passage or leaves a gap. Index, select with `at/between`, append notes or hits, `copy`, `velocity`, `shift`, `roll`. Use `with s.edit(part, bar=i, bars=n) as p:` for live edits.
-- `b.place(part, p, repeats=n)` repeats one phrase. `b.scene(parts, bars=n)` plays a mapping together. `b.sequence(*blocks)` plays mappings in order. `b.copy/move/remove` act on whole placements or direct onsets. `s.branch()` forks the arrangement. [Desk](DESK.md) fits loops, changes keys and plays plug-ins. [Events](API.md) expose the timeline.
+- `b.place(part, p, repeats=n)` repeats one phrase. `b.scene(parts, bars=n)` plays a mapping together. `b.sequence(*blocks)` plays mappings in order. `b.copy/move/remove` act on whole placements or direct onsets. [Desk](DESK.md) fits loops, changes keys and plays plug-ins. [Events](API.md) expose the timeline.
 
 ### Compare and finish
 
