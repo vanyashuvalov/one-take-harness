@@ -4,13 +4,16 @@ For new music follow these stages in order. Revisit decisions freely. Keep short
 
 ## 1. Find a distinctive idea
 
-Read [Musical taste](TASTE.md). Run `python3 kit/inspire.py` once without arguments before brainstorming. Save the words. Explore associations while preserving the brief. Sketch the audible idea in a sentence. You can discard the words and revise the idea.
+Stay with the brief long enough to get curious about what lies beyond your first instinct. What in the user's words could lead somewhere unexpected? Let different possibilities unfold until you can imagine what a listener would actually hear. Which idea could make this piece unmistakable even without its title? Sketch that musical moment in a sentence. Leave room for discovery.
 
 ## 2. Research the brief before composing
+
+**Search from the idea.** Build queries around what the user cares about and the musical moment you imagine. If the brief gives only a genre, take your cue from the sketch. Explore different angles as you seek recordings, techniques, instruments and packs. How might a musician describe creating that feeling? Where else might it happen? If results keep repeating, change the question or where you look.
 
 - **Lineage.** Trace the relevant scene, era and producers. Compare a neighboring style. Identify what distinguishes the rhythm, bass, phrasing or sound in recordings.
 - **Audio.** Start with every supplied reference. Reach at least three distinct recordings using permitted sources. Hear representative clips through [native audio](EAR.md#audio-input) when available. Keep a link or ID, timestamp and interaction between parts for each. Compare a repeat or transition. For reconstructions use [pitch comparison](reference/tools.md) before scoring and on the aligned draft. Check octaves, source tuning and competing voices.
 - **Technique.** Seek practical demonstrations on YouTube, TikTok or producer channels. Use the [video tool](reference/tools.md#practical-evidence) on supplied tutorials first. Check relevant passages with audio and frames where accessible. Distinguish watching, listening and reading.
+- **Make it yours.** In a revealing [passage](reference/README.md), trace what the musicians do and what it makes you expect next. What else could create that effect in your piece? Follow a less obvious possibility until you can describe how it would sound and develop. Let the discovery change the original idea if it leads somewhere better.
 - **Sources.** Describe the playing gesture and tone. When the sound depends on a scene or instrument, search the web directly for relevant kits or recordings before committing. Open a promising publisher page and inspect the material. Use `s.box.packs` and `s.box.pack` to browse, `s.box.find` and `s.box.pick` for individual hits and instruments. One kit across many results or a blocked download calls for another source. Respect fixed user sources. Use public terms and verify rights and credits. Reference access alone grants no sampling rights.
 
 ## 3. Play and compare
