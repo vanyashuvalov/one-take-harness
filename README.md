@@ -19,4 +19,8 @@ python -c 'from session import Session, Pattern; from soundbox import SoundBox; 
 
 The second install supplies the verified ONNX model file. The arrival hook inspects new audio files written by Python. Start your agent here with this environment and a music brief. [Session](kit/SESSION.md) and [Sound Box](kit/SOUND_BOX.md) also work from ordinary Python.
 
+## C · new originals
+
+Run `python compose.py < brief.txt` in a fresh checkout with the kit environment active and Codex CLI signed in. This explicitly starts two ephemeral Codex sessions. A separate sketchbook produces twenty ideas. The producer receives the original brief and only two randomly drawn suggestions, both optional. Put user assets in the production directory. Use a normal single session for edits, reconstructions or continuing a project. Standalone launch uses the local CLI configuration and workspace permissions. It does not provide the private study sandbox or guarantee network access.
+
 Web access, native media attachments and provider credentials depend on the host. The isolated author kit excludes the private Freesound host helper. Configure the documented provider environment variables only in a trusted local environment. Avoid committing project files, credentials or third-party sounds. Check source rights before distribution.
