@@ -24,10 +24,10 @@ sh install.sh && source .venv/bin/activate
 
 | Download | Included | System |
 | --- | --- | --- |
-| [**Full ↓**](https://github.com/vanyashuvalov/one-take-harness/releases/download/v0.1.2/One-Take-Full-macOS-arm64.zip) | Core + 607 live Surge XT presets and 15 recorded acoustic instruments | Apple Silicon · macOS 14+ · Xcode Command Line Tools |
-| [**Core only ↓**](https://github.com/vanyashuvalov/one-take-harness/releases/download/v0.1.2/One-Take-Core.zip) | Agent, sequencer, sampler, effects, Sound Box and reference tools | Tested on macOS |
+| [**Full ↓**](https://github.com/vanyashuvalov/one-take-harness/releases/download/v1.0.0/One-Take-Full-macOS-arm64.zip) | Core + 607 live Surge XT presets and 15 recorded acoustic instruments | Apple Silicon · macOS 14+ · Xcode Command Line Tools |
+| [**Core only ↓**](https://github.com/vanyashuvalov/one-take-harness/releases/download/v1.0.0/One-Take-Core.zip) | Agent, sequencer, sampler, effects, Sound Box and reference tools | Tested on macOS |
 
-[Checksums and source](https://github.com/vanyashuvalov/one-take-harness/releases/tag/v0.1.2) · Cloning `main` gives you Core.
+[Checksums and source](https://github.com/vanyashuvalov/one-take-harness/releases/tag/v1.0.0) · Cloning `main` gives you Core.
 
 For either ZIP, unzip it and run `sh install.sh` inside the extracted folder. Full installs the banks automatically. Expect `607 15`. Keep `Banks/` in place.
 

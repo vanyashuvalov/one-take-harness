@@ -1,10 +1,10 @@
 {
   "kit": "ef8dbc31a88b0f7d0db46ec7baad5d7d20ed75f0",
-  "builder": "646aee508533891dd3ead314ae73b37b3a57894e",
+  "builder": "64ec2f65bde9ce47f9026a4e647863f08646c9a4",
   "sha256": {
     ".gitignore": "c0d18b310e6486e31a3bcae1ac2a8e89dc1e16042bce822fea7fc29402c66b04",
     "AGENTS.md": "a046aa0b2be2411b31f12ec91bd9c4664a123fd8f933a09e864f515fd5429c50",
-    "README.md": "a27ff85fb7dc6674d8fc66c4101d0b16834cd7b207ae4ef86c4655b4b06b6bad",
+    "README.md": "506ff27dcdca311e7b0bd035e7708b78c3edb4dbc9bae4f45ac12c5e06749b2e",
     "compose.py": "cf2d1d3c3ff5bacabb10cf32c11e591bef952298c4327bfa83805fd5465a8f16",
     "docs/references.svg": "e776d3345e4dc9cde15cfb7f726a4fd51c89ab45530cdf0cc9d63c2fb30f36b7",
     "docs/sequencer.svg": "30ff464763e4ea98ec6b651faa7e48fd4f1704173b7e15734b5c39baa980cd69",
