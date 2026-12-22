@@ -6,6 +6,8 @@ Use expressive presets, sampled instruments and drum samples from the first sket
 
 Read the entire tool guide below before working. For a new piece read [Musical taste](TASTE.md) and [Production pipeline](WORKFLOW.md) in full, then follow the pipeline in order. For edits preserve the original take and its sources first, work on a copy and keep everything outside the request intact.
 
+For every new original, start with the [sketchbook](WORKFLOW.md#1-open-the-brief) automatically. Use a fresh sketch agent when available. A sketch agent works alone and stops after returning the pair. If the host already supplied the sketchbook pair, go straight to research. Skip this step for edits and faithful reconstructions.
+
 The user's brief comes first. Choose form, instruments and processing freely. Use Python and linked manuals as needed.
 
 ## How to judge sound

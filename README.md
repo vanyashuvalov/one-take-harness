@@ -32,14 +32,14 @@ sh install.sh && source .venv/bin/activate
 
 | Download | What's included | System |
 | --- | --- | --- |
-| [Full](https://github.com/vanyashuvalov/one-take-harness/releases/download/v1.0.1/One-Take-Full-macOS-arm64.zip) | Everything in Core, plus 607 Surge XT presets and 15 recorded acoustic instruments | macOS 14 or later on Apple Silicon with Xcode Command Line Tools |
-| [Core](https://github.com/vanyashuvalov/one-take-harness/releases/download/v1.0.1/One-Take-Core.zip) | Agent instructions, reference analysis, Sound Box, sequencer, sampler and effects | Tested on macOS. Stereo rendering also passed on Ubuntu. |
+| [Full](https://github.com/vanyashuvalov/one-take-harness/releases/download/v1.0.2/One-Take-Full-macOS-arm64.zip) | Everything in Core, plus 607 Surge XT presets and 15 recorded acoustic instruments | macOS 14 or later on Apple Silicon with Xcode Command Line Tools |
+| [Core](https://github.com/vanyashuvalov/one-take-harness/releases/download/v1.0.2/One-Take-Core.zip) | Agent instructions, reference analysis, Sound Box, sequencer, sampler and effects | Tested on macOS. Stereo rendering also passed on Ubuntu. |
 
 Unzip the download and run `sh install.sh` inside the folder. Full installs the instruments automatically. Keep the `Banks` folder in place. The installer prints `607 15` when it finds all the presets and instruments.
 
 Both editions can [split recordings into stems](#stem-separation). Download the Demucs model separately if you need it. Native Windows isn't supported yet.
 
-[Checksums and source code](https://github.com/vanyashuvalov/one-take-harness/releases/tag/v1.0.1)
+[Checksums and source code](https://github.com/vanyashuvalov/one-take-harness/releases/tag/v1.0.2)
 
 ## One-shot tracks
 
@@ -59,11 +59,11 @@ Each track came from a single prompt. These are the original MP3s the agent expo
 
 Ask for a deep house track for a night drive. One idea might be a bass line that finishes a phrase the keys leave open. Another might keep the same bass line all the way through and change the chords under it. Would you still hear the difference if both tracks used the same sounds? That's the question behind the sketchbook.
 
-For a new piece, [compose.py](compose.py) runs two separate Codex sessions. The first writes 20 one-sentence musical ideas. The script picks two at random and passes just those two along with your original request to the second session. The other 18 stay out of the conversation.
+For a new track, give the agent your brief. It starts the sketchbook automatically. A fresh agent writes 20 short musical ideas, then [a small Python script](kit/sketchbook.py) draws two at random. The producer gets your brief and those two suggestions. The other 18 stay in the sketch session.
 
-The second session studies the music and tries to find sounds that fit. Only then does it choose a direction. It can use either suggestion, combine them or go somewhere else. The point is to give the same prompt different starting points while keeping your brief in charge.
+The producer studies the recordings and available sounds before committing to a direction. It can use either idea, combine them or take a different route. This gives the same request different starting points without asking you to invent a new prompt every time.
 
-In a regular chat, the agent works through the ideas itself unless you supply a pair. The random draw happens only when you run the script. Edits and faithful recreations skip the sketchbook.
+The host needs to load [AGENTS.md](AGENTS.md) and run Python. It can use a native subagent or a separate session through an authorized API adapter. If only one session is available, the same agent writes the list and runs the draw. It has seen all 20 ideas in that case. Edits and faithful recreations skip this step.
 
 ### [Research](kit/WORKFLOW.md#2-discover-before-choosing)
 
@@ -117,9 +117,15 @@ Open the project folder in your agent and ask it to read [AGENTS.md](AGENTS.md).
 
 Audio processing runs locally. Your agent may send prompts, files or previews to its model provider. Use a dedicated project folder and keep credentials elsewhere. Review unfamiliar scripts before running them. They run with your account's permissions.
 
-### Codex CLI
+### Connecting an agent
 
-To use the two-session sketchbook, sign in to Codex CLI and save your request in `brief.txt`. With the virtual environment active, run the following command from the project folder. Both sessions use your account.
+If your host can start a fresh worker, follow the [sketch task](kit/WORKFLOW.md#1-open-the-brief). The worker returns just the pair. No Codex installation is required.
+
+For a host with its own API integration, run `python3 kit/sketchbook.py --worker /absolute/path/to/adapter` with the brief on standard input. Supply your own trusted executable. It receives a JSON object with `task` and `brief`, starts a fresh session and prints a JSON array of 20 strings. The helper returns only the pair. The adapter runs with your permissions in a temporary folder. Keep credentials out of the brief.
+
+### Optional Codex CLI launcher
+
+To run both sessions from a terminal with [compose.py](compose.py), sign in to Codex CLI and save your request in `brief.txt`. With the virtual environment active, run the following command from the project folder. Both sessions use your account.
 
 ```sh
 python compose.py < brief.txt
