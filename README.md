@@ -4,11 +4,9 @@ One Take Harness is a music production agent for LLMs. Start with a description,
 
 ## Fast install
 
-You'll need Python 3.14 and FFmpeg with ffprobe. Both methods below install Core.
+Core requires Python 3.14 and FFmpeg with ffprobe. Your agent provides the language model.
 
-**With an LLM**
-
-Paste this into an agent that can run terminal commands.
+**Paste into an AI agent with terminal access**
 
 ```prompt
 Clone https://github.com/vanyashuvalov/one-take-harness.git into a new folder.
@@ -19,42 +17,16 @@ For every music request in this project, follow AGENTS.md strictly.
 For new tracks, read kit/TASTE.md and follow kit/WORKFLOW.md in order.
 Use One Take for sound selection, sequencing, analysis, export and versioning.
 Keep custom Python inside that workflow. Never replace it with a standalone generator.
-If a required step is blocked, try the documented fallback. Report any remaining
-blocker and keep the draft. Only call a track finished after the required checks.
 ```
 
-**From the terminal**
+**Install in your terminal**
 
 ```sh
 git clone https://github.com/vanyashuvalov/one-take-harness.git
 cd one-take-harness
-sh install.sh && source .venv/bin/activate
+sh install.sh
+# Open this folder in your AI agent and send your brief.
 ```
-
-**Run a session**
-
-For chat, open the cloned folder as your project and start a fresh conversation there. Ask the agent to follow [AGENTS.md](AGENTS.md) for your brief. Keep edits in the same project.
-
-For a managed original, sign in to Codex CLI and save your request as `brief.txt` in the project root. Run one job per folder.
-
-```sh
-.venv/bin/python compose.py < brief.txt
-```
-
-The CLI runs a private sketch session and a producer session. It checks the research notes, Sound Box card generation, full-rack Scope, export and saved project. A missing submission leaves a draft and returns a nonzero exit code. These checks cannot verify listening or artistic quality. Use `--pair-only` to draw just the two ideas.
-
-**Download a ZIP**
-
-| Download | What's included | System |
-| --- | --- | --- |
-| [Full](https://github.com/vanyashuvalov/one-take-harness/releases/download/v1.0.2/One-Take-Full-macOS-arm64.zip) | Everything in Core, plus 607 Surge XT presets and 15 recorded acoustic instruments | macOS 14 or later on Apple Silicon with Xcode Command Line Tools |
-| [Core](https://github.com/vanyashuvalov/one-take-harness/releases/download/v1.0.2/One-Take-Core.zip) | Agent instructions, reference analysis, Sound Box, sequencer, sampler and effects | Tested on macOS. Stereo rendering also passed on Ubuntu. |
-
-For the managed CLI described above, use the Git checkout. The v1.0.2 ZIPs predate those checks. Unzip the download and run `sh install.sh` inside the folder. Full installs the instruments automatically. Keep the `Banks` folder in place. The installer prints `607 15` when it finds all the presets and instruments.
-
-Both editions can [split recordings into stems](#stem-separation). Download the Demucs model separately if you need it. Native Windows isn't supported yet.
-
-[Checksums and source code](https://github.com/vanyashuvalov/one-take-harness/releases/tag/v1.0.2)
 
 ## About
 
@@ -197,9 +169,34 @@ The agent saves the exported take with the score, samples and settings you need 
 
 ## Working with your agent
 
-Open the project folder in your agent and ask it to read [AGENTS.md](AGENTS.md). You can put reference recordings in the folder or point the agent to files on your computer.
+If you pasted the install prompt into an agent, send your brief in the same chat. The agent uses its current model and runs One Take’s tools locally. You don’t need a separate model connection for One Take.
+
+If you installed from the terminal, open the project folder in your agent and ask it to follow [AGENTS.md](AGENTS.md). You can put reference recordings in the folder or point the agent to files on your computer.
 
 Audio processing runs locally. Your agent may send prompts, files or previews to its model provider. Use a dedicated project folder and keep credentials elsewhere. Review unfamiliar scripts before running them. They run with your account's permissions.
+
+### Run a track with Codex CLI
+
+For an automated run, install [Codex CLI](https://developers.openai.com/codex/cli/) and run `codex` once to sign in. Save your request as `brief.txt` in the project root, then run this command from that folder.
+
+```sh
+.venv/bin/python compose.py < brief.txt
+```
+
+The script calls `codex exec` twice using your existing sign-in. One session sketches ideas and the other produces the track. The script checks research notes, Sound Box cards, Scope, export and the saved project. If a check fails, the draft stays on disk. Use `--pair-only` for just the two ideas.
+
+### Download a ZIP
+
+| Download | What's included | System |
+| --- | --- | --- |
+| [Full](https://github.com/vanyashuvalov/one-take-harness/releases/download/v1.0.2/One-Take-Full-macOS-arm64.zip) | Everything in Core, plus 607 Surge XT presets and 15 recorded acoustic instruments | macOS 14 or later on Apple Silicon with Xcode Command Line Tools |
+| [Core](https://github.com/vanyashuvalov/one-take-harness/releases/download/v1.0.2/One-Take-Core.zip) | Agent instructions, reference analysis, Sound Box, sequencer, sampler and effects | Tested on macOS. Stereo rendering also passed on Ubuntu. |
+
+For the managed CLI described above, use the Git checkout. The v1.0.2 ZIPs predate those checks. Unzip the download and run `sh install.sh` inside the folder. Full installs the instruments automatically. Keep the `Banks` folder in place. The installer prints `607 15` when it finds all the presets and instruments.
+
+Both editions can [split recordings into stems](#stem-separation). Download the Demucs model separately if you need it. Native Windows isn't supported yet.
+
+[Checksums and source code](https://github.com/vanyashuvalov/one-take-harness/releases/tag/v1.0.2)
 
 ### Connecting an agent
 
