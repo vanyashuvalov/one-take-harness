@@ -62,6 +62,19 @@ Each track came from a single prompt. These are the original MP3s the agent expo
 | [**After the Last Light**](https://github.com/vanyashuvalov/one-take-harness/releases/download/v0.1.1/After-the-Last-Light.mp3) | Make an original deep house track for a night drive as the city gives way to open road. Keep it intimate and a little bittersweet, with a groove that pulls me forward. I want a moment when the whole track opens up and something familiar feels different when it comes back. Send me the finished MP3. | 3:02 |
 | [**Last Exit**](https://github.com/vanyashuvalov/one-take-harness/releases/download/v0.1.1/Last-Exit.mp3) | Make an original atmospheric drum and bass track that feels like racing home just before sunrise. Send me the finished MP3. | 2:32 |
 
+## Use cases
+
+| What you want | What to ask |
+| --- | --- |
+| Finish a demo | Build a full song around this guitar riff. Keep my original take. |
+| Produce a vocal | Write a beat around this vocal. Leave room for the quieter lines. |
+| Blend references | Use the swing of the first track and the string textures of the second. |
+| Score a scene | Let the tension build until the door opens at 0:42, then cut to silence. |
+| Make a game loop | Write a seamless loop for a town square that gets eerie at night. |
+| Try a different chorus | Keep the melody and show me two ways to reharmonize it. |
+| Fix a mix | Bring the bass forward without drowning out the kick. |
+| Move to a DAW | Export each part as a WAV starting at the same point. |
+
 ## How it works
 
 ### Musical sketchbook
