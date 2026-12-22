@@ -7,7 +7,7 @@ A music production agent for LLMs. Turn a brief or reference recording into an e
 **For an LLM** · Copy this into an agent with terminal access.
 
 ```prompt
-> Clone https://github.com/vanyashuvalov/one-take-harness.git into a new folder. Read AGENTS.md, run sh install.sh, verify Core is ready and use .venv/bin/python for this project.
+Clone https://github.com/vanyashuvalov/one-take-harness.git into a new folder. Read AGENTS.md, run sh install.sh, verify Core is ready and use .venv/bin/python for this project.
 ```
 
 **Terminal** · Requires GitHub access, Python 3.14 and FFmpeg with ffprobe.
@@ -20,8 +20,8 @@ sh install.sh && source .venv/bin/activate
 
 | Download | Included | System |
 | --- | --- | --- |
-| [**Core ↓**](https://github.com/vanyashuvalov/one-take-harness/releases/download/v0.1.2/One-Take-Core.zip) | Agent, sequencer, sampler, effects, Sound Box and reference tools | Tested on macOS |
 | [**Full ↓**](https://github.com/vanyashuvalov/one-take-harness/releases/download/v0.1.2/One-Take-Full-macOS-arm64.zip) | Core + 607 live Surge XT presets and 15 recorded acoustic instruments | Apple Silicon · macOS 14+ · Xcode Command Line Tools |
+| [**Core only ↓**](https://github.com/vanyashuvalov/one-take-harness/releases/download/v0.1.2/One-Take-Core.zip) | Agent, sequencer, sampler, effects, Sound Box and reference tools | Tested on macOS |
 
 [Checksums and source](https://github.com/vanyashuvalov/one-take-harness/releases/tag/v0.1.2) · Cloning `main` gives you Core.
 
