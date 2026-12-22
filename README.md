@@ -1,6 +1,10 @@
 # One Take Harness
 
-A music production agent for LLMs. Turn a brief or reference recording into an editable arrangement and an MP3.
+One Take Harness is a music production agent for LLMs. Give it a brief or a reference recording and it writes a track, exports an MP3 and keeps the score, instruments and mix editable.
+
+The idea is to work on music together. If you like the groove but the lead feels too bright, you can try a different sound over the same performance. The agent handles timing, playback and audio analysis. You decide what stays.
+
+![From the brief through research, sound selection, arrangement and export. Your feedback guides the next edit.](docs/workflow.svg)
 
 ## Fast install
 
@@ -27,8 +31,6 @@ sh install.sh && source .venv/bin/activate
 
 For either ZIP, unzip it and run `sh install.sh` inside the extracted folder. Full installs the banks automatically. Expect `607 15`. Keep `Banks/` in place.
 
-![Brief, research, sound selection, arrangement, mix and export. Feedback can reopen sound selection.](docs/workflow.svg)
-
 ## One-shot tracks
 
 One user prompt per track. Original MP3s, no human edits.
@@ -41,6 +43,26 @@ One user prompt per track. Original MP3s, no human edits.
 | [**After the Last Light**](https://github.com/vanyashuvalov/one-take-harness/releases/download/v0.1.1/After-the-Last-Light.mp3) | Make an original deep house track for a night drive as the city gives way to open road. Keep it intimate and a little bittersweet, with a groove that pulls me forward. I want a moment when the whole track opens up and something familiar feels different when it comes back. Send me the finished MP3. | 3:02 |
 | [**Last Exit**](https://github.com/vanyashuvalov/one-take-harness/releases/download/v0.1.1/Last-Exit.mp3) | Make an original atmospheric drum and bass track that feels like racing home just before sunrise. Send me the finished MP3. | 2:32 |
 
+## How it works
+
+### [Reference analysis](kit/reference/tools.md)
+
+The agent maps a recording, then studies individual passages. In *Sly*, the kick drops out at 2:03 and returns at 2:49. Looking at the whole track puts that 46-second break in context.
+
+![Sly waveform with the first drop, break, return and outro marked in time.](docs/references.svg)
+
+### [Sound Box](kit/SOUND_BOX.md)
+
+Sound Box searches samples and instrument banks, then compares candidates in the same groove. For *Sly*, the agent chose Kick A because its shorter tail left room for the bass.
+
+![The first 500 milliseconds of two kicks from Warehouse Nine. Kick A fades earlier than Kick B.](docs/sounds.svg)
+
+### [Sequencer](kit/SESSION.md)
+
+Notes, instruments and effects can change independently. Here the same phrase moves from electric piano to grand piano with every note, rest and duration intact.
+
+![Two piano parts with identical timing and pitches played on different instruments.](docs/sequencer.svg)
+
 ## First track
 
 Open the folder in your agent and load [AGENTS.md](AGENTS.md). Put any reference audio in the same folder.
@@ -49,19 +71,15 @@ Open the folder in your agent and load [AGENTS.md](AGENTS.md). Put any reference
 
 > Keep the drums and bass. Play the same eight bars on two different keyboards.
 
-<details>
-<summary>Optional · Codex CLI</summary>
+### Codex CLI (optional)
 
 Sign in to Codex CLI, save your brief in `brief.txt` and run `python compose.py < brief.txt`. This uses two sessions on your account, one for sketches and one for production.
 
-</details>
-
 Audio processing runs locally. Your host may send prompts, files or previews to its model provider.
 
-[Workflow](kit/WORKFLOW.md) · [References](kit/reference/tools.md) · [Sound Box](kit/SOUND_BOX.md) · [Session](kit/SESSION.md) · [Versions](kit/versions.py)
+[Workflow](kit/WORKFLOW.md) · [Versions](kit/versions.py)
 
-<details>
-<summary>Optional · Stem separation</summary>
+### Stem separation (optional)
 
 Review the [model terms](kit/reference/tools.md#study-a-passage) before downloading Demucs.
 
@@ -71,10 +89,7 @@ curl -fL https://huggingface.co/HRSadeghi/demucs-onnx/resolve/9128f6ee0f1b8e333b
 export ONE_TAKE_DEMUCS="$PWD/.venv/htdemucs.onnx"
 ```
 
-</details>
-
-<details>
-<summary>Recording credits</summary>
+## Recording credits
 
 - **Sly** uses [Warehouse Nine](https://audizer.com/free-drum-kits/warehouse-nine/) and [Surge XT](https://surge-synthesizer.github.io/).
 - **The Long Exhale** pairs a [VCSL](https://github.com/sgossner/VCSL) grand with [VSCO Community Edition](https://github.com/sgossner/VSCO-2-CE) strings.
@@ -83,5 +98,3 @@ export ONE_TAKE_DEMUCS="$PWD/.venv/htdemucs.onnx"
 - **Last Exit** uses [Rollout](https://audizer.com/free-drum-kits/rollout/), the VCSL grand and Surge XT.
 
 [FluidR3 GM](https://github.com/gleitz/midi-js-soundfonts/tree/gh-pages/FluidR3_GM) by Frank Wen, rendered by gleitz, [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/). The recordings were sequenced, processed and mixed into the tracks.
-
-</details>

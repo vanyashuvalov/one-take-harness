@@ -1,12 +1,15 @@
 {
   "kit": "ef8dbc31a88b0f7d0db46ec7baad5d7d20ed75f0",
-  "builder": "4e9c105d562a51220ba0e48804f893a6a43437e4",
+  "builder": "646aee508533891dd3ead314ae73b37b3a57894e",
   "sha256": {
     ".gitignore": "c0d18b310e6486e31a3bcae1ac2a8e89dc1e16042bce822fea7fc29402c66b04",
     "AGENTS.md": "a046aa0b2be2411b31f12ec91bd9c4664a123fd8f933a09e864f515fd5429c50",
-    "README.md": "95112176e8056bc3e865f3b6ad25778d0f8d2f58519dfb8c462c8b9eb73bdbe6",
+    "README.md": "a27ff85fb7dc6674d8fc66c4101d0b16834cd7b207ae4ef86c4655b4b06b6bad",
     "compose.py": "cf2d1d3c3ff5bacabb10cf32c11e591bef952298c4327bfa83805fd5465a8f16",
-    "docs/workflow.svg": "6e0cbc95b058f2494c19eb58968848ff8bf36cb2a65adffbe1bfa1d788079bd6",
+    "docs/references.svg": "e776d3345e4dc9cde15cfb7f726a4fd51c89ab45530cdf0cc9d63c2fb30f36b7",
+    "docs/sequencer.svg": "30ff464763e4ea98ec6b651faa7e48fd4f1704173b7e15734b5c39baa980cd69",
+    "docs/sounds.svg": "b7aeea1e94757be82e3b36f4a1e15362213bc327126bdbd66c7d065ff01ad025",
+    "docs/workflow.svg": "c1928f8ea277cd0444eaf917f328632a1a32393e783c3fe2e57d3c80c656ca08",
     "install.sh": "838bfa57c471f0560b6e4dd29554b96aeb7518ef59aaa3b63d1605e7142eb337",
     "kit/API.md": "e9edb56139e87474884ed7b0cfeaef3ddc3db80f5e0d095e65f25262baa0f682",
     "kit/DESK.md": "bfae86f3b428e25ec53c53cea87f85ed0efe02b4ef48c242321b9d5999c2eb1e",
