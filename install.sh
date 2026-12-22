@@ -6,6 +6,8 @@ for tool in python3.14 ffmpeg ffprobe; do
     command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
 done
 python3.14 -m venv .venv
+# Python can seed a pip version affected by PYSEC-2026-3721.
+.venv/bin/python -m pip install --upgrade "pip>=26.2"
 .venv/bin/python -m pip install -r requirements.txt
 # Basic Pitch only supplies the model. ONNX Runtime is already pinned above.
 .venv/bin/python -m pip install --no-deps basic-pitch==0.4.0

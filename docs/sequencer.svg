@@ -1,64 +1,60 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1080" height="202" viewBox="0 0 1080 202" font-family="Helvetica Neue,Arial,sans-serif" font-size="23" fill="#eee">
-<defs>
-<linearGradient id="surface" x2="0" y2="1"><stop stop-color="#191919"/><stop offset="1" stop-color="#0e0e0e"/></linearGradient>
-<linearGradient id="key" x2="0" y2="1"><stop stop-color="#363636"/><stop offset="1" stop-color="#1b1b1b"/></linearGradient>
-<linearGradient id="metal" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#ababab"/></linearGradient>
-</defs>
-<rect width="1080" height="202" fill="url(#surface)"/>
+
+<rect width="1080" height="202" fill="#000"/>
 <text x="40" y="64" font-size="23" fill="#eee" text-anchor="start">Electric piano</text>
-<rect x="244" y="28" width="793" height="62" rx="3" fill="#101010"/>
-<path d="M245.0 28v62" fill="none" stroke="#494949" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M294.5 28v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M344.0 28v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M393.5 28v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M443.0 28v62" fill="none" stroke="#494949" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M492.5 28v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M542.0 28v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M591.5 28v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M641.0 28v62" fill="none" stroke="#494949" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M690.5 28v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M740.0 28v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M789.5 28v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M839.0 28v62" fill="none" stroke="#494949" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M888.5 28v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M938.0 28v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M987.5 28v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M1037.0 28v62" fill="none" stroke="#494949" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<rect x="248.0" y="76" width="92.0" height="9" rx="1" fill="url(#metal)"/>
-<rect x="347.0" y="62" width="42.5" height="9" rx="1" fill="url(#metal)"/>
-<rect x="396.5" y="48" width="92.0" height="9" rx="1" fill="url(#metal)"/>
-<rect x="545.0" y="34" width="42.5" height="9" rx="1" fill="url(#metal)"/>
-<rect x="594.5" y="48" width="42.5" height="9" rx="1" fill="url(#metal)"/>
-<rect x="644.0" y="62" width="92.0" height="9" rx="1" fill="url(#metal)"/>
-<rect x="792.5" y="76" width="42.5" height="9" rx="1" fill="url(#metal)"/>
-<rect x="842.0" y="48" width="42.5" height="9" rx="1" fill="url(#metal)"/>
-<rect x="891.5" y="62" width="141.5" height="9" rx="1" fill="url(#metal)"/>
+<rect x="244" y="28" width="793" height="62" fill="#101010"/>
+<path d="M245.0 28v62" fill="none" stroke="#494949" stroke-width="1"/>
+<path d="M294.5 28v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M344.0 28v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M393.5 28v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M443.0 28v62" fill="none" stroke="#494949" stroke-width="1"/>
+<path d="M492.5 28v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M542.0 28v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M591.5 28v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M641.0 28v62" fill="none" stroke="#494949" stroke-width="1"/>
+<path d="M690.5 28v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M740.0 28v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M789.5 28v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M839.0 28v62" fill="none" stroke="#494949" stroke-width="1"/>
+<path d="M888.5 28v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M938.0 28v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M987.5 28v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M1037.0 28v62" fill="none" stroke="#494949" stroke-width="1"/>
+<rect x="248.0" y="76" width="92.0" height="9" fill="#eee"/>
+<rect x="347.0" y="62" width="42.5" height="9" fill="#eee"/>
+<rect x="396.5" y="48" width="92.0" height="9" fill="#eee"/>
+<rect x="545.0" y="34" width="42.5" height="9" fill="#eee"/>
+<rect x="594.5" y="48" width="42.5" height="9" fill="#eee"/>
+<rect x="644.0" y="62" width="92.0" height="9" fill="#eee"/>
+<rect x="792.5" y="76" width="42.5" height="9" fill="#eee"/>
+<rect x="842.0" y="48" width="42.5" height="9" fill="#eee"/>
+<rect x="891.5" y="62" width="141.5" height="9" fill="#eee"/>
 <text x="40" y="150" font-size="23" fill="#eee" text-anchor="start">Grand piano</text>
-<rect x="244" y="114" width="793" height="62" rx="3" fill="#101010"/>
-<path d="M245.0 114v62" fill="none" stroke="#494949" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M294.5 114v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M344.0 114v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M393.5 114v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M443.0 114v62" fill="none" stroke="#494949" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M492.5 114v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M542.0 114v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M591.5 114v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M641.0 114v62" fill="none" stroke="#494949" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M690.5 114v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M740.0 114v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M789.5 114v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M839.0 114v62" fill="none" stroke="#494949" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M888.5 114v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M938.0 114v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M987.5 114v62" fill="none" stroke="#282828" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M1037.0 114v62" fill="none" stroke="#494949" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<rect x="248.0" y="162" width="92.0" height="9" rx="1" fill="url(#metal)"/>
-<rect x="347.0" y="148" width="42.5" height="9" rx="1" fill="url(#metal)"/>
-<rect x="396.5" y="134" width="92.0" height="9" rx="1" fill="url(#metal)"/>
-<rect x="545.0" y="120" width="42.5" height="9" rx="1" fill="url(#metal)"/>
-<rect x="594.5" y="134" width="42.5" height="9" rx="1" fill="url(#metal)"/>
-<rect x="644.0" y="148" width="92.0" height="9" rx="1" fill="url(#metal)"/>
-<rect x="792.5" y="162" width="42.5" height="9" rx="1" fill="url(#metal)"/>
-<rect x="842.0" y="134" width="42.5" height="9" rx="1" fill="url(#metal)"/>
-<rect x="891.5" y="148" width="141.5" height="9" rx="1" fill="url(#metal)"/>
+<rect x="244" y="114" width="793" height="62" fill="#101010"/>
+<path d="M245.0 114v62" fill="none" stroke="#494949" stroke-width="1"/>
+<path d="M294.5 114v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M344.0 114v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M393.5 114v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M443.0 114v62" fill="none" stroke="#494949" stroke-width="1"/>
+<path d="M492.5 114v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M542.0 114v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M591.5 114v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M641.0 114v62" fill="none" stroke="#494949" stroke-width="1"/>
+<path d="M690.5 114v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M740.0 114v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M789.5 114v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M839.0 114v62" fill="none" stroke="#494949" stroke-width="1"/>
+<path d="M888.5 114v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M938.0 114v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M987.5 114v62" fill="none" stroke="#282828" stroke-width="1"/>
+<path d="M1037.0 114v62" fill="none" stroke="#494949" stroke-width="1"/>
+<rect x="248.0" y="162" width="92.0" height="9" fill="#eee"/>
+<rect x="347.0" y="148" width="42.5" height="9" fill="#eee"/>
+<rect x="396.5" y="134" width="92.0" height="9" fill="#eee"/>
+<rect x="545.0" y="120" width="42.5" height="9" fill="#eee"/>
+<rect x="594.5" y="134" width="42.5" height="9" fill="#eee"/>
+<rect x="644.0" y="148" width="92.0" height="9" fill="#eee"/>
+<rect x="792.5" y="162" width="42.5" height="9" fill="#eee"/>
+<rect x="842.0" y="134" width="42.5" height="9" fill="#eee"/>
+<rect x="891.5" y="148" width="141.5" height="9" fill="#eee"/>
 </svg>
