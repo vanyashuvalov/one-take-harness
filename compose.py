@@ -1,4 +1,8 @@
-"""Host entry point for a new original. Run only in a stand-alone artist checkout."""
+"""Optional Codex CLI runner for a new original in a standalone checkout.
+
+With Codex CLI installed and signed in, run .venv/bin/python compose.py < brief.txt.
+Use --pair-only for just the sketches. Other agents can follow AGENTS.md directly.
+"""
 import json
 from pathlib import Path
 

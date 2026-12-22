@@ -13,7 +13,7 @@ ffprobe -version
 git --version
 ```
 
-If you want the bundled instruments, go to [Download a ZIP](#download-a-zip). For the latest tools and managed CLI checks, use Git.
+If you want the bundled instruments, go to [Download a ZIP](#download-a-zip). For the latest tools, use Git.
 
 ## Install Core
 
@@ -34,7 +34,7 @@ The installer creates a local Python environment in `.venv` and checks that Sess
 | [Full](https://github.com/vanyashuvalov/one-take-harness/releases/download/v1.0.2/One-Take-Full-macOS-arm64.zip) | Everything in Core, plus 607 Surge XT presets and 15 recorded acoustic instruments | macOS 14 or later on Apple Silicon with Xcode Command Line Tools |
 | [Core](https://github.com/vanyashuvalov/one-take-harness/releases/download/v1.0.2/One-Take-Core.zip) | Agent instructions, reference analysis, Sound Box, sequencer, sampler and effects | Tested on macOS. Stereo rendering also passed on Ubuntu. |
 
-The v1.0.2 ZIPs predate the [managed CLI checks](#run-a-track-with-codex-cli). Unzip the download and run `sh install.sh` inside the folder. Full installs the instruments automatically. Keep the `Banks` folder in place. The installer prints `607 15` when it finds all the presets and instruments.
+Unzip the download and run `sh install.sh` inside the folder. Full installs the instruments automatically. Keep the `Banks` folder in place. The installer prints `607 15` when it finds all the presets and instruments.
 
 Both editions can [split recordings into stems](#stem-separation). Download the Demucs model separately if you need it. Native Windows isn't supported yet.
 
@@ -49,17 +49,7 @@ Read AGENTS.md and follow the One Take workflow for this project.
 Use .venv/bin/python for all music tools. Here’s my brief…
 ```
 
-Your agent runs the tools through the terminal. Its existing model connection handles the conversation. You only need Codex CLI for the automated option below.
-
-## Run a track with Codex CLI
-
-For an automated run, install [Codex CLI](https://developers.openai.com/codex/cli/) and run `codex` once to sign in. Save your request as `brief.txt` in the project root, then run this command from that folder.
-
-```sh
-.venv/bin/python compose.py < brief.txt
-```
-
-The script calls `codex exec` twice using your existing sign-in. One session sketches ideas and the other produces the track. The script checks research notes, Sound Box cards, Scope, export and the saved project. If a check fails, the draft stays on disk. Use `--pair-only` for just the two ideas.
+Use whichever model you have connected to your agent. The installer sets up the music tools only. If your agent runs in a terminal, start it from the project root using its usual command. If it does not load project instructions automatically, include the prompt above in your first message.
 
 ## Stem separation
 
@@ -88,7 +78,6 @@ Run this from the folder containing `install.sh` to repeat the Core check withou
 - **Missing command**. Check the requirements in the same terminal your agent uses.
 - **Python cannot import Session**. Confirm the working folder and use `.venv/bin/python`. If you moved the project, rerun `sh install.sh` there.
 - **The chat ignores One Take**. Open the project root and ask the agent to read `AGENTS.md` and run the Core check before starting. If it lacks file or terminal access, switch to an agent that has both.
-- **The CLI cannot start Codex**. Run `codex login status` in the same terminal and check that the executable is available and signed in.
 
 ## Custom sketch workers
 
