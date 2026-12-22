@@ -119,19 +119,9 @@ Audio processing runs locally. Your agent may send prompts, files or previews to
 
 ### Connecting an agent
 
-If your host can start a fresh worker, follow the [sketch task](kit/WORKFLOW.md#1-open-the-brief). The worker returns just the pair. No Codex installation is required.
+If your host can start a fresh worker, follow the [sketch task](kit/WORKFLOW.md#1-open-the-brief). The worker returns just the pair.
 
 For a host with its own API integration, run `python3 kit/sketchbook.py --worker /absolute/path/to/adapter` with the brief on standard input. Supply your own trusted executable. It receives a JSON object with `task` and `brief`, starts a fresh session and prints a JSON array of 20 strings. The helper returns only the pair. The adapter runs with your permissions in a temporary folder. Keep credentials out of the brief.
-
-### Optional Codex CLI launcher
-
-To run both sessions from a terminal with [compose.py](compose.py), sign in to Codex CLI and save your request in `brief.txt`. With the virtual environment active, run the following command from the project folder. Both sessions use your account.
-
-```sh
-python compose.py < brief.txt
-```
-
-To see just the two suggestions without producing a track, run `python compose.py --pair-only < brief.txt`. Each run makes a fresh draw.
 
 ### Stem separation
 
