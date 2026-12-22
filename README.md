@@ -2,21 +2,6 @@
 
 One Take Harness is a music production agent for LLMs. Start with a description, a reference track or something you’ve recorded. The agent writes and mixes the music in an editable project, so you can keep what you love and change the rest.
 
-- Work with your AI agent in plain language, even if you’ve never studied music theory or used a DAW.
-- Produce music locally without a separate music generation service.
-- Write songs, game loops and film scores.
-- Combine ideas from different genres and reference tracks.
-- Build a track around your own vocals, riffs or samples.
-- Ask the agent to code custom instruments and effects.
-- Change just the snare in the second chorus.
-- Compare takes and restore earlier versions.
-- Adjust the mix and check for clipping or timing problems.
-- Export a 320 kbps MP3, a 32-bit float WAV or separate tracks.
-
-![From the brief and initial ideas through research, sound selection, arrangement and export. Your feedback guides the next edit.](docs/workflow.svg)
-
-[How the agent comes up with ideas](#musical-sketchbook)
-
 ## Fast install
 
 You'll need Python 3.14 and FFmpeg with ffprobe. Both methods below install Core.
@@ -70,6 +55,27 @@ For the managed CLI described above, use the Git checkout. The v1.0.2 ZIPs preda
 Both editions can [split recordings into stems](#stem-separation). Download the Demucs model separately if you need it. Native Windows isn't supported yet.
 
 [Checksums and source code](https://github.com/vanyashuvalov/one-take-harness/releases/tag/v1.0.2)
+
+## About
+
+One Take gives a language model the tools to work on a song with you. You decide how much direction to give. A single sentence can leave room for the agent to explore. A voice memo and a few references can tell it exactly what you want to keep.
+
+The agent can study how a recording works, try different sounds against the same backing and write individual parts. The tools can show where a note lands or how long a drum rings out. You decide whether it feels right.
+
+- Work with your AI agent in plain language, even if you’ve never studied music theory or used a DAW.
+- Produce music locally without a separate music generation service.
+- Write songs, game loops and film scores.
+- Combine ideas from different genres and reference tracks.
+- Build a track around your own vocals, riffs or samples.
+- Ask the agent to code custom instruments and effects.
+- Change just the snare in the second chorus.
+- Compare takes and restore earlier versions.
+- Adjust the mix and check for clipping or timing problems.
+- Export a 320 kbps MP3, a 32-bit float WAV or separate tracks.
+
+![From the brief and initial ideas through research, sound selection, arrangement and export. Your feedback guides the next edit.](docs/workflow.svg)
+
+[How the agent comes up with ideas](#musical-sketchbook)
 
 ## One-shot tracks
 
