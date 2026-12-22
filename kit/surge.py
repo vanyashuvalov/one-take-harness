@@ -11,6 +11,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 import numpy as np
+import patchtags
 from music import SR
 
 
@@ -46,6 +47,7 @@ def install(composer):
             (target/'acoustic').unlink(missing_ok=True)
     _bank.cache_clear()
     _calibrate.cache_clear()
+    patchtags.build()
     return len(rows)
 
 
@@ -69,16 +71,27 @@ def categories():
 
 
 def find(*terms):
-    """AND search across name, category, author and named macro controls."""
+    """AND search across name, category, author named macro controls and measured tags."""
     rows=[]
+    profiles=patchtags.catalog(location())
     for p in _bank(location())[1]:
         controls=[m['name'] for m in p['macros'] if m['name'].strip()]
         row={k:p[k] for k in ('id','category','name','author')}
         text=' '.join([*row.values(),*controls]).casefold()
-        if all(q.casefold() in text for q in terms):
-            rows.append(dict(row,controls=controls))
+        tags=patchtags.tags(p,profiles)
+        if all(q.casefold() in text or (words:=patchtags.terms(q)) and words<=set(tags) for q in terms):
+            rows.append(dict(row,controls=controls,tags=tags))
     return rows
 
+
+
+def profile(preset):
+    """Factory notes and labels. Check a changed performance in Scope."""
+    row=Patch(preset,tune=False).row
+    profiles=patchtags.catalog(location())
+    if not patchtags.tags(row,profiles):
+        raise ValueError('Missing or changed profile. Run python3 kit/patchtags.py')
+    return profiles[row['id']]
 
 
 def _pitch(audio):

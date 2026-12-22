@@ -145,3 +145,5 @@ Results are playable paths. `within` accepts paths or a label-to-path dictionary
 
 ### Local playable instruments
 Include the notes with `box.find(*terms,keys=notes)`. To browse installed instruments offline use `sources=('surge','acoustic')` or either name alone. Search matches metadata. For the full spectrum, waveform and time map use `box.listen(hit.id)` and open its screen. Use `s.audition(part,within=box.pick(hits))` to compare on the score. Pass `box.pick(hit)` to Session for the playable instrument. A Surge preview never replaces its live patch. See [installation and tuning](RACK.md#surge-xt--optional-local-bank).
+
+For Surge search by role and character together. Tags after ~ summarize measured factory probes. Query wording can match related traits. Partial matches are possible. Inspect `surge.profile(preset_id)` for per-note evidence or play the actual part to check it.

@@ -18,6 +18,7 @@ from score import key
 import vsco
 import surge
 import acoustic
+import patchtags
 @dataclass(frozen=True)
 class LocalHit:
     id: str
@@ -51,16 +52,28 @@ def _synths(query,limit):
         return {w.removesuffix('s') for w in re.findall(r'[a-z0-9]+',text.lower())}
     wanted={w.removesuffix('s') for w in words}
     hits=[]
-    for row in surge._bank(surge.location())[1]:
+    traits=patchtags.terms(query)
+    profiles=patchtags.catalog(surge.location())
+    rows=surge._bank(surge.location())[1]
+    families=set().union(*(terms(p['category']) for p in rows)) & wanted
+    for row in rows:
         name,category=row['name'],row['category']
         controls=' '.join(m['name'] for m in row['macros'])
         title=terms(name)
+        tags=patchtags.tags(row,profiles)
+        traits_found=traits.intersection(tags)
         matches=wanted & (title | terms(category))
         if not matches and 'synth' in wanted and category=='Polysynths':
             matches={'synth'}
-        if not matches:
+        if not matches and not traits_found:
             continue
-        score=(len(matches),len(wanted & title),len(wanted & terms(controls)))
+        # Keep an explicit instrument family ahead of generic tone matches.
+        family=terms(category) & wanted
+        if families and not family and not (families & title):
+            continue
+        score=(len(matches|traits_found),bool(family),len(wanted & title),len(wanted & terms(controls)))
+        if tags:
+            name+=' ~ '+', '.join(sorted(tags,key=lambda t:t not in traits_found))
         hits.append((score,LocalHit(row['id'],f'{category} / {name}',row['sha256'])))
     return [h for _,h in sorted(hits,key=lambda x:x[0],reverse=True)[:limit]]
 
@@ -185,6 +198,7 @@ def find(box, queries, *, keys, limit, allow_by, similar_to, max_seconds, source
                     queue(i, 'shot', shots, _one_shots, q, n, allow_by, by_sound,
                           [p for p in providers if p not in local])
                 if use_synth and not by_sound and (notes or sources is not None or
+                        (not drums and len(patchtags.terms(q).intersection(patchtags.ALIASES))>=2) or
                         re.search(r'\b(synth|synthesizer|pad|pluck|lead|keys|surge|arp)s?\b',q,re.I)):
                     queue(i,'surge',banks,_synths,q,n)
                 if not by_sound and (sources is None or 'acoustic' in providers):

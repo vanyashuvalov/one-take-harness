@@ -93,3 +93,5 @@ Keep the strip in poly mode. Patch voicing, internal effects and modulation run 
 Reinstall after upgrading the host. The installer also links Composer's optional CC0 acoustic recordings. Sound Box maps each recording to its closest register and compensates its measured tuning. No recording enters a project until picked.
 
 A live Surge patch checks three pitches on first use per setting. A consistent offset is corrected inside the synth only if replay confirms it. The patch keeps its octave and modulation. Inspect `source.tuning()`. Uncertain estimates keep the original. For intentional detuning use `surge.Patch(preset_id,tune=False)`.
+
+Installation measures two registers per patch at velocity 0.8, one second held plus one second released. Rebuild just the private search metadata with `python3 kit/patchtags.py`. `surge.profile(preset_id)` gives rise to half peak, held level, observed release above 5% of peak (capped at one second), spectral centroid, top-three bin share, spectral movement and channel correlation. A tag is a search clue. Pitch, tempo, macro changes and playing style can change the sound. Search aliases such as warm for dark are approximate.
