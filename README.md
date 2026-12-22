@@ -1,12 +1,12 @@
-<img src="docs/harness.svg" width="184" alt="Harness">
-
 # One Take Harness
 
-One Take Harness gives an LLM the tools to write, arrange and mix music. Describe the track you want or share a recording. You get an MP3 and a project you can keep working on together.
+One Take Harness is a music production agent for LLMs. It helps a language model explore musical ideas, study recordings, play instruments and mix a track. Describe the track you want or share a recording. You get an MP3 and a project you can keep working on together.
 
 You can be specific about what you like and leave the rest to the agent. If the bass line works but the sound feels too heavy, ask it to try another instrument and keep the notes and timing. You can listen to both takes before you decide.
 
-![From the brief through research, sound selection, arrangement and export. Your feedback guides the next edit.](docs/workflow.svg)
+![From the brief and initial ideas through research, sound selection, arrangement and export. Your feedback guides the next edit.](docs/workflow.svg)
+
+[How the agent comes up with ideas](#musical-sketchbook)
 
 ## Fast install
 
@@ -55,13 +55,33 @@ Each track came from a single prompt. These are the original MP3s the agent expo
 
 ## How it works
 
+### Musical sketchbook
+
+Ask for a deep house track for a night drive. One idea might be a bass line that finishes a phrase the keys leave open. Another might keep the same bass line all the way through and change the chords under it. Would you still hear the difference if both tracks used the same sounds? That's the question behind the sketchbook.
+
+For a new piece, [compose.py](compose.py) runs two separate Codex sessions. The first writes 20 one-sentence musical ideas. The script picks two at random and passes just those two along with your original request to the second session. The other 18 stay out of the conversation.
+
+The second session studies the music and tries to find sounds that fit. Only then does it choose a direction. It can use either suggestion, combine them or go somewhere else. The point is to give the same prompt different starting points while keeping your brief in charge.
+
+In a regular chat, the agent works through the ideas itself unless you supply a pair. The random draw happens only when you run the script. Edits and faithful recreations skip the sketchbook.
+
+### [Research](kit/WORKFLOW.md#2-discover-before-choosing)
+
+The agent follows questions raised by your brief and the sketches. For that night drive, it might look for tracks where the harmony changes how a repeating bass line feels, then study how producers play those parts.
+
+The workflow calls for at least three recordings and two independent lessons. The agent studies at least a minute of each where available, or the full piece if it's shorter. It records the passages it could check and flags gaps in access. It can also consult the [production library](kit/KNOWLEDGE.md) for help with a genre, playing technique or mixing question.
+
 ### [Reference analysis](kit/reference/tools.md)
 
 The agent can look at a whole recording, then zoom in on a passage to see what changed. In *Sly*, the kick drops out at 2:03 and comes back at 2:49. The waveform shows where that break sits in the arrangement.
 
 ![Sly waveform with the first drop, break, return and outro marked in time.](docs/references.svg)
 
+For a closer look, the agent can [separate stems](#stem-separation), estimate notes as MIDI and compare a draft with a recording at the same point in time. Notes can be ambiguous when several instruments overlap.
+
 ### [Sound Box](kit/SOUND_BOX.md)
+
+Sound Box keeps your samples, recordings and instrument previews together. The agent can [search for sounds](kit/SAMPLES.md), open drum kits from the web or use files you supply. Each import gets a card showing its attack, decay, spectrum and stereo image. The agent can look for similar sounds or ask for a wider range of alternatives.
 
 The agent can try different samples and presets over the same part. For *Sly*, it compared two kicks from the same kit. Kick A dies away sooner, leaving more room for the bass.
 
@@ -69,21 +89,43 @@ The agent can try different samples and presets over the same part. For *Sly*, i
 
 ### [Sequencer](kit/SESSION.md)
 
+The agent can play directly into a bar or write a [pattern](kit/PATTERNS.md) and reuse it. A change to the last two beats of a single chorus can live in its own variation. The rest of the song keeps the original part.
+
 You can change the performance, the instrument or the mix separately. Here the agent switches from electric piano to grand piano. The notes, rests and timing stay the same.
 
 ![Two piano parts with identical timing and pitches played on different instruments.](docs/sequencer.svg)
+
+### [Instruments and effects](kit/RACK.md)
+
+Each part has its own instrument, level, pan and effects. The agent can layer a second sound under a lead, shape the attack of a sample or let a delay trail into the next section. In *Sly*, the bass runs through a low-pass filter and saturation. The clap has its own delay and reverb.
+
+You can also bring a vocal recording and ask for a new backing around it. The [vocal tools](kit/vocal/render.md) cover scoring and mixing. Generating a singing voice requires a separate engine and voice bank.
+
+### [Scope and export](kit/EAR.md)
+
+Scope shows each instrument alongside the full mix over the same passage. If a bass note sounds late, the agent can compare its written start with the actual attack in the recording. This also works when the model can't listen to audio directly.
+
+The agent exports WAV or MP3, then decodes the file to check its duration, channels, peaks and ending. You decide how the music feels.
+
+### [Project versions](kit/SESSION.md#project-versions)
+
+The agent saves the exported take with the score, samples and settings you need to edit it. If you prefer the drums from an earlier take, the agent can restore that version in a separate folder and compare the two. Keep the project folder when you move the music to another computer. The MP3 alone won't carry the arrangement.
 
 ## Working with your agent
 
 Open the project folder in your agent and ask it to read [AGENTS.md](AGENTS.md). You can put reference recordings in the folder or point the agent to files on your computer.
 
-To keep a take you like, ask the agent to [save a version](kit/SESSION.md) with the score, samples and settings. You can restore it in a new folder and try a different arrangement without overwriting the first one.
-
 Audio processing runs locally. Your agent may send prompts, files or previews to its model provider. Use a dedicated project folder and keep credentials elsewhere. Review unfamiliar scripts before running them. They run with your account's permissions.
 
 ### Codex CLI
 
-If you use Codex CLI, sign in and save your brief in `brief.txt`. Run `python compose.py < brief.txt` with the virtual environment active. This starts two sessions on your account, one for sketches and one for production.
+To use the two-session sketchbook, sign in to Codex CLI and save your request in `brief.txt`. With the virtual environment active, run the following command from the project folder. Both sessions use your account.
+
+```sh
+python compose.py < brief.txt
+```
+
+To see just the two suggestions without producing a track, run `python compose.py --pair-only < brief.txt`. Each run makes a fresh draw.
 
 ### Stem separation
 
@@ -108,5 +150,3 @@ export ONE_TAKE_DEMUCS="$PWD/.venv/htdemucs.onnx"
 - **Last Exit** uses [Rollout](https://audizer.com/free-drum-kits/rollout/), the VCSL grand and Surge XT.
 
 [FluidR3 GM](https://github.com/gleitz/midi-js-soundfonts/tree/gh-pages/FluidR3_GM) by Frank Wen, rendered by gleitz, [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/). The recordings were sequenced, processed and mixed into the tracks.
-
-<img src="docs/oth.svg" width="66" alt="OTH">
