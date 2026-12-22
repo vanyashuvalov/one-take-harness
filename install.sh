@@ -2,6 +2,17 @@
 # Run from a Core checkout or an extracted release. Keep dependencies local.
 set -eu
 cd "$(dirname "$0")"
+mode=${1:---full}
+case "$mode" in
+    --full|--core) ;;
+    *) echo "Usage: sh install.sh [--full|--core]" >&2; exit 2 ;;
+esac
+if [ "$#" -gt 1 ]; then echo "Choose one edition" >&2; exit 2; fi
+if [ "$mode" = --full ]; then
+    for tool in curl c++; do
+        command -v "$tool" >/dev/null || { echo "Full needs $tool. See INSTALL.md." >&2; exit 1; }
+    done
+fi
 for tool in python3.14 ffmpeg ffprobe; do
     command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
 done
@@ -21,7 +32,6 @@ kit = Path.cwd() / "kit"
 )
 PY
 .venv/bin/python -c 'from session import Session; from reference.pitches import model; model(); print("Core ready")'
-if [ -d Banks ]; then
-    .venv/bin/python kit/surge.py install Banks
-    .venv/bin/python -c 'import surge, acoustic; print(sum(bool(p["tags"]) for p in surge.find()), len(acoustic.catalog()[1]))'
+if [ "$mode" = --full ]; then
+    .venv/bin/python kit/banks.py
 fi

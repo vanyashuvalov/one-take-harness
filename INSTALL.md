@@ -2,22 +2,32 @@
 
 One Take runs music tools on your computer. Your AI agent supplies the language model. If you already use an agent that can read project files and run terminal commands, you can keep using it. A chat that can only exchange messages cannot run this setup.
 
+## Choose an edition
+
+**Full** is the default. It includes Core, 607 live Surge XT presets and 15 sampled acoustic instruments. **Core** skips the banks and the synth build. Both editions use the same agent, sequencer, Sound Box, effects and reference tools. [Stem separation](#stem-separation) is optional in both.
+
 ## Requirements
 
-Install Python 3.14 and FFmpeg, including ffprobe. You also need Git for the latest version. Check that your terminal can find them.
+Use Git, Python 3.14 and FFmpeg with ffprobe. Full also needs curl and a C++ compiler.
+
+| System | Setup for Full |
+| --- | --- |
+| macOS | Install Xcode Command Line Tools with `xcode-select --install`. Apple Silicon on macOS 14+ uses the prebuilt Surge library. Other Macs build from source. |
+| Linux | On Ubuntu, install the build tools with `sudo apt install build-essential curl git ffmpeg libasound2-dev libsqlite3-dev`. Install Python 3.14 with venv support. |
+| Windows | Use [WSL2 with Ubuntu](https://learn.microsoft.com/windows/wsl/install). Follow the Linux instructions inside Ubuntu. Clone under your Linux home folder and run your agent there. Native PowerShell is unsupported. |
+
+Check the tools in the same terminal your agent will use.
 
 ```sh
+git --version
 python3.14 --version
 ffmpeg -version
 ffprobe -version
-git --version
 ```
 
-If you want the bundled instruments, go to [Download a ZIP](#download-a-zip). For the latest tools, use Git.
+## Install
 
-## Install Core
-
-You can paste the [install prompt](README.md#fast-install) into your agent or run these commands yourself.
+Paste the [install prompt](README.md#fast-install) into your agent or run these commands yourself.
 
 ```sh
 git clone https://github.com/vanyashuvalov/one-take-harness.git
@@ -25,20 +35,11 @@ cd one-take-harness
 sh install.sh
 ```
 
-The installer creates a local Python environment in `.venv` and checks that Session and the pitch model load. Look for `Core ready` and wait for the installer to finish.
+For Core only, replace the last command with `sh install.sh --core`. To add the banks later, run `sh install.sh` in the same folder. Running `--core` again keeps any installed banks.
 
-## Download a ZIP
+The installer creates a local environment in `.venv`. For Full, wait past `Core ready` until you see `Full ready: 607 Surge XT presets and 15 acoustic instruments`. A failed build stops the installation.
 
-| Download | What's included | System |
-| --- | --- | --- |
-| [Full](https://github.com/vanyashuvalov/one-take-harness/releases/download/v1.0.2/One-Take-Full-macOS-arm64.zip) | Everything in Core, plus 607 Surge XT presets and 15 recorded acoustic instruments | macOS 14 or later on Apple Silicon with Xcode Command Line Tools |
-| [Core](https://github.com/vanyashuvalov/one-take-harness/releases/download/v1.0.2/One-Take-Core.zip) | Agent instructions, reference analysis, Sound Box, sequencer, sampler and effects | Tested on macOS. Stereo rendering also passed on Ubuntu. |
-
-Unzip the download and run `sh install.sh` inside the folder. Full installs the instruments automatically. Keep the `Banks` folder in place. The installer prints `607 15` when it finds all the presets and instruments.
-
-Both editions can [split recordings into stems](#stem-separation). Download the Demucs model separately if you need it. Native Windows isn't supported yet.
-
-[Checksums and source code](https://github.com/vanyashuvalov/one-take-harness/releases/tag/v1.0.2)
+The installer checks the SHA-256 of the [release archives](https://github.com/vanyashuvalov/one-take-harness/releases/tag/v1.0.2) and extracts only the Banks folder from the 59 MB Full ZIP. Keep it in place. Source builds also download the 100 MB Surge source archive and compile a local host using CMake and Ninja. The first build can take several minutes.
 
 ## Start a chat
 
