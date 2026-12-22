@@ -19,7 +19,7 @@ def location():
     return Path(os.environ.get('ONE_TAKE_SURGE',Path(__file__).resolve().parents[1]/'.surge')).resolve()
 
 
-def install(composer):
+def install(composer, *, host=None):
     kit=Path(composer).resolve()/'Packages/TaktKit'
     framework=kit/'TaktSurge.xcframework/macos-arm64'
     data=kit/'Sources/TaktCore/Resources/Surge'
@@ -32,9 +32,13 @@ def install(composer):
     # of paths only after a successful link and a bank integrity check.
     with TemporaryDirectory(dir=target) as temp:
         tmp=Path(temp)
-        subprocess.run(['xcrun','clang++','-std=c++17','-O2',str(Path(__file__).with_name('surge_host.cpp')),
-                        '-I',str(framework/'Headers'),str(framework/'libTaktSurge.a'),'-framework','Foundation',
-                        '-framework','CoreFoundation','-lsqlite3','-o',str(tmp/'host')],check=True)
+        if host is not None:
+            from shutil import copy
+            copy(host,tmp/'host')
+        else:
+            subprocess.run(['xcrun','clang++','-std=c++17','-O2',str(Path(__file__).with_name('surge_host.cpp')),
+                            '-I',str(framework/'Headers'),str(framework/'libTaktSurge.a'),'-framework','Foundation',
+                            '-framework','CoreFoundation','-lsqlite3','-o',str(tmp/'host')],check=True)
         (tmp/'data').write_text(str(data))
         (tmp/'expression-v1').touch()
         for name in ('host','data','expression-v1'):

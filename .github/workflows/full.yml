@@ -1,0 +1,36 @@
+name: Full platform check
+on: push
+permissions:
+  contents: read
+jobs:
+  full:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.14'
+      - run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg libasound2-dev libsqlite3-dev
+      - name: Core
+        run: sh install.sh --core
+      - name: Full
+        run: |
+          if ! sh install.sh >build.log 2>&1; then
+            tail -60 build.log
+            grep -Ei 'error|fatal|failed|not found' build.log | tail -8 | cut -c1-240 | while read -r msg; do echo "::error::$msg"; done
+            exit 1
+          fi
+          tail -8 build.log
+      - name: Play a preset
+        run: |
+          .venv/bin/python - <<'PY'
+          import surge, acoustic, numpy as np
+          patches=surge.find()
+          assert len(patches)==607 and len(acoustic.catalog()[1])==15
+          x=surge.Patch(patches[0]['id'], tune=False)(440.,0.5,44100)
+          assert x.shape[1]==2 and np.max(abs(x))>0
+          PY
+
