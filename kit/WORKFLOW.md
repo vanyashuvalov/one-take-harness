@@ -21,13 +21,15 @@ For an original piece, sketch twenty different musical possibilities in `ideas.j
 
 For originals, choose a musical direction only after researching the scene, recordings, techniques and available sounds. What now feels right for this brief? Adapt a sketch, combine ideas or find your own. Capture the decision in one sentence in `start.txt`. Stay free to change it as you play.
 
-For synth parts, search Sound Box for the character you want before building your own. When available, compare a relevant live preset on your phrase. Choose freely.
+Choose playable sources before writing the first sketch. Search Sound Box by role, character and playing style. Try distinct live presets (including Surge XT when available), sampled instruments or pitched one-shots in the intended register. For drums, explore recorded hits and kits that fit the production. If the first options miss, change the search, bank or source. Compare several credible alternatives on the same phrase or groove.
 
-Use [Session](SESSION.md). For pitched parts including bass, favor sampled one-shots or multisamples. Use synthesis or a hybrid when it suits the sound. Design percussion freely. A hit or melody can use one source or several independent layers. Choose direct playing, reusable phrases or both. Before writing a helper, check the tool guide for the operation.
+Keep the selected sounds in the score. Shape them with performance, patch edits, layers and processing. Skip placeholder oscillators and noise drums. Synthesize from scratch only when explicitly requested or when you can name a missing behavior after trying alternatives. State that gap briefly for that part.
+
+Use [Session](SESSION.md). Choose direct playing, reusable phrases or both. Before writing a helper, check the tool guide for the operation.
 
 Imagine how the instrument should behave in this phrase. Compare character, articulation and movement against the surrounding parts. Consider how repetition, pitch changes, layering or processing might change what you like about a sound.
 
-Compare the defining part against the same backing. Include a different bank or independent recording when available. For exposed or repeating percussion, compare an independent recording in the actual groove, even when designing your own hits. Hear fast repeats. If blocked, say what you tried. For fixed sources compare performances. Use [Sound Box](SOUND_BOX.md) and the hear helper for candidate audio, full cards and Scope images of every one-shot kept, including custom hits. Use `s.listen` for the rest of the rack. Note the audible difference or the blocker. Verify originals and flag previews.
+Compare the defining part against the same backing. Include a different bank or independent recording when available. For exposed or repeating percussion, compare an independent recording in the actual groove. Hear fast repeats. If blocked, say what you tried. For fixed sources compare performances. Use [Sound Box](SOUND_BOX.md) and the hear helper for candidate audio, full cards and Scope images of every one-shot kept, including custom hits. Use `s.listen` for the rest of the rack. Note the audible difference or the blocker. Verify originals and flag previews.
 
 ## 4. Compose and explore
 

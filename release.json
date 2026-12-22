@@ -1,15 +1,16 @@
 {
-  "kit": "c8e0027bee8d1757c90caa16487292bf799bbd68",
-  "builder": "7310a11babf55e82c3b7f5bd7f0fee5b9453c1ec",
+  "kit": "ef8dbc31a88b0f7d0db46ec7baad5d7d20ed75f0",
+  "builder": "4e9c105d562a51220ba0e48804f893a6a43437e4",
   "sha256": {
     ".gitignore": "c0d18b310e6486e31a3bcae1ac2a8e89dc1e16042bce822fea7fc29402c66b04",
-    "AGENTS.md": "a962f11ccbea7c0d139ae9d6252950b546591cca5b374cf18129fa5a0ffbdff8",
-    "README.md": "5a84b259bcdc06a01ded4d28553b99ee1e177424e544c6bc48d1b569dd436ce7",
+    "AGENTS.md": "a046aa0b2be2411b31f12ec91bd9c4664a123fd8f933a09e864f515fd5429c50",
+    "README.md": "95112176e8056bc3e865f3b6ad25778d0f8d2f58519dfb8c462c8b9eb73bdbe6",
     "compose.py": "cf2d1d3c3ff5bacabb10cf32c11e591bef952298c4327bfa83805fd5465a8f16",
-    "docs/session.svg": "aef1f52c5b734890f06a078038ea3f0fc46ae95a362007961398ef7464365411",
+    "docs/workflow.svg": "6e0cbc95b058f2494c19eb58968848ff8bf36cb2a65adffbe1bfa1d788079bd6",
+    "install.sh": "838bfa57c471f0560b6e4dd29554b96aeb7518ef59aaa3b63d1605e7142eb337",
     "kit/API.md": "e9edb56139e87474884ed7b0cfeaef3ddc3db80f5e0d095e65f25262baa0f682",
     "kit/DESK.md": "bfae86f3b428e25ec53c53cea87f85ed0efe02b4ef48c242321b9d5999c2eb1e",
-    "kit/DIRECTION.md": "62b9da1f10a2264f888871fbe22dc987836e022f628a91e1f315315e8c26eaef",
+    "kit/DIRECTION.md": "a5d4d19c76946fe7b68b621d7455959a5ced08155689beab877877cae5feaec2",
     "kit/EAR.md": "74462f1325a102a2666709e41b1cc56eabffb17c2ca2f250cdd73fb51dd2e192",
     "kit/EDITOR.md": "85cd88172c6dbcb6947312569bcc93257dbb5335ce7c783ef577a301b1c405d0",
     "kit/FIELD.md": "b54d738e0959206ec8fb18d612b13e8c92848f699a9b8d4124a67818cd605e09",
@@ -21,7 +22,7 @@
     "kit/SESSION.md": "7f919fc0d590be3df63b91a89c3ce7508f0b1c0cd059cc2e1659c63cd7ea4f6e",
     "kit/SOUND_BOX.md": "c8e9fac154cd0503e69d96e8828e3bf0b1d4d46a88820680c71703a2a6b4ef8d",
     "kit/TASTE.md": "e531f5fa46e21b27ba46781a5a973dcb82aa287c0162a4f01108bf3ce2ccdcbd",
-    "kit/WORKFLOW.md": "6a882da680484f973b1b07e5f33ebe80989ee4d98614dffc1163fc3ad4292612",
+    "kit/WORKFLOW.md": "f38e72ec38cfb05877a5580ca74827174242cf3ae2782df58d87e9ed62d1bd19",
     "kit/acoustic.py": "a49e1852aeeb1612786b85d023b864ff89d66cd03819176921f62e3910781272",
     "kit/alternatives.py": "433e3a73035a733cda8055ab466b17c06db76e6cdf4b1ea6417d74924dca0ff3",
     "kit/arranger.py": "58d601114a299c2f09022abe9e92e4a026a6a63e1587c288f27772422178f00e",
@@ -87,7 +88,6 @@
     "kit/vocal/sources.md": "a9870e461b9fcfff993b452586c7e2134ae0a40cde0fb6bad079356e266cebae",
     "kit/vsco.py": "19ec7def97f3774301b5ed7b58054ae1d84a55754d3db9bc0507db624b6f3b7f",
     "kit/webpacks.py": "ac9e6106717c8071208243ba0a99405d8918a600ee028f85f79fa93866addb4a",
-    "requirements.txt": "909af7a2a0e80dd0a3cd03315637e427264b65342d49783434865c4e8c4ef6d6",
-    "docs/workflow.svg": "6e0cbc95b058f2494c19eb58968848ff8bf36cb2a65adffbe1bfa1d788079bd6"
+    "requirements.txt": "909af7a2a0e80dd0a3cd03315637e427264b65342d49783434865c4e8c4ef6d6"
   }
 }
