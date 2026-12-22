@@ -64,16 +64,37 @@ Each track came from a single prompt. These are the original MP3s the agent expo
 
 ## Use cases
 
-| What you want | What to ask |
-| --- | --- |
-| Finish a demo | Build a full song around this guitar riff. Keep my original take. |
-| Produce a vocal | Write a beat around this vocal. Leave room for the quieter lines. |
-| Blend references | Use the swing of the first track and the string textures of the second. |
-| Score a scene | Let the tension build until the door opens at 0:42, then cut to silence. |
-| Make a game loop | Write a seamless loop for a town square that gets eerie at night. |
-| Try a different chorus | Keep the melody and show me two ways to reharmonize it. |
-| Fix a mix | Bring the bass forward without drowning out the kick. |
-| Move to a DAW | Export each part as a WAV starting at the same point. |
+### Finish a demo
+
+Share a rough guitar take. One Take can build the rhythm section and arrange the song around your original performance.
+
+### Build a beat around a vocal
+
+Give the agent an isolated vocal. It can follow your phrasing and place drum fills in the gaps between lines.
+
+### Blend references
+
+Pick what you like in each recording. The agent can study the groove of one track and the string arrangement of another, then write a new piece using both ideas.
+
+### Score a scene
+
+Share the timing of a scene and mark the key moments. The agent can time a musical change or a sudden silence to a specific cut.
+
+### Make a game loop
+
+Describe the setting and how long the loop should run. The agent can write the ending to flow back into the opening and preview the two together.
+
+### Try a different chorus
+
+Keep the vocal melody and ask for two chord progressions. Save each as a separate take so you can compare them.
+
+### Refine a mix
+
+Point out where the kick gets lost under the bass. The agent can inspect both parts in Scope and adjust their timing or balance.
+
+### Continue in your DAW
+
+Ask for separate WAV files with the same start time. Import them together to keep every part in sync.
 
 ## How it works
 
