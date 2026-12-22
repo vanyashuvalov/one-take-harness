@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 SKETCH = """For this session do only the opening sketchbook exercise. Read TASTE and WORKFLOW, write twenty different one-sentence musical ideas in ideas.json, then stop. No choice, searches, sound inspection or music production. Materials will be available to the production session."""
-PRODUCE = """The sketchbook stage is complete. Here are two optional starting ideas. You may use either, combine them or go in another direction. Skip new lists and choice.txt. Put your starting musical idea in start.txt before research. Continue through stages 2–5. Study any named recording and let discoveries reshape the music freely."""
+PRODUCE = """Stage 1 is complete. The two sketches below are optional. Begin with stage 2 research, including any named recording. Choose a musical direction only after completing that research, in stage 3. Continue through delivery."""
 
 
 def author(room, prompt, *, sketch):

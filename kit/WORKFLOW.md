@@ -6,21 +6,20 @@ For new music follow these stages in order. Revisit decisions freely. Keep short
 
 What does the listener want to recognize? What have they left open? Stay with the request beyond your first impulse. A familiar sound can carry a fresh composition. If the listener wants a surprise, explore further while keeping what drew them to this music.
 
-For an original piece, before searching or browsing sounds, sketch twenty possible musical ideas. Write one short, playable thought for each. Would they still be different with the same instruments and no titles? Follow the possibilities that interest you. Keep any choices the user has fixed. Skip this exercise for edits and faithful reconstructions.
-
-Keep the sketches local in `ideas.json`, an array of twenty one-sentence strings. Read them together, then put the number of your starting idea in `choice.txt` (1–20). Let the research and the playing change it. Name the finished music if a title is useful.
+For an original piece, sketch twenty different musical possibilities in `ideas.json`, an array of one-sentence strings. Would they still differ with the same instruments and no titles? If the host supplies two suggestions, skip the list. Keep the possibilities open through research. Skip sketching for edits and faithful reconstructions.
 
 ## 2. Discover before choosing
 
-**Search independently.** Start from the user's particular words and a musical question your idea raises. What would you like to hear someone actually do? Search for that as well as the scene. Follow the question wherever it leads, even if a recording changes your mind. Study an authentic recording close to the brief. Let credits, a technique or a contrasting performance take you beyond the first results. For a niche request check who actually made the recordings. A shared artist name alone can be misleading.
+**Search independently.** Start from the user's own words. Explore the scene and different musical questions the brief or sketches raise. Let discoveries redirect the search. Study an authentic recording close to the brief. Let credits, a technique or a contrasting performance take you beyond the first results. For a niche request check who actually made the recordings. A shared artist name alone can be misleading.
 
 - **Recordings.** Study every supplied reference and reach at least three distinct works via permitted sources. Another upload, mix or cover of one work counts once. Read the full map when available. How do melody, harmony, drums, bass, sounds, arrangement and mix work together? Across passages and neighboring tracks, what stays consistent, what varies and what sets this music apart? Follow what matters to the brief.
 - **Technique.** Study at least two independent practical lessons on the musical question. Find where each producer plays or changes a part. Compare what you can hear or verify with the actual recordings. Can you explain how the relevant passage works and play your own version of the idea? If a key decision is still guesswork, seek a different demonstration aimed at that gap. Note what the lessons clarified and what remains uncertain.
 - **Depth.** Use [study](reference/tools.md#study-a-passage) for each chosen recording and tutorial. Follow the map beyond the opening. Cover at least 60 distinct seconds of each, including audio and, for tutorials, frames. For a genuinely shorter work cover it all. A truncated preview is partial evidence. Seek a fuller permitted source or switch works when free to choose. Never pad with repeats. If access or the medium falls short, say exactly what was available and continue with the best evidence. A repost or another excerpt of the same lesson counts once. Keep a link or ID, actual intervals and one musical observation per source. For reconstructions use [pitch comparison](reference/tools.md) before scoring and on the aligned draft.
 - **Sounds.** Explore sources for the musical character you are discovering. A drum kit can solve one part of the brief while others remain open. Search the web directly for relevant recordings and packs. Check the publisher and rights. Use `s.box.packs`, `s.box.pack`, `s.box.find` and `s.box.pick`. Follow another route if blocked. Honor fixed sources. Reference access grants no sampling rights.
-- **Choose a direction.** What musical possibility emerged that you would have missed at the start? Let it compete with your original impulse. Choose what makes this piece distinctive and sketch the musical moment in a sentence. Stay free to change it as you play.
 
-## 3. Play and compare
+## 3. Choose, play and compare
+
+For originals, choose a musical direction only after researching the scene, recordings, techniques and available sounds. What now feels right for this brief? Adapt a sketch, combine ideas or find your own. Capture the decision in one sentence in `start.txt`. Stay free to change it as you play.
 
 Use [Session](SESSION.md). For pitched parts including bass, favor sampled one-shots or multisamples. Use synthesis or a hybrid when it suits the sound. Design percussion freely. A hit or melody can use one source or several independent layers. Choose direct playing, reusable phrases or both. Before writing a helper, check the tool guide for the operation.
 

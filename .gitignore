@@ -8,7 +8,6 @@ __pycache__/
 .surge/
 .study/
 ideas.json
-choice.txt
 start.txt
 brief.txt
 *.wav
