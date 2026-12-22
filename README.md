@@ -28,6 +28,8 @@ sh install.sh
 # Open this folder in your AI agent and send your brief.
 ```
 
+[Full installation guide](INSTALL.md)
+
 ## About
 
 One Take gives a language model the tools to work on a song with you. You decide how much direction to give. A single sentence can leave room for the agent to explore. A voice memo and a few references can tell it exactly what you want to keep.
@@ -125,7 +127,7 @@ The agent can look at a whole recording, then zoom in on a passage to see what c
 
 ![Sly arrangement with a 24-bar kick break. The bass returns in the last eight bars of the break.](docs/references.svg)
 
-For a closer look, the agent can [separate stems](#stem-separation), estimate notes as MIDI and compare a draft with a recording at the same point in time. Notes can be ambiguous when several instruments overlap.
+For a closer look, the agent can [separate stems](INSTALL.md#stem-separation), estimate notes as MIDI and compare a draft with a recording at the same point in time. Notes can be ambiguous when several instruments overlap.
 
 ### [Sound Box](kit/SOUND_BOX.md)
 
@@ -174,49 +176,6 @@ If you pasted the install prompt into an agent, send your brief in the same chat
 If you installed from the terminal, open the project folder in your agent and ask it to follow [AGENTS.md](AGENTS.md). You can put reference recordings in the folder or point the agent to files on your computer.
 
 Audio processing runs locally. Your agent may send prompts, files or previews to its model provider. Use a dedicated project folder and keep credentials elsewhere. Review unfamiliar scripts before running them. They run with your account's permissions.
-
-### Run a track with Codex CLI
-
-For an automated run, install [Codex CLI](https://developers.openai.com/codex/cli/) and run `codex` once to sign in. Save your request as `brief.txt` in the project root, then run this command from that folder.
-
-```sh
-.venv/bin/python compose.py < brief.txt
-```
-
-The script calls `codex exec` twice using your existing sign-in. One session sketches ideas and the other produces the track. The script checks research notes, Sound Box cards, Scope, export and the saved project. If a check fails, the draft stays on disk. Use `--pair-only` for just the two ideas.
-
-### Download a ZIP
-
-| Download | What's included | System |
-| --- | --- | --- |
-| [Full](https://github.com/vanyashuvalov/one-take-harness/releases/download/v1.0.2/One-Take-Full-macOS-arm64.zip) | Everything in Core, plus 607 Surge XT presets and 15 recorded acoustic instruments | macOS 14 or later on Apple Silicon with Xcode Command Line Tools |
-| [Core](https://github.com/vanyashuvalov/one-take-harness/releases/download/v1.0.2/One-Take-Core.zip) | Agent instructions, reference analysis, Sound Box, sequencer, sampler and effects | Tested on macOS. Stereo rendering also passed on Ubuntu. |
-
-For the managed CLI described above, use the Git checkout. The v1.0.2 ZIPs predate those checks. Unzip the download and run `sh install.sh` inside the folder. Full installs the instruments automatically. Keep the `Banks` folder in place. The installer prints `607 15` when it finds all the presets and instruments.
-
-Both editions can [split recordings into stems](#stem-separation). Download the Demucs model separately if you need it. Native Windows isn't supported yet.
-
-[Checksums and source code](https://github.com/vanyashuvalov/one-take-harness/releases/tag/v1.0.2)
-
-### Connecting an agent
-
-If your host can start a fresh worker, follow the [sketch task](kit/WORKFLOW.md#1-open-the-brief). The worker returns just the pair.
-
-For a host with its own API integration, run `python3 kit/sketchbook.py --worker /absolute/path/to/adapter` with the brief on standard input. Supply your own trusted executable. It receives a JSON object with `task` and `brief`, starts a fresh session and prints a JSON array of 20 strings. The helper returns only the pair. The adapter runs with your permissions in a temporary folder. Keep credentials out of the brief.
-
-### Stem separation
-
-Demucs estimates four parts from a recording. You can listen to the drums, bass, vocals and remaining instruments separately. Some sounds may bleed between parts.
-
-Run these commands from the project folder after installation. Start your agent from the same shell so it can find the model.
-
-Check the [model terms](kit/reference/tools.md#study-a-passage) before downloading.
-
-```sh
-curl -fL https://huggingface.co/HRSadeghi/demucs-onnx/resolve/9128f6ee0f1b8e333b5b8d12613aefb3bebc249a/htdemucs.onnx \
-  -o .venv/htdemucs.onnx
-export ONE_TAKE_DEMUCS="$PWD/.venv/htdemucs.onnx"
-```
 
 ## Recording credits
 
