@@ -1,9 +1,9 @@
 # One Take Harness
 
-**You don’t need to know music theory or how to use a DAW.** Describe what you want in your own words and work with your AI agent from the first idea to the final mix.
+One Take Harness is a music production agent for LLMs. Start with a description, a reference track or something you’ve recorded. The agent writes and mixes the music in an editable project, so you can keep what you love and change the rest.
 
-One Take Harness gives LLMs local music production tools. You don’t need a separate music generation service.
-
+- Work with your AI agent in plain language, even if you’ve never studied music theory or used a DAW.
+- Produce music locally without a separate music generation service.
 - Write songs, game loops and film scores.
 - Combine ideas from different genres and reference tracks.
 - Build a track around your own vocals, riffs or samples.
