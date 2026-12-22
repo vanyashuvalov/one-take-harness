@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="810" viewBox="0 0 1440 810" font-family="Helvetica Neue, Arial, sans-serif"><rect width="1440" height="810" fill="#050505"/>
+<text x="142" y="179" fill="#aaa" font-size="26" font-weight="400" text-anchor="start">Source</text>
+<text x="478" y="179" fill="#aaa" font-size="26" font-weight="400" text-anchor="start">Passage</text>
+<text x="805" y="179" fill="#aaa" font-size="26" font-weight="400" text-anchor="start">What stood out</text>
+<path d="M142 210H1300" stroke="#303030" fill="none" stroke-width="1.5"/>
+<text x="142" y="265" fill="#F6F6F6" font-size="31" font-weight="500" text-anchor="start">Gravity</text>
+<rect x="478" y="230" width="222" height="51" fill="#191919"/>
+<text x="589.0" y="264" fill="#F6F6F6" font-size="25" font-weight="400" text-anchor="middle">2:05 – 3:05</text>
+<rect x="478" y="230" width="4" height="51" fill="#aaa"/>
+<text x="805" y="264" fill="#F6F6F6" font-size="27" font-weight="400" text-anchor="start">A high ping outlasts the bass.</text>
+<path d="M142 309H1300" stroke="#303030" fill="none" stroke-width="1.5"/>
+<text x="142" y="364" fill="#F6F6F6" font-size="31" font-weight="500" text-anchor="start">Space Diver</text>
+<rect x="478" y="329" width="222" height="51" fill="#191919"/>
+<text x="589.0" y="363" fill="#F6F6F6" font-size="25" font-weight="400" text-anchor="middle">3:05 – 4:05</text>
+<rect x="478" y="329" width="4" height="51" fill="#aaa"/>
+<text x="805" y="363" fill="#F6F6F6" font-size="27" font-weight="400" text-anchor="start">The lead waits eight bars to return.</text>
+<path d="M142 408H1300" stroke="#303030" fill="none" stroke-width="1.5"/>
+<text x="142" y="463" fill="#F6F6F6" font-size="31" font-weight="500" text-anchor="start">Purple Noise</text>
+<rect x="478" y="428" width="222" height="51" fill="#191919"/>
+<text x="589.0" y="462" fill="#F6F6F6" font-size="25" font-weight="400" text-anchor="middle">3:30 – 4:30</text>
+<rect x="478" y="428" width="4" height="51" fill="#aaa"/>
+<text x="805" y="462" fill="#F6F6F6" font-size="27" font-weight="400" text-anchor="start">One low note under a rising sweep.</text>
+<path d="M142 507H1300" stroke="#303030" fill="none" stroke-width="1.5"/>
+<text x="142" y="562" fill="#F6F6F6" font-size="31" font-weight="500" text-anchor="start">Pluck lesson</text>
+<rect x="478" y="527" width="222" height="51" fill="#191919"/>
+<text x="589.0" y="561" fill="#F6F6F6" font-size="25" font-weight="400" text-anchor="middle">0:48 – 1:48</text>
+<rect x="478" y="527" width="4" height="51" fill="#18c4c2"/>
+<text x="805" y="561" fill="#F6F6F6" font-size="27" font-weight="400" text-anchor="start">Short plucks over paired bass notes.</text>
+<path d="M142 606H1300" stroke="#303030" fill="none" stroke-width="1.5"/>
+<text x="142" y="661" fill="#F6F6F6" font-size="31" font-weight="500" text-anchor="start">Delay lesson</text>
+<rect x="478" y="626" width="222" height="51" fill="#191919"/>
+<text x="589.0" y="660" fill="#F6F6F6" font-size="25" font-weight="400" text-anchor="middle">0:35 – 1:35</text>
+<rect x="478" y="626" width="4" height="51" fill="#18c4c2"/>
+<text x="805" y="660" fill="#F6F6F6" font-size="27" font-weight="400" text-anchor="start">Filtered echoes and staggered entries.</text>
+</svg>

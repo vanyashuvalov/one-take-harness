@@ -1,60 +1,46 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="202" viewBox="0 0 1080 202" font-family="Helvetica Neue,Arial,sans-serif" font-size="23" fill="#eee">
-
-<rect width="1080" height="202" fill="#000"/>
-<text x="40" y="64" font-size="23" fill="#eee" text-anchor="start">Electric piano</text>
-<rect x="244" y="28" width="793" height="62" fill="#101010"/>
-<path d="M245.0 28v62" fill="none" stroke="#494949" stroke-width="1"/>
-<path d="M294.5 28v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M344.0 28v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M393.5 28v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M443.0 28v62" fill="none" stroke="#494949" stroke-width="1"/>
-<path d="M492.5 28v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M542.0 28v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M591.5 28v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M641.0 28v62" fill="none" stroke="#494949" stroke-width="1"/>
-<path d="M690.5 28v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M740.0 28v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M789.5 28v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M839.0 28v62" fill="none" stroke="#494949" stroke-width="1"/>
-<path d="M888.5 28v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M938.0 28v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M987.5 28v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M1037.0 28v62" fill="none" stroke="#494949" stroke-width="1"/>
-<rect x="248.0" y="76" width="92.0" height="9" fill="#eee"/>
-<rect x="347.0" y="62" width="42.5" height="9" fill="#eee"/>
-<rect x="396.5" y="48" width="92.0" height="9" fill="#eee"/>
-<rect x="545.0" y="34" width="42.5" height="9" fill="#eee"/>
-<rect x="594.5" y="48" width="42.5" height="9" fill="#eee"/>
-<rect x="644.0" y="62" width="92.0" height="9" fill="#eee"/>
-<rect x="792.5" y="76" width="42.5" height="9" fill="#eee"/>
-<rect x="842.0" y="48" width="42.5" height="9" fill="#eee"/>
-<rect x="891.5" y="62" width="141.5" height="9" fill="#eee"/>
-<text x="40" y="150" font-size="23" fill="#eee" text-anchor="start">Grand piano</text>
-<rect x="244" y="114" width="793" height="62" fill="#101010"/>
-<path d="M245.0 114v62" fill="none" stroke="#494949" stroke-width="1"/>
-<path d="M294.5 114v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M344.0 114v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M393.5 114v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M443.0 114v62" fill="none" stroke="#494949" stroke-width="1"/>
-<path d="M492.5 114v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M542.0 114v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M591.5 114v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M641.0 114v62" fill="none" stroke="#494949" stroke-width="1"/>
-<path d="M690.5 114v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M740.0 114v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M789.5 114v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M839.0 114v62" fill="none" stroke="#494949" stroke-width="1"/>
-<path d="M888.5 114v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M938.0 114v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M987.5 114v62" fill="none" stroke="#282828" stroke-width="1"/>
-<path d="M1037.0 114v62" fill="none" stroke="#494949" stroke-width="1"/>
-<rect x="248.0" y="162" width="92.0" height="9" fill="#eee"/>
-<rect x="347.0" y="148" width="42.5" height="9" fill="#eee"/>
-<rect x="396.5" y="134" width="92.0" height="9" fill="#eee"/>
-<rect x="545.0" y="120" width="42.5" height="9" fill="#eee"/>
-<rect x="594.5" y="134" width="42.5" height="9" fill="#eee"/>
-<rect x="644.0" y="148" width="92.0" height="9" fill="#eee"/>
-<rect x="792.5" y="162" width="42.5" height="9" fill="#eee"/>
-<rect x="842.0" y="134" width="42.5" height="9" fill="#eee"/>
-<rect x="891.5" y="148" width="141.5" height="9" fill="#eee"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="810" viewBox="0 0 1440 810" font-family="Helvetica Neue, Arial, sans-serif"><rect width="1440" height="810" fill="#050505"/>
+<text x="384" y="169" fill="#aaa" font-size="26" font-weight="400" text-anchor="start">1</text>
+<path d="M384 192V638" stroke="#444" fill="none" stroke-width="1.5"/>
+<path d="M440 192V638" stroke="#202020" fill="none" stroke-width="1.5"/>
+<path d="M496 192V638" stroke="#202020" fill="none" stroke-width="1.5"/>
+<path d="M552 192V638" stroke="#202020" fill="none" stroke-width="1.5"/>
+<text x="608" y="169" fill="#aaa" font-size="26" font-weight="400" text-anchor="start">2</text>
+<path d="M608 192V638" stroke="#444" fill="none" stroke-width="1.5"/>
+<path d="M664 192V638" stroke="#202020" fill="none" stroke-width="1.5"/>
+<path d="M720 192V638" stroke="#202020" fill="none" stroke-width="1.5"/>
+<path d="M776 192V638" stroke="#202020" fill="none" stroke-width="1.5"/>
+<text x="832" y="169" fill="#aaa" font-size="26" font-weight="400" text-anchor="start">3</text>
+<path d="M832 192V638" stroke="#444" fill="none" stroke-width="1.5"/>
+<path d="M888 192V638" stroke="#202020" fill="none" stroke-width="1.5"/>
+<path d="M944 192V638" stroke="#202020" fill="none" stroke-width="1.5"/>
+<path d="M1000 192V638" stroke="#202020" fill="none" stroke-width="1.5"/>
+<text x="1056" y="169" fill="#aaa" font-size="26" font-weight="400" text-anchor="start">4</text>
+<path d="M1056 192V638" stroke="#444" fill="none" stroke-width="1.5"/>
+<path d="M1112 192V638" stroke="#202020" fill="none" stroke-width="1.5"/>
+<path d="M1168 192V638" stroke="#202020" fill="none" stroke-width="1.5"/>
+<path d="M1224 192V638" stroke="#202020" fill="none" stroke-width="1.5"/>
+<path d="M1280 192V638" stroke="#444" fill="none" stroke-width="1.5"/>
+<text x="144" y="300" fill="#F6F6F6" font-size="30" font-weight="500" text-anchor="start">Electric piano</text>
+<rect x="386" y="339" width="106" height="16" fill="#F6F6F6"/>
+<rect x="498" y="310" width="50" height="16" fill="#F6F6F6"/>
+<rect x="554" y="281" width="50" height="16" fill="#F6F6F6"/>
+<rect x="610" y="252" width="106" height="16" fill="#F6F6F6"/>
+<rect x="778" y="223" width="50" height="16" fill="#F6F6F6"/>
+<rect x="834" y="252" width="50" height="16" fill="#F6F6F6"/>
+<rect x="890" y="281" width="106" height="16" fill="#F6F6F6"/>
+<rect x="1058" y="310" width="50" height="16" fill="#F6F6F6"/>
+<rect x="1114" y="252" width="50" height="16" fill="#F6F6F6"/>
+<rect x="1170" y="281" width="106" height="16" fill="#F6F6F6"/>
+<text x="144" y="536" fill="#F6F6F6" font-size="30" font-weight="500" text-anchor="start">Grand piano</text>
+<rect x="386" y="575" width="106" height="16" fill="#18c4c2"/>
+<rect x="498" y="546" width="50" height="16" fill="#18c4c2"/>
+<rect x="554" y="517" width="50" height="16" fill="#18c4c2"/>
+<rect x="610" y="488" width="106" height="16" fill="#18c4c2"/>
+<rect x="778" y="459" width="50" height="16" fill="#18c4c2"/>
+<rect x="834" y="488" width="50" height="16" fill="#18c4c2"/>
+<rect x="890" y="517" width="106" height="16" fill="#18c4c2"/>
+<rect x="1058" y="546" width="50" height="16" fill="#18c4c2"/>
+<rect x="1114" y="488" width="50" height="16" fill="#18c4c2"/>
+<rect x="1170" y="517" width="106" height="16" fill="#18c4c2"/>
+<path d="M144 414H1280" stroke="#303030" fill="none" stroke-width="1.5"/>
 </svg>

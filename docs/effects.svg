@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="810" viewBox="0 0 1440 810" font-family="Helvetica Neue, Arial, sans-serif"><rect width="1440" height="810" fill="#050505"/>
+<text x="145" y="223" fill="#F6F6F6" font-size="33" font-weight="500" text-anchor="start">Bass</text>
+<path d="M305 213h51m-10-10 10 10-10 10" stroke="#18c4c2" fill="none" stroke-width="2.5"/>
+<rect x="373" y="153" width="253" height="120" fill="#171717"/>
+<text x="499.5" y="203" fill="#F6F6F6" font-size="30" font-weight="500" text-anchor="middle">Low-pass</text>
+<text x="499.5" y="242" fill="#aaa" font-size="25" font-weight="400" text-anchor="middle">470 Hz</text>
+<path d="M629 213h51m-10-10 10 10-10 10" stroke="#aaa" fill="none" stroke-width="2.5"/>
+<rect x="697" y="153" width="253" height="120" fill="#171717"/>
+<text x="823.5" y="203" fill="#F6F6F6" font-size="30" font-weight="500" text-anchor="middle">Saturation</text>
+<text x="823.5" y="242" fill="#aaa" font-size="25" font-weight="400" text-anchor="middle">Drive 1.55</text>
+<path d="M953 213h51m-10-10 10 10-10 10" stroke="#aaa" fill="none" stroke-width="2.5"/>
+<rect x="1021" y="153" width="253" height="120" fill="#171717"/>
+<text x="1147.5" y="203" fill="#F6F6F6" font-size="30" font-weight="500" text-anchor="middle">Gain curve</text>
+<text x="1147.5" y="242" fill="#aaa" font-size="25" font-weight="400" text-anchor="middle">Every beat</text>
+<text x="145" y="415" fill="#F6F6F6" font-size="33" font-weight="500" text-anchor="start">Clap</text>
+<path d="M305 405h51m-10-10 10 10-10 10" stroke="#18c4c2" fill="none" stroke-width="2.5"/>
+<rect x="373" y="345" width="253" height="120" fill="#171717"/>
+<text x="499.5" y="395" fill="#F6F6F6" font-size="30" font-weight="500" text-anchor="middle">Delay</text>
+<text x="499.5" y="434" fill="#aaa" font-size="25" font-weight="400" text-anchor="middle">240 ms</text>
+<path d="M629 405h51m-10-10 10 10-10 10" stroke="#aaa" fill="none" stroke-width="2.5"/>
+<rect x="697" y="345" width="253" height="120" fill="#171717"/>
+<text x="823.5" y="395" fill="#F6F6F6" font-size="30" font-weight="500" text-anchor="middle">Reverb</text>
+<text x="823.5" y="434" fill="#aaa" font-size="25" font-weight="400" text-anchor="middle">3.9% wet</text>
+<text x="145" y="607" fill="#F6F6F6" font-size="33" font-weight="500" text-anchor="start">Lead</text>
+<path d="M305 597h51m-10-10 10 10-10 10" stroke="#18c4c2" fill="none" stroke-width="2.5"/>
+<rect x="373" y="537" width="253" height="120" fill="#171717"/>
+<text x="499.5" y="587" fill="#F6F6F6" font-size="30" font-weight="500" text-anchor="middle">Delay</text>
+<text x="499.5" y="626" fill="#aaa" font-size="25" font-weight="400" text-anchor="middle">360 ms</text>
+<path d="M629 597h51m-10-10 10 10-10 10" stroke="#aaa" fill="none" stroke-width="2.5"/>
+<rect x="697" y="537" width="253" height="120" fill="#171717"/>
+<text x="823.5" y="587" fill="#F6F6F6" font-size="30" font-weight="500" text-anchor="middle">Reverb</text>
+<text x="823.5" y="626" fill="#aaa" font-size="25" font-weight="400" text-anchor="middle">16.25% wet</text>
+<path d="M953 597h51m-10-10 10 10-10 10" stroke="#aaa" fill="none" stroke-width="2.5"/>
+<rect x="1021" y="537" width="253" height="120" fill="#171717"/>
+<text x="1147.5" y="587" fill="#F6F6F6" font-size="30" font-weight="500" text-anchor="middle">High-pass</text>
+<text x="1147.5" y="626" fill="#aaa" font-size="25" font-weight="400" text-anchor="middle">210 Hz</text>
+</svg>

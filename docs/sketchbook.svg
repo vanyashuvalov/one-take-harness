@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="810" viewBox="0 0 1440 810" font-family="Helvetica Neue, Arial, sans-serif"><rect width="1440" height="810" fill="#050505"/>
+<g transform="translate(117 38) scale(.89)">
+<text x="62" y="201" fill="#F6F6F6" font-size="32" font-weight="500" text-anchor="start">20 musical ideas</text>
+<text x="692" y="201" fill="#F6F6F6" font-size="32" font-weight="500" text-anchor="start">2 drawn at random</text>
+<rect x="62" y="247" width="103" height="64" fill="#191919"/>
+<text x="113" y="289" fill="#aaa" font-size="27" font-weight="500" text-anchor="middle">01</text>
+<rect x="177" y="247" width="103" height="64" fill="#191919"/>
+<text x="228" y="289" fill="#aaa" font-size="27" font-weight="500" text-anchor="middle">02</text>
+<rect x="292" y="247" width="103" height="64" fill="#191919"/>
+<text x="343" y="289" fill="#aaa" font-size="27" font-weight="500" text-anchor="middle">03</text>
+<rect x="407" y="247" width="103" height="64" fill="#191919"/>
+<text x="458" y="289" fill="#aaa" font-size="27" font-weight="500" text-anchor="middle">04</text>
+<rect x="62" y="323" width="103" height="64" fill="#191919"/>
+<text x="113" y="365" fill="#aaa" font-size="27" font-weight="500" text-anchor="middle">05</text>
+<rect x="177" y="323" width="103" height="64" fill="#191919"/>
+<text x="228" y="365" fill="#aaa" font-size="27" font-weight="500" text-anchor="middle">06</text>
+<rect x="292" y="323" width="103" height="64" fill="#191919"/>
+<text x="343" y="365" fill="#aaa" font-size="27" font-weight="500" text-anchor="middle">07</text>
+<rect x="407" y="323" width="103" height="64" fill="#18c4c2"/>
+<text x="458" y="365" fill="#000" font-size="27" font-weight="500" text-anchor="middle">08</text>
+<rect x="62" y="399" width="103" height="64" fill="#191919"/>
+<text x="113" y="441" fill="#aaa" font-size="27" font-weight="500" text-anchor="middle">09</text>
+<rect x="177" y="399" width="103" height="64" fill="#191919"/>
+<text x="228" y="441" fill="#aaa" font-size="27" font-weight="500" text-anchor="middle">10</text>
+<rect x="292" y="399" width="103" height="64" fill="#191919"/>
+<text x="343" y="441" fill="#aaa" font-size="27" font-weight="500" text-anchor="middle">11</text>
+<rect x="407" y="399" width="103" height="64" fill="#191919"/>
+<text x="458" y="441" fill="#aaa" font-size="27" font-weight="500" text-anchor="middle">12</text>
+<rect x="62" y="475" width="103" height="64" fill="#191919"/>
+<text x="113" y="517" fill="#aaa" font-size="27" font-weight="500" text-anchor="middle">13</text>
+<rect x="177" y="475" width="103" height="64" fill="#191919"/>
+<text x="228" y="517" fill="#aaa" font-size="27" font-weight="500" text-anchor="middle">14</text>
+<rect x="292" y="475" width="103" height="64" fill="#191919"/>
+<text x="343" y="517" fill="#aaa" font-size="27" font-weight="500" text-anchor="middle">15</text>
+<rect x="407" y="475" width="103" height="64" fill="#18c4c2"/>
+<text x="458" y="517" fill="#000" font-size="27" font-weight="500" text-anchor="middle">16</text>
+<rect x="62" y="551" width="103" height="64" fill="#191919"/>
+<text x="113" y="593" fill="#aaa" font-size="27" font-weight="500" text-anchor="middle">17</text>
+<rect x="177" y="551" width="103" height="64" fill="#191919"/>
+<text x="228" y="593" fill="#aaa" font-size="27" font-weight="500" text-anchor="middle">18</text>
+<rect x="292" y="551" width="103" height="64" fill="#191919"/>
+<text x="343" y="593" fill="#aaa" font-size="27" font-weight="500" text-anchor="middle">19</text>
+<rect x="407" y="551" width="103" height="64" fill="#191919"/>
+<text x="458" y="593" fill="#aaa" font-size="27" font-weight="500" text-anchor="middle">20</text>
+<path d="M510 355H597V320H658m-11-11 11 11-11 11" stroke="#18c4c2" fill="none" stroke-width="3"/>
+<path d="M510 507H597V528H658m-11-11 11 11-11 11" stroke="#18c4c2" fill="none" stroke-width="3"/>
+<text x="692" y="290" fill="#18c4c2" font-size="27" font-weight="500" text-anchor="start">08</text>
+<text x="692" y="343" fill="#F6F6F6" font-size="35" font-weight="400" text-anchor="start">The keys leave each phrase open.</text>
+<text x="692" y="389" fill="#F6F6F6" font-size="35" font-weight="400" text-anchor="start">The bass plays the missing notes.</text>
+<text x="692" y="498" fill="#18c4c2" font-size="27" font-weight="500" text-anchor="start">16</text>
+<text x="692" y="551" fill="#F6F6F6" font-size="35" font-weight="400" text-anchor="start">The bass repeats one short phrase.</text>
+<text x="692" y="597" fill="#F6F6F6" font-size="35" font-weight="400" text-anchor="start">New chords change how it feels.</text>
+</g>
+</svg>

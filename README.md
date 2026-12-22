@@ -65,17 +65,23 @@ The producer studies the recordings and available sounds before committing to a 
 
 The host needs to load [AGENTS.md](AGENTS.md) and run Python. It can use a native subagent or a separate session through an authorized API adapter. If only one session is available, the same agent writes the list and runs the draw. It has seen all 20 ideas in that case. Edits and faithful recreations skip this step.
 
+![Two of twenty sketches are drawn at random. In one, the bass answers the keys. In the other, the chords change over a repeating bass line.](docs/sketchbook.svg)
+
 ### [Research](kit/WORKFLOW.md#2-discover-before-choosing)
 
 The agent follows questions raised by your brief and the sketches. For that night drive, it might look for tracks where the harmony changes how a repeating bass line feels, then study how producers play those parts.
 
 The workflow calls for at least three recordings and two independent lessons. The agent studies at least a minute of each where available, or the full piece if it's shorter. It records the passages it could check and flags gaps in access. It can also consult the [production library](kit/KNOWLEDGE.md) for help with a genre, playing technique or mixing question.
 
+These are the passages the agent studied for *Sly* and the observations it recorded.
+
+![Research notes from three recordings and two production lessons, with a one-minute passage from each.](docs/research.svg)
+
 ### [Reference analysis](kit/reference/tools.md)
 
-The agent can look at a whole recording, then zoom in on a passage to see what changed. In *Sly*, the kick drops out at 2:03 and comes back at 2:49. The waveform shows where that break sits in the arrangement.
+The agent can look at a whole recording, then zoom in on a passage to see what changed. In *Sly*, the kick drops out at 2:03 and comes back at 2:49. The bass comes back eight bars before the kick. The top row shows the recording. Each mark below it represents a bar in the score where that part plays.
 
-![Sly waveform with the first drop, break, return and outro marked in time.](docs/references.svg)
+![Sly arrangement with a 24-bar kick break. The bass returns in the last eight bars of the break.](docs/references.svg)
 
 For a closer look, the agent can [separate stems](#stem-separation), estimate notes as MIDI and compare a draft with a recording at the same point in time. Notes can be ambiguous when several instruments overlap.
 
@@ -83,7 +89,7 @@ For a closer look, the agent can [separate stems](#stem-separation), estimate no
 
 Sound Box keeps your samples, recordings and instrument previews together. The agent can [search for sounds](kit/SAMPLES.md), open drum kits from the web or use files you supply. Each import gets a card showing its attack, decay, spectrum and stereo image. The agent can look for similar sounds or ask for a wider range of alternatives.
 
-The agent can try different samples and presets over the same part. For *Sly*, it compared two kicks from the same kit. Kick A dies away sooner, leaving more room for the bass.
+The agent can try different samples and presets over the same part. For *Sly*, it compared two kicks from the same kit. In the passage below, the main bass note starts 230 ms after the kick. By then, Kick A has almost faded out. Kick B still has 24% of its energy left.
 
 ![The first 500 milliseconds of two kicks from Warehouse Nine. Kick A fades earlier than Kick B.](docs/sounds.svg)
 
@@ -91,13 +97,15 @@ The agent can try different samples and presets over the same part. For *Sly*, i
 
 The agent can play directly into a bar or write a [pattern](kit/PATTERNS.md) and reuse it. A change to the last two beats of a single chorus can live in its own variation. The rest of the song keeps the original part.
 
-You can change the performance, the instrument or the mix separately. Here the agent switches from electric piano to grand piano. The notes, rests and timing stay the same.
+You can change the performance, the instrument or the mix separately. In this example, the agent switches from electric piano to grand piano. The notes, rests and timing stay the same.
 
 ![Two piano parts with identical timing and pitches played on different instruments.](docs/sequencer.svg)
 
 ### [Instruments and effects](kit/RACK.md)
 
 Each part has its own instrument, level, pan and effects. The agent can layer a second sound under a lead, shape the attack of a sample or let a delay trail into the next section. In *Sly*, the bass runs through a low-pass filter and saturation. The clap has its own delay and reverb.
+
+![Three effect chains from Sly. The clap delay lasts 240 ms and the lead delay lasts 360 ms.](docs/effects.svg)
 
 You can also bring a vocal recording and ask for a new backing around it. The [vocal tools](kit/vocal/render.md) cover scoring and mixing. Generating a singing voice requires a separate engine and voice bank.
 
@@ -107,9 +115,15 @@ Scope shows each instrument alongside the full mix over the same passage. If a b
 
 The agent exports WAV or MP3, then decodes the file to check its duration, channels, peaks and ending. You decide how the music feels.
 
+In bar 13 of *Sly*, the score places the bass 230 ms after the kick. The bars below the audio show the written timing. The export details apply to the whole track.
+
+![One bar of Sly with kick and bass events aligned to the mix. The full stereo MP3 lasts 4 minutes and 44 seconds and peaks at minus 1.03 dBFS.](docs/scope.svg)
+
 ### [Project versions](kit/SESSION.md#project-versions)
 
 The agent saves the exported take with the score, samples and settings you need to edit it. If you prefer the drums from an earlier take, the agent can restore that version in a separate folder and compare the two. Keep the project folder when you move the music to another computer. The MP3 alone won't carry the arrangement.
+
+![Example of two edits from the same original. Take A changes the piano and Take B changes the drums.](docs/versions.svg)
 
 ## Working with your agent
 

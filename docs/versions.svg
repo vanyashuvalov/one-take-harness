@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="810" viewBox="0 0 1440 810" font-family="Helvetica Neue, Arial, sans-serif"><rect width="1440" height="810" fill="#050505"/>
+<rect x="145" y="303" width="388" height="204" fill="#141414"/>
+<text x="177" y="353" fill="#F6F6F6" font-size="31" font-weight="500" text-anchor="start">Original</text>
+<path d="M177 378h324" stroke="#353535" fill="none" stroke-width="1"/>
+<rect x="177" y="401" width="7" height="20" fill="#777"/>
+<text x="203" y="418" fill="#ccc" font-size="27" font-weight="400" text-anchor="start">Electric piano</text>
+<rect x="177" y="450" width="7" height="20" fill="#777"/>
+<text x="203" y="467" fill="#ccc" font-size="27" font-weight="400" text-anchor="start">Drums 01</text>
+<rect x="900" y="155" width="388" height="204" fill="#141414"/>
+<text x="932" y="205" fill="#F6F6F6" font-size="31" font-weight="500" text-anchor="start">Take A</text>
+<path d="M932 230h324" stroke="#353535" fill="none" stroke-width="1"/>
+<rect x="932" y="253" width="7" height="20" fill="#18c4c2"/>
+<text x="958" y="270" fill="#18c4c2" font-size="27" font-weight="400" text-anchor="start">Grand piano</text>
+<rect x="932" y="302" width="7" height="20" fill="#777"/>
+<text x="958" y="319" fill="#ccc" font-size="27" font-weight="400" text-anchor="start">Drums 01</text>
+<rect x="900" y="451" width="388" height="204" fill="#141414"/>
+<text x="932" y="501" fill="#F6F6F6" font-size="31" font-weight="500" text-anchor="start">Take B</text>
+<path d="M932 526h324" stroke="#353535" fill="none" stroke-width="1"/>
+<rect x="932" y="549" width="7" height="20" fill="#777"/>
+<text x="958" y="566" fill="#ccc" font-size="27" font-weight="400" text-anchor="start">Electric piano</text>
+<rect x="932" y="598" width="7" height="20" fill="#18c4c2"/>
+<text x="958" y="615" fill="#18c4c2" font-size="27" font-weight="400" text-anchor="start">Drums 02</text>
+<path d="M533 405H606V257H877m-11-11 11 11-11 11M606 405V553H877m-11-11 11 11-11 11" stroke="#888" fill="none" stroke-width="2.5"/>
+<text x="742" y="235" fill="#aaa" font-size="26" font-weight="400" text-anchor="middle">Swap piano</text>
+<text x="742" y="531" fill="#aaa" font-size="26" font-weight="400" text-anchor="middle">Change drums</text>
+<rect x="599" y="398" width="14" height="14" fill="#F6F6F6"/>
+</svg>
