@@ -1,15 +1,17 @@
 # One Take Harness
 
-One Take Harness is a music production agent for LLMs. Start with a description, a reference track or something you’ve recorded. The agent writes and mixes the music in an editable project, so you can keep what you love and change the rest.
+**You don’t need to know music theory or how to use a DAW.** Describe what you want in your own words and work with your AI agent from the first idea to the final mix.
 
-- **Make music with the AI agent you already use.** Your agent needs file access and a Python environment. The instruments, effects and audio rendering run on your computer, so you don’t need a separate music generation service.
-- **Mix ideas from different records.** Take the swing of a house track, the slow build of a film score and the sound of a string quartet. The agent can study each reference, look up production techniques and find sounds beyond the included banks.
-- **Write for games, film and records.** Make a loop for a game level, time a musical change to a cut in a film or build a full arrangement around a demo.
-- **Bring your own sounds.** Start with a vocal take, a guitar riff or a drum kit. Tell the agent what to leave untouched and where it can experiment.
-- **Hear different takes on the same idea.** Try the same melody over two chord progressions. Save both versions and come back to either one later.
-- **Make precise edits.** Swap the snare in the second chorus, bring the bass in a little earlier or change the last two bars without rewriting the song.
-- **Shape the sound as you write.** The agent tries different instruments over the same backing, adjusts the balance and effects, then checks for clipping, timing problems and abrupt cutoffs.
-- **Take the track into your own studio.** Share a 320 kbps MP3, export a 32-bit float WAV or ask for separate audio tracks to mix in your DAW. Keep the project files so you can edit the notes, sounds and arrangement with the agent.
+One Take Harness gives LLMs local music production tools. You don’t need a separate music generation service.
+
+- Write songs, game loops and film scores.
+- Combine ideas from different genres and reference tracks.
+- Build a track around your own vocals, riffs or samples.
+- Ask the agent to code custom instruments and effects.
+- Change just the snare in the second chorus.
+- Compare takes and restore earlier versions.
+- Adjust the mix and check for clipping or timing problems.
+- Export a 320 kbps MP3, a 32-bit float WAV or separate tracks.
 
 ![From the brief and initial ideas through research, sound selection, arrangement and export. Your feedback guides the next edit.](docs/workflow.svg)
 
