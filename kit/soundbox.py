@@ -394,7 +394,7 @@ class SoundBox:
 
     def find(self, *queries, keys=None, limit=12, allow_by=False, similar_to=None, max_seconds=12,
              sources=None, web=True):
-        """Explore public phrases together. Supply keys for banks alongside one-shots."""
+        """Explore public phrases together. Supply keys for banks and Surge alongside one-shots."""
         from discovery import find
         return find(self, queries, keys=keys, limit=limit, allow_by=allow_by,
                     similar_to=similar_to, max_seconds=max_seconds, sources=sources, web=web)
@@ -449,6 +449,23 @@ class SoundBox:
         """Prepare a clip. The receiving audio tool determines whether it reaches a listener."""
         from listen import prepare
         from soundview import bind, linked, show
+        identity=None
+        if isinstance(sound,str) and sound.startswith('pick-'):
+            from discovery import _options
+            data,_=_options(self,sound)
+            if data['kind'] in ('surge','acoustic'):
+                # Analyze a disposable performance. Playback of the original ID
+                # still opens the live instrument, including its native effects.
+                player=self.pick(sound)
+                notes=data.get('keys') or [60]
+                note=notes[len(notes)//2]
+                with self.operation(data['kind']+'.preview',token=sound,note=note) as preview:
+                    synth=data['kind']=='surge'
+                    identity=player.identity() if synth else player.describe([note])
+                    preview.update(identity)
+                    sound=self.add(player(440*2**((note-69)/12),1.4,44100),
+                                   name=data['id']+'.wav',action=data['kind']+'.preview',
+                                   credit=dict(title=player.row['name'] if synth else player.title,provider=data['kind']))
         with self.operation('clip.prepare', mode=mode) as log:
             # Replaying a listening copy should never add it to the sample pool.
             items = []
@@ -481,6 +498,8 @@ class SoundBox:
                 seconds = 8
             result = prepare(path, folder=self.clips, start=start, seconds=seconds, mode=mode, rate=rate)
             log.update({k: v for k, v in result.items() if k != 'file'})
+            if identity is not None:
+                result['notes'].append(dict(patch=identity,note=note))
             log['clip'] = Path(result['file']).name
             if screens:
                 # Resolve the original IDs before re-encoding. A comparison WAV only

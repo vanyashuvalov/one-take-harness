@@ -16,6 +16,55 @@ import banksearch
 import samples
 from score import key
 import vsco
+import surge
+import acoustic
+@dataclass(frozen=True)
+class LocalHit:
+    id: str
+    title: str
+    sha256: str
+    source: str = 'Surge XT'
+    license: str = 'local'
+
+
+def _acoustics(query,limit):
+    def terms(s):
+        return {w.removesuffix('s') for w in re.findall('[a-z0-9]+',s.lower())}
+    wanted=terms(query)-{'acoustic','composer'}
+    hits=[]
+    for row in acoustic.catalog()[1]:
+        name=row['name']
+        score=len(wanted & terms(name))*2+len(wanted & terms(row['category']))
+        if score or not wanted:
+            hits.append((score,LocalHit(row['id'],name,acoustic.signature(row),'Composer','CC0-1.0')))
+    return [h for _,h in sorted(hits,key=lambda x:x[0],reverse=True)[:limit]]
+
+
+def _synths(query,limit):
+    """Metadata only. Expose matched words so partial matches are not timbre claims."""
+    words=set(re.findall(r'[a-z0-9]+',query.lower()))-{'xt','surge','preset','sound','patch'}
+    if len(words)>1:
+        words-= {'synth','synthesizer'}
+    if not words or not (surge.location()/'data').is_file():
+        return []
+    def terms(text):
+        return {w.removesuffix('s') for w in re.findall(r'[a-z0-9]+',text.lower())}
+    wanted={w.removesuffix('s') for w in words}
+    hits=[]
+    for row in surge._bank(surge.location())[1]:
+        name,category=row['name'],row['category']
+        controls=' '.join(m['name'] for m in row['macros'])
+        title=terms(name)
+        matches=wanted & (title | terms(category))
+        if not matches and 'synth' in wanted and category=='Polysynths':
+            matches={'synth'}
+        if not matches:
+            continue
+        score=(len(matches),len(wanted & title),len(wanted & terms(controls)))
+        hits.append((score,LocalHit(row['id'],f'{category} / {name}',row['sha256'])))
+    return [h for _,h in sorted(hits,key=lambda x:x[0],reverse=True)[:limit]]
+
+
 
 
 @dataclass(frozen=True)
@@ -23,7 +72,7 @@ class Choice:
     id: str
     query: str
     kind: str
-    hit: samples.Sample | banksearch.Hit | vsco.Hit
+    hit: samples.Sample | banksearch.Hit | vsco.Hit | LocalHit
 
     def __str__(self):
         h = self.hit
@@ -107,8 +156,11 @@ def find(box, queries, *, keys, limit, allow_by, similar_to, max_seconds, source
     out = Results()
     providers = ('freesound','packs','openverse') if sources is None else (
         [sources] if isinstance(sources,str) else list(sources))
-    if not providers or set(providers)-samples.PROVIDERS.keys():
-        raise ValueError(f'Use sources from {list(samples.PROVIDERS)} or box.packs for web pages')
+    local={'surge','acoustic'}
+    local_only=set(providers)<=local
+    use_synth=sources is None or 'surge' in providers
+    if not providers or set(providers)-samples.PROVIDERS.keys()-local:
+        raise ValueError(f'Use sources from {list(samples.PROVIDERS)} or surge, acoustic or box.packs for web pages')
     if sources is not None and similar_to and providers!=['freesound']:
         raise ValueError('Freesound similarity accepts only sources="freesound"')
     n = min(32, max(limit, 10))
@@ -129,7 +181,16 @@ def find(box, queries, *, keys, limit, allow_by, similar_to, max_seconds, source
                 jobs.append((i, kind, pool.submit(fn, *args, **kwargs)))
             for i,q in enumerate(terms):
                 by_sound = similar_to if i == len(terms)-1 else None
-                queue(i, 'shot', shots, _one_shots, q, n, allow_by, by_sound, providers)
+                if not local_only:
+                    queue(i, 'shot', shots, _one_shots, q, n, allow_by, by_sound,
+                          [p for p in providers if p not in local])
+                if use_synth and not by_sound and (notes or sources is not None or
+                        re.search(r'\b(synth|synthesizer|pad|pluck|lead|keys|surge|arp)s?\b',q,re.I)):
+                    queue(i,'surge',banks,_synths,q,n)
+                if not by_sound and (sources is None or 'acoustic' in providers):
+                    queue(i,'acoustic',banks,_acoustics,q,n)
+                if local_only:
+                    continue
                 if notes and not by_sound:
                     queue(i, 'sfz', sfz, vsco.search, q, keys=notes, limit=4)
                     queue(i, 'bank', banks, banksearch.search, q, limit=n)
@@ -177,6 +238,8 @@ def find(box, queries, *, keys, limit, allow_by, similar_to, max_seconds, source
                     continue
                 seen.add(h.id)
                 data = dict(kind=kind, id=h.id)
+                if kind in local:
+                    data['sha256']=h.sha256
                 if kind == 'shot':
                     # Previews are never substituted for originals. Store public
                     # origin information only, never a temporary signed preview.
@@ -228,6 +291,15 @@ def pick(box, token, *, root=None, retry=False):
         log.update(provider=data['id'], cached=bool(ref))
         if kind != 'shot' and root is not None:
             raise ValueError('A bank already has mapped notes. Use root only for a shot.')
+        if kind=='surge':
+            # A pick refers to the instrument, never to its last listening copy.
+            player=surge.Patch(data['id'])
+            if player.row['sha256']!=data['sha256']:
+                raise ValueError('Surge patch changed. Search again.')
+            surge._verify(player.data,player.row)
+            player.ref=token
+            log.update(ref=token,patch=player.row['name'])
+            return player
         if ref:
             value = box.path(ref) if kind == 'shot' else box.instrument(ref)
         else:
@@ -235,6 +307,8 @@ def pick(box, token, *, root=None, retry=False):
                 sample = samples.Sample(**data['sample'])
                 path = samples.use(sample, folder=box.root/'.samples')
                 value = box.add(path, credit=dict(asdict(sample), kind='original'))
+            elif kind == 'acoustic':
+                value = acoustic.load(box,data)
             elif kind == 'sfz':
                 value = vsco.load(data['id'], box, keys=data['keys'])
             else:
@@ -244,7 +318,7 @@ def pick(box, token, *, root=None, retry=False):
             with box._db() as db:
                 db.execute('UPDATE choices SET ref=? WHERE token=?', (ref,token))
         if kind != 'shot':
-            value.follow_score = True
+            value.follow_score = kind!='acoustic'
         log['ref'] = ref
         if root is not None:
             # The search register is not the root of a single recording.

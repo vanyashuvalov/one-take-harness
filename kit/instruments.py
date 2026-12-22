@@ -77,8 +77,11 @@ def sample_items(bank, keys, label, **extra):
 
 
 def _identity(player):
+    import surge
+    if isinstance(player,surge.Patch):
+        return ('surge',player.row['sha256'],tuple(player.values),player.voices,player.tune)
     if isinstance(player, Bank):
-        return ('bank', tuple((n, player.at(n)) for n in player.roots), tuple(sorted(player._env.items())))
+        return ('bank', tuple((n, player.at(n)) for n in player.roots), tuple(sorted(player._env.items())),tuple(sorted(player.cents.items())))
     if getattr(player,'sample_path',None) is not None:
         return ('sample', player.sample_path, player.root)
     return ('custom', id(player))
@@ -139,7 +142,7 @@ class Audition(dict):
         super().__init__(report, errors=errors)
         self._session, self._part, self._options = session, part, options
         self['recall'] = {k:remember(session.box,v) if isinstance(v,Bank)
-                          else v.stem if isinstance(v,Path) else None for k,v in options.items()}
+                          else v.stem if isinstance(v,Path) else getattr(v,'ref',None) for k,v in options.items()}
 
     def keep(self, label):
         s, part = self._session, self._part

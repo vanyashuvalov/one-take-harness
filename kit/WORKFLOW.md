@@ -21,6 +21,8 @@ For an original piece, sketch twenty different musical possibilities in `ideas.j
 
 For originals, choose a musical direction only after researching the scene, recordings, techniques and available sounds. What now feels right for this brief? Adapt a sketch, combine ideas or find your own. Capture the decision in one sentence in `start.txt`. Stay free to change it as you play.
 
+For synth parts, search Sound Box for the character you want before building your own. When available, compare a relevant live preset on your phrase. Choose freely.
+
 Use [Session](SESSION.md). For pitched parts including bass, favor sampled one-shots or multisamples. Use synthesis or a hybrid when it suits the sound. Design percussion freely. A hit or melody can use one source or several independent layers. Choose direct playing, reusable phrases or both. Before writing a helper, check the tool guide for the operation.
 
 Imagine how the instrument should behave in this phrase. Compare character, articulation and movement against the surrounding parts. Consider how repetition, pitch changes, layering or processing might change what you like about a sound.

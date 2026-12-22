@@ -1,6 +1,7 @@
 // Local offline host for the TaktSurge ABI. One synth instance per performance
 // keeps overlapping voices, sequencers and internal effect tails alive.
 #include "TaktSurge.h"
+#include <cstdlib>
 #include <algorithm>
 #include <array>
 #include <fstream>
@@ -9,7 +10,8 @@
 #include <vector>
 
 int main(int argc,char** argv) {
-    if(argc!=4) return 2;
+    if(argc!=4 && argc!=5) return 2;
+    const double shift = argc==5 ? std::atof(argv[4])/100.0 : 0.;
     std::ifstream patch(argv[2],std::ios::binary);
     std::vector<uint8_t> data((std::istreambuf_iterator<char>(patch)),{});
     double bpm,rate;
@@ -43,7 +45,11 @@ int main(int argc,char** argv) {
     while(std::cin>>frame>>id>>key>>velocity) {
         if(frame<position || frame>length || key<0 || key>127) return 6;
         render(frame);
-        if(velocity>0) ts_note_on(s,id,key,velocity);
+        if(velocity>0) {
+            ts_note_on(s,id,key,velocity);
+            // Correct pitch on the active voice without resampling the output bus.
+            if(shift!=0.) ts_expression(s,id,key,shift,1.);
+        }
         else ts_note_off(s,id,key);
     }
     render(length);

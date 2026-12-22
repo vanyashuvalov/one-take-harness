@@ -35,9 +35,17 @@ def install(composer):
                         '-I',str(framework/'Headers'),str(framework/'libTaktSurge.a'),'-framework','Foundation',
                         '-framework','CoreFoundation','-lsqlite3','-o',str(tmp/'host')],check=True)
         (tmp/'data').write_text(str(data))
-        for name in ('host','data'):
+        (tmp/'expression-v1').touch()
+        for name in ('host','data','expression-v1'):
             os.replace(tmp/name,target/name)
+        acoustic=Path(composer).resolve()/'Resources/AcousticSamples'
+        if (acoustic/'acoustic-bank.json').is_file():
+            (tmp/'acoustic').write_text(str(acoustic))
+            os.replace(tmp/'acoustic',target/'acoustic')
+        else:
+            (target/'acoustic').unlink(missing_ok=True)
     _bank.cache_clear()
+    _calibrate.cache_clear()
     return len(rows)
 
 
@@ -72,8 +80,71 @@ def find(*terms):
     return rows
 
 
+
+def _pitch(audio):
+    """Estimate a single repeating period. Reject changing or weakly periodic frames."""
+    from scipy.signal import find_peaks, correlate
+    # Work on the louder channel. A stereo difference can cancel in a downmix.
+    y=audio[:,np.argmax(np.sum(audio**2,axis=0))].astype(float)
+    values=[]
+    for at in (.08,.19,.30,.41):
+        x=y[round(SR*at):round(SR*(at+.16))]
+        if len(x)<.15*SR or np.max(abs(x))<max(1e-6,np.max(abs(y))*.035):
+            continue
+        x=x-x.mean()
+        corr=correlate(x,x,method='fft')[len(x)-1:][:SR//38]
+        power=np.r_[0.,np.cumsum(x*x)]
+        i=np.arange(len(corr))
+        corr=2*corr/np.maximum(power[-1]-power[i]+power[len(x)-i],1e-14)
+        peaks=find_peaks(corr,height=.88)[0]
+        if not len(peaks):
+            continue
+        lag=next(k for k in peaks if corr[k]>=corr[peaks].max()-.035)
+        if lag<SR/2200:
+            continue
+        a,b,c=corr[lag-1:lag+2]
+        lag+=.5*(a-c)/(a-2*b+c)
+        # A chord can have a common period far below all its played pitches.
+        # Require audible energy at the inferred fundamental itself.
+        freq=SR/lag
+        spec=abs(np.fft.rfft(np.hanning(len(x))*x,SR))
+        if spec[round(freq)]<.18*spec.max():
+            continue
+        values.append(6900+1200*np.log2(freq/440))
+    if len(values)>=3 and np.ptp(values)<20:
+        return float(np.median(values))
+
+
+@lru_cache(maxsize=512)
+def _calibrate(folder, digest, preset, macros, voices):
+    # One constant per patch keeps its octave, bends, vibrato, timing and FX intact.
+    player=Patch(preset,voices=voices,tune=False)
+    player.values=list(macros)
+    def measure(cents):
+        offsets=[]
+        for key in (48,55,62):
+            x=player._play([(0,1,key,.82)],round(.63*SR),120,SR,cents)
+            pitch=_pitch(x)
+            if pitch is None:
+                return None
+            offsets.append((pitch-100*key+600)%1200-600)
+        if np.ptp(offsets)<=15:
+            return round(float(np.median(offsets)),2)
+    before=measure(0)
+    if before is None or abs(before)>550:
+        return 0.,before,None,'uncertain'
+    if abs(before)<6:
+        return 0.,before,before,'in tune'
+    if not (folder/'expression-v1').is_file():
+        return 0.,before,None,'reinstall host for tuning'
+    after=measure(-before)
+    if after is not None and abs(after)<min(8,abs(before)*.6):
+        return -before,before,after,'corrected'
+    return 0.,before,after,'unverified, original retained'
+
+
 class Patch:
-    def __init__(self,preset,*,macros=None,voices=8):
+    def __init__(self,preset,*,macros=None,voices=8,tune=True):
         self.folder=location()
         self.data,rows=_bank(self.folder)
         found=[p for p in rows if preset in (p['id'],p['name'])]
@@ -91,21 +162,31 @@ class Patch:
                 raise ValueError('Use a unique macro name or zero-based index and a value from 0 to 1')
             self.values[index]=float(value)
 
+        self.tune=tune
+
+    def tuning(self):
+        if not self.tune:
+            return dict(cents=0.,status='original')
+        c,b,a,status=_calibrate(self.folder,self.row['sha256'],self.row['id'],tuple(self.values),self.voices)
+        return dict(cents=c,before=b,trial=a,status=status)
+
     def identity(self):
         return dict(provider='surge',id=self.row['id'],name=self.row['name'],
-                    sha256=self.row['sha256'],voices=self.voices,macros=self.values.copy())
+                    sha256=self.row['sha256'],voices=self.voices,macros=self.values.copy(),tuning=self.tuning())
 
     def __call__(self,hz,seconds,sr):
         key=round(69+12*math.log2(hz/440))
         stop=max(1,round(seconds*sr))
         return self._play([(0,1,key,.8),(stop,1,key,0)],stop+sr,120,sr)
 
-    def _play(self,events,length,bpm,rate):
+    def _play(self,events,length,bpm,rate,cents=None):
+        if cents is None:
+            cents=self.tuning()['cents']
         file=_verify(self.data,self.row)
         text=[(bpm,rate,length,self.voices),self.values,*events]
         with TemporaryDirectory() as temp:
             out=Path(temp)/'render.raw'
-            subprocess.run([self.folder/'host',self.data,file,out],input=''.join(
+            subprocess.run([self.folder/'host',self.data,file,out,*([str(cents)] if cents else [])],input=''.join(
                 ' '.join(map(str,line))+'\n' for line in text),text=True,
                 stdout=subprocess.DEVNULL,check=True,timeout=max(30,4*length/rate))
             audio=np.fromfile(out,dtype=np.float32).reshape(-1,2)

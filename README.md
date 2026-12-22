@@ -6,6 +6,8 @@ This repository contains the standalone author package. The approved kit lives o
 
 ## Run locally
 
+For optional live Surge and CC0 acoustic instruments, see [local installation](kit/RACK.md#surge-xt--optional-local-bank). Reinstall the host to enable pitch calibration.
+
 Use a fresh project directory per song. The tested environment uses Python 3.14 and FFmpeg with ffprobe on PATH.
 
 ```sh

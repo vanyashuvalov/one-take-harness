@@ -47,7 +47,7 @@ class Bank:
     Bank(box, {'C4': [soft, bright], 67: high}).take(1) selects the second take
     where available. A folder groups trailing MIDI or note names in filename order.
     """
-    def __init__(self, box, roots, *, title=None, attack=.003, release=.12):
+    def __init__(self, box, roots, *, title=None, attack=.003, release=.12, cents=None):
         with box.operation('bank.create') as log:
             if isinstance(roots, (str, Path)):
                 folder = Path(roots)
@@ -73,6 +73,9 @@ class Bank:
                 # Pin before playback. Two aliases of one recording are a single take.
                 self._paths[root] = tuple(dict.fromkeys(box.path(f) for f in files))
             self.roots = {root: self._paths[root][0] for root in sorted(self._paths)}
+            self.cents = {int(k):float(v) for k,v in (cents or {}).items()}
+            if any(k not in self.roots or not isfinite(v) or abs(v)>100 for k,v in self.cents.items()):
+                raise ValueError('Expected cents per recorded root')
             self.ids = list(dict.fromkeys(p.stem for r in self.roots for p in self._paths[r]))
             log.update(roots=list(self.roots), ids=self.ids)
 
@@ -99,7 +102,7 @@ class Bank:
     def recipe(self):
         """Local content IDs reproduce this performance without fetching anything."""
         return dict(title=self.title, provider=getattr(self,'provider_id',None),
-                    take=self._take, env=self._env,
+                    take=self._take, env={**self._env, **({'cents':self.cents} if self.cents else {})},
                     files={str(k):[p.stem for p in group] for k,group in self._paths.items()})
 
     def describe(self, keys=None):
@@ -111,7 +114,7 @@ class Bank:
             report['notes'] = []
             for note in dict.fromkeys(_pitch(k) for k in keys):
                 root = self._nearest(note)
-                report['notes'].append(dict(key=note, root=root, transpose=note-root))
+                report['notes'].append(dict(key=note, root=root, transpose=note-root-self.cents.get(root,0)/100))
         return report
 
     def __call__(self, hz, seconds, sr, *, take=None):
@@ -123,5 +126,5 @@ class Bank:
         # Keep only played voices alive, including across take variants. Passing
         # the decoded audio avoids another import and cache eviction on long banks.
         if (root, path) not in self._players:
-            self._players[root, path] = voice(load(path), root, **self._env)
+            self._players[root, path] = voice(load(path), root+self.cents.get(root,0)/100, **self._env)
         return self._players[root, path](hz, seconds, sr)
