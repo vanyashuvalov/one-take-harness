@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 196" width="1120" height="196" font-family="Helvetica Neue,Arial,sans-serif" text-anchor="middle" font-size="25" fill="#ededed">
+  <path fill="#101010" d="M0 0H1120V196H0Z"/>
+  <g transform="translate(0 68)">
+    <text x="77">Brief</text>
+    <text x="266">Research</text>
+    <text x="511">Sound selection</text>
+    <text x="760">Arrangement</text>
+    <text x="993">Mix &amp; export</text>
+  </g>
+  <g stroke="#969696" stroke-width="1.8" fill="none">
+    <path d="M126 59h59m-8-8 8 8-8 8M346 59h50m-8-8 8 8-8 8M625 59h39m-8-8 8 8-8 8M860 59h43m-8-8 8 8-8 8"/>
+    <path d="M993 90v46H835m-166 0H511V90m-8 8 8-8 8 8"/>
+  </g>
+  <text x="752" y="144" font-size="22" fill="#bbb">Your feedback</text>
+</svg>
