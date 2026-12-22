@@ -66,3 +66,24 @@ s.master.fade_out(seconds=fade_length)
 All inserts are optional. A named slot can be replaced or removed with `.fx(name, None)`. A standalone `.fx(processor)` appends a slot. `lowpass(hz)` and `highpass(hz)` accept an optional filter order. Custom stereo functions must preserve length and reset their state for each call. The master processes the combined signal even on a solo render. Use `s.render(end, master=False)` for pre-master audio. Scope captures post-insert, pre-master stems and the processed mix from a single pass. Only export and explicit `final=True` calls to render, listen or Scope apply the requested ending fade. No default limiter, normalization or fade.
 
 Session reuses unchanged dry audio for banks, pinned hits and arrays within a bounded memory cache. Edits to notes, sources, timing or voice modes invalidate that lane. Custom players and effects run again. Use the same Session for repeated previews. `s.branch()` shares cached dry audio but keeps its own controls.
+
+## Surge XT · optional local bank
+
+Use an existing One Take Composer checkout with the macOS arm64 TaktSurge library, headers and preset resources. Once per trusted workspace on Apple Silicon with Xcode command line tools, run `python3 kit/surge.py install /path/to/Takt`. The local host in `.surge` reads Composer's bank in place. To share an installation set `ONE_TAKE_SURGE` to its absolute directory. Keep this directory private. No binaries or factory patches ship with the kit.
+
+```python
+import surge
+print(surge.categories())
+print(surge.find(*terms))  # case-insensitive substrings of category, name, author or macro
+source = surge.Patch(preset_id)
+s.add(part, source)
+# Once the part has notes, compare the same performance over the same backing.
+options = {p: surge.Patch(p) for p in candidate_ids}
+trial = s.compare(part, sources=options, bar=i, bars=n, match=True)
+print(trial['file'], trial['stems'])
+s[part].set(source=options[chosen_id])
+```
+
+Use the actual phrase, register and context. Inspect the played stems in Sound Box. Match levels for previews only. Check the chosen patch level in the mix. Some patches are much louder than others. Use `surge.Patch(preset_id, macros={control_name: value}, voices=count)` for macro values 0–1 and 1–16 voices. A unique macro name or index 0–7 works. `source.identity()` records the patch hash and settings.
+
+Keep the strip in poly mode. Patch voicing, internal effects and modulation run continuously on the session clock. Use whole MIDI keys, velocities 0–1 and nonnegative starts. Note changes can lag by a DSP block. Simultaneous pans are averaged on the shared output. For independent panning use separate strips. Leave space for release tails. Preserve the exact audio alongside the score when saving versions. See the [Surge FAQ](https://surge-synthesizer.github.io/faq/) for music and software terms.

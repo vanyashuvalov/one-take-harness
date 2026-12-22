@@ -5,6 +5,7 @@ __pycache__/
 .samples/
 .soundbox/
 .takes/
+.surge/
 .study/
 ideas.json
 choice.txt

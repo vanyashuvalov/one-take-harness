@@ -43,6 +43,9 @@ class DryCache:
                 self.hits += 1
                 return old[:frames].copy()
             self.size -= old.nbytes
+        # A hosted instrument needs one clock and one FX state across all notes.
+        if strip and callable(getattr(strip.source, 'render_lane', None)):
+            return strip.source.render_lane(song,events,frames,strip.mode)
         if strip and strip.mode!='poly':
             raw = mono(song,events,strip,frames)
         else:

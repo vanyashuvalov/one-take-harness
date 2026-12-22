@@ -309,6 +309,8 @@ class Session(PatternEditor, Rack):
                 keys = phrase_keys(self,name,-np.inf,end)
                 banks[name] = dict(ref=source.ref, ids=list(dict.fromkeys(source.at(k).stem for k in keys)),
                                    events=len(keys), provider=getattr(source,'provider_id',None))
+            elif callable(getattr(source,'render_lane',None)) and hasattr(source,'identity'):
+                banks[name]=source.identity()
         with self._box.operation('render', session=self._session, start=start, end=end,
                                  routed=ids, banks=banks, master=master, final=final) as log:
             hits = self._dry.hits
