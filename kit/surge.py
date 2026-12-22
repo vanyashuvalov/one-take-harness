@@ -19,7 +19,7 @@ def location():
     return Path(os.environ.get('ONE_TAKE_SURGE',Path(__file__).resolve().parents[1]/'.surge')).resolve()
 
 
-def install(composer, *, host=None):
+def install(composer, *, host=None, profiles=None):
     kit=Path(composer).resolve()/'Packages/TaktKit'
     framework=kit/'TaktSurge.xcframework/macos-arm64'
     data=kit/'Sources/TaktCore/Resources/Surge'
@@ -28,8 +28,7 @@ def install(composer, *, host=None):
         _verify(data,row)
     target=location()
     target.mkdir(exist_ok=True,parents=True,mode=0o700)
-    # Build locally from the user's existing checkout. Publish a complete pair
-    # of paths only after a successful link and a bank integrity check.
+    # Verify the exact factory patch set before replacing a working installation.
     with TemporaryDirectory(dir=target) as temp:
         tmp=Path(temp)
         if host is not None:
@@ -41,7 +40,23 @@ def install(composer, *, host=None):
                             '-framework','CoreFoundation','-lsqlite3','-o',str(tmp/'host')],check=True)
         (tmp/'data').write_text(str(data))
         (tmp/'expression-v1').touch()
-        for name in ('host','data','expression-v1'):
+        names = ['host','data','expression-v1']
+        if profiles is not None:
+            content = Path(profiles).read_bytes()
+            tags = json.loads(content)
+            if len(tags)!=len(rows) or not all(patchtags.tags(row,tags) for row in rows):
+                raise ValueError('Preset profiles do not match the local bank')
+            # A real note detects missing shared libraries and incompatible hosts.
+            output = tmp/'note.raw'
+            subprocess.run([tmp/'host',data,_verify(data,rows[0]),output],
+                           input=b'120 44100 66150 8\n-1 -1 -1 -1 -1 -1 -1 -1\n0 1 69 .8\n22050 1 69 0\n',
+                           check=True,timeout=30)
+            audio = np.fromfile(output,dtype=np.float32)
+            if audio.size!=66150*2 or not np.isfinite(audio).all() or not audio.any():
+                raise ValueError('Surge playback test failed')
+            (tmp/'profiles-v1.json').write_bytes(content)
+            names.append('profiles-v1.json')
+        for name in names:
             os.replace(tmp/name,target/name)
         acoustic=Path(composer).resolve()/'Resources/AcousticSamples'
         if (acoustic/'acoustic-bank.json').is_file():
@@ -51,7 +66,8 @@ def install(composer, *, host=None):
             (target/'acoustic').unlink(missing_ok=True)
     _bank.cache_clear()
     _calibrate.cache_clear()
-    patchtags.build()
+    if profiles is None:
+        patchtags.build()
     return len(rows)
 
 

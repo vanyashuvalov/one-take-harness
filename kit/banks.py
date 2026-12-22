@@ -1,5 +1,6 @@
 """Install the same factory data on each platform, with a native Surge host."""
 import hashlib
+import os
 from pathlib import Path
 import platform
 import shutil
@@ -17,14 +18,44 @@ DIGEST = {
 }
 
 
-def unpack(folder, name):
-    archive = folder/(name+'.zip')
+HOST_BASE = 'https://github.com/vanyashuvalov/one-take-harness/releases/download/surge-hosts-v1/'
+HOSTS = {
+    'Linux-ARM64': 'c007efba293dc8adee3fa2796a7ff4f67feeb120061655fe2304ede2b881d8a5',
+    'Linux-X64': 'b1109bd9492b40e65e9e0cc99615496a8f782d58403aa4b52c77b02cad941ee3',
+    'macOS-ARM64': 'b975db293a086944c92c605ebde808969042147e04a7a846f89d5fedaa349aca',
+    'macOS-X64': '33423181903d46283fcbeacee1b692da54f8a06fc5ae0428206082eadf0b7c1a',
+}
+
+
+def platform_key():
+    arch = {'arm64':'ARM64', 'aarch64':'ARM64', 'x86_64':'X64'}.get(platform.machine().lower())
+    if not arch:
+        return None
+    if sys.platform == 'darwin' and int(platform.mac_ver()[0].split('.')[0]) >= 14:
+        return f'macOS-{arch}'
+    if sys.platform == 'linux':
+        # WSL uses Linux binaries. Older glibc and musl require local linking.
+        libc, version = platform.libc_ver()
+        if libc == 'glibc' and tuple(map(int,version.split('.')[:2])) >= (2,35):
+            return f'Linux-{arch}'
+
+
+def _checked(path, expected):
+    with path.open('rb') as stream:
+        if hashlib.file_digest(stream,'sha256').hexdigest() != expected:
+            raise SystemExit('Archive checksum mismatch: '+path.name)
+
+
+def _get(archive, url, digest):
     print('Fetching', archive.name, flush=True)
     subprocess.run(['curl','-q','-fsSL','--proto','=https','--retry','2','--max-time','600',
-                    '-o',archive,BASE+archive.name], check=True)
-    with archive.open('rb') as stream:
-        if hashlib.file_digest(stream,'sha256').hexdigest() != DIGEST[name]:
-            raise SystemExit('Archive checksum mismatch: '+archive.name)
+                    '-o',archive,url], check=True)
+    _checked(archive, digest)
+
+
+def unpack(folder, name):
+    archive = folder/(name+'.zip')
+    _get(archive, BASE+archive.name, DIGEST[name])
     # The release also includes older code. Only import its bank subtree.
     prefix = name+('/Banks/' if name == BANKS else '/')
     with ZipFile(archive) as z:
@@ -52,7 +83,28 @@ def compile_host(source):
     return build/'takt-bridge/oth-host'
 
 
-def install():
+def prebuilt(banks, key):
+    import surge
+    digest = HOSTS[key]
+    name = f'host-{key}.zip'
+    archive = banks/(digest+'.zip')
+    # Cache the signed-off bytes, never trust an unpacked executable on reinstall.
+    with TemporaryDirectory(dir=banks) as tmp:
+        folder = Path(tmp)
+        if not archive.exists():
+            _get(folder/name, HOST_BASE+name, digest)
+            os.replace(folder/name,archive)
+        _checked(archive,digest)
+        with ZipFile(archive) as z:
+            for item in ('host','profiles-v1.json'):
+                z.extract(item,folder)
+        host = folder/'host'
+        host.chmod(0o700)
+        print('Using prebuilt Surge host and profiles:',key, flush=True)
+        surge.install(banks,host=host,profiles=folder/'profiles-v1.json')
+
+
+def install(*, build=False):
     import acoustic, surge
     banks = Path('Banks')
     if banks.is_symlink():
@@ -60,8 +112,12 @@ def install():
     if not banks.exists():
         with TemporaryDirectory(dir='.') as tmp:
             (unpack(Path(tmp),BANKS)/'Banks').rename(banks)
-    # Only Apple Silicon can link the static library from the Full release.
-    if sys.platform == 'darwin' and platform.machine() == 'arm64' and int(platform.mac_ver()[0].split('.')[0]) >= 14:
+    key = platform_key()
+    if not build and key in HOSTS:
+        prebuilt(banks,key)
+    elif not shutil.which('c++'):
+        raise SystemExit('No compatible binary selected. Source builds need a C++ compiler. See INSTALL.md.')
+    elif key == 'macOS-ARM64':
         surge.install(banks)
     else:
         subprocess.run([sys.executable,'-m','pip','install','cmake==4.4.3','ninja==1.13.2'],check=True)
@@ -79,4 +135,7 @@ def install():
 
 
 if __name__ == '__main__':
-    install()
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--build',action='store_true')
+    install(**vars(parser.parse_args()))

@@ -4,23 +4,23 @@ One Take runs music tools on your computer. Your AI agent supplies the language 
 
 ## Choose an edition
 
-**Full** is the default. It includes Core, 607 live Surge XT presets and 15 sampled acoustic instruments. **Core** skips the banks and the synth build. Both editions use the same agent, sequencer, Sound Box, effects and reference tools. [Stem separation](#stem-separation) is optional in both.
+**Full** is the default. It includes Core, 607 live Surge XT presets and 15 sampled acoustic instruments. **Core** skips the instrument banks and synth engine. Both editions use the same agent, sequencer, Sound Box, effects and reference tools. [Stem separation](#stem-separation) is optional in both.
 
 ## Requirements
 
-Use Git, Python 3.14 and FFmpeg with ffprobe. Full also needs curl and a C++ compiler.
+Use Git, FFmpeg with ffprobe and Python 3.14 (3.13 on Intel Macs). Full also needs curl. The installer selects a prebuilt engine for the current platform.
 
 | System | Setup for Full |
 | --- | --- |
-| macOS | Install Xcode Command Line Tools with `xcode-select --install`. Apple Silicon on macOS 14+ uses the prebuilt Surge library. Other Macs build from source. |
-| Linux | On Ubuntu, install the build tools with `sudo apt install build-essential curl git ffmpeg libasound2-dev libsqlite3-dev`. Install Python 3.14 with venv support. |
+| macOS | macOS 14 or later on Apple Silicon or Intel. |
+| Linux | x86-64 or ARM64 with glibc 2.35 or newer. On Ubuntu, install `curl`, `git`, `ffmpeg` and Python 3.14 with venv support. |
 | Windows | Use [WSL2 with Ubuntu](https://learn.microsoft.com/windows/wsl/install). Follow the Linux instructions inside Ubuntu. Clone under your Linux home folder and run your agent there. Native PowerShell is unsupported. |
 
 Check the tools in the same terminal your agent will use.
 
 ```sh
 git --version
-python3.14 --version
+python3.14 --version  # Intel Mac: python3.13 --version
 ffmpeg -version
 ffprobe -version
 ```
@@ -39,7 +39,11 @@ For Core only, replace the last command with `sh install.sh --core`. To add the 
 
 The installer creates a local environment in `.venv`. For Full, wait past `Core ready` until you see `Full ready: 607 Surge XT presets and 15 acoustic instruments`. A failed build stops the installation.
 
-The installer checks the SHA-256 of the [release archives](https://github.com/vanyashuvalov/one-take-harness/releases/tag/v1.0.2) and extracts only the Banks folder from the 59 MB Full ZIP. Keep it in place. Source builds also download the 100 MB Surge source archive and compile a local host using CMake and Ninja. The first build can take several minutes.
+The first run downloads the [bank archive](https://github.com/vanyashuvalov/one-take-harness/releases/tag/v1.0.2) and a [platform package](https://github.com/vanyashuvalov/one-take-harness/releases/tag/surge-hosts-v1) with the Surge engine and measured preset profiles. One Take checks both downloads against pinned SHA-256 hashes, matches profiles to the factory patches, plays a test note and verifies the acoustic samples. Keep `Banks` in place for reinstalls.
+
+### Local build
+
+On other platforms the installer tries a local build. To request it explicitly use `sh install.sh --build`. This can take several minutes. On macOS install Xcode Command Line Tools. On Ubuntu install `build-essential libasound2-dev libsqlite3-dev`. The build measures every preset locally. If an archive fails verification, installation stops.
 
 ## Start a chat
 

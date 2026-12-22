@@ -1,10 +1,10 @@
 {
-  "kit": "6322ad95144a2f07e26c3620266f386193369b8f",
-  "builder": "efa18cc0b8a923ef17e5fbb0326c85d0e4749c89",
+  "kit": "b43018ec0ba3ffe28e9b450f59f31b5ea5787862",
+  "builder": "e6d07512ef01a0bf77d4413cac2199a47027f20f",
   "sha256": {
     ".gitignore": "c0d18b310e6486e31a3bcae1ac2a8e89dc1e16042bce822fea7fc29402c66b04",
     "AGENTS.md": "554a9f86a3c51b10c05a3319a3dda687454d819130a02ed2dbcc721bfa2fbb2b",
-    "INSTALL.md": "083333be04304e789c9e1dcfc17ba643ce23deec06d163874841ec0bc6d019a1",
+    "INSTALL.md": "25b05f9ead8cbcf64baddab8d9aeaa35884764a6c6e6646e1ed7d6ca36689c8e",
     "README.md": "759cff82e6e89ba8524d7051630b06e1ccf33a9bfc9b71c7df1ae164afbb9436",
     "compose.py": "7ad0076e162b44a7eb2fd9d2e3cb820c860f0606ee7cad2e35a0830386072af3",
     "docs/effects.svg": "353d4dff5486d24c2f3fefaeca00af127271ec3debd8da86e99f38e4b0b5acb0",
@@ -18,7 +18,7 @@
     "docs/sounds.svg": "e213a014dcd77af55829e6582b4ed3a449789320d15e925c744c1e8f462667a6",
     "docs/versions.svg": "66288b256810e87bdadaefad91c7b343b0119a3c9176c11b2f0d2ec07d7afb42",
     "docs/workflow.svg": "d3cece22837c378c1fa0c8818e9aab283fc5e88ce8c92ff15d8da2484ffc7efc",
-    "install.sh": "9844a0eed793456fc2e2c670d23baa864c93147bf2dea659c0652f69e320280a",
+    "install.sh": "915dad96f07bf9733d2e897b2aa93c905bbe3ea307f919ff31e637a21935284d",
     "kit/API.md": "e9edb56139e87474884ed7b0cfeaef3ddc3db80f5e0d095e65f25262baa0f682",
     "kit/DESK.md": "bfae86f3b428e25ec53c53cea87f85ed0efe02b4ef48c242321b9d5999c2eb1e",
     "kit/DIRECTION.md": "d88df59a67dd8ea4447e2570cade5cbe0c0edb76876a7234b191930e3fb38693",
@@ -38,7 +38,7 @@
     "kit/alternatives.py": "433e3a73035a733cda8055ab466b17c06db76e6cdf4b1ea6417d74924dca0ff3",
     "kit/arranger.py": "58d601114a299c2f09022abe9e92e4a026a6a63e1587c288f27772422178f00e",
     "kit/arrival/sitecustomize.py": "149b6ac1e7bd7786ce7f87c1d07fc8dffbce5a9e0b5c87ee0ad752b444a3786b",
-    "kit/banks.py": "0824f4de3aff65ab89d3da2b33a1ee7746b0a323f38daabcfb40b1924ca2f1d0",
+    "kit/banks.py": "db29d3c6651ed9cd0b38b6a803759027cd3aa1423d30bf1dca303461e11a4433",
     "kit/banksearch.py": "e39377b3408212b2945111a0207d291c87c2b5e25a9d2ef7eacc5c78e5246aba",
     "kit/blind.py": "47d57e0a93f40cad8549db6774c66026a3683bb53deecca66a6b0df03430df6f",
     "kit/desk.py": "59a897ac39df8006991b1d1962b74bd38b39cd349265f3904bf42d4e25efe711",
@@ -91,7 +91,7 @@
     "kit/soundprofile.py": "9788b29a473f1ae4f601f343e5515b8d0e641e3f9f86e67cc5147a4db78dccdb",
     "kit/soundview.py": "f66fd392b9d5b72c16004cc512119d505ee8e6fead61ce5d25bb5576b9faace8",
     "kit/studio.py": "eafd320f2f6da79c77c61ef94b5ce108686f9dd6acb77e47e97ed00d27d52bce",
-    "kit/surge.py": "d99b70b5c7e1f1c3325de112b19d42c43eabd1a8ebb59970ccabe9ca6f267c2f",
+    "kit/surge.py": "a1efce3ac6e6ab8d9b8d49905c84817c30eba0b3884c741358bf077f0a4d21f3",
     "kit/surge_host.cpp": "02dea58da28e4af7a74d0c7df2ece3125d1d6fe455aa145060f5320e3cc2bd93",
     "kit/timbre.py": "fc848d3a6f0d49aff548fbb57239e7330bfeb057c5ffca949ce8d318025b84b8",
     "kit/versions.py": "a1604357692ba07928ded33a7de59a0105375520bcb5a03b8113cc1e7054efb3",
@@ -102,6 +102,6 @@
     "kit/vocal/sources.md": "a9870e461b9fcfff993b452586c7e2134ae0a40cde0fb6bad079356e266cebae",
     "kit/vsco.py": "19ec7def97f3774301b5ed7b58054ae1d84a55754d3db9bc0507db624b6f3b7f",
     "kit/webpacks.py": "ac9e6106717c8071208243ba0a99405d8918a600ee028f85f79fa93866addb4a",
-    "requirements.txt": "909af7a2a0e80dd0a3cd03315637e427264b65342d49783434865c4e8c4ef6d6"
+    "requirements.txt": "daf1b53866f476781871034b336cf450b215a2082aa9e9936e66146d0fa7c846"
   }
 }
