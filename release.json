@@ -1,10 +1,10 @@
 {
   "kit": "1591a2df608bca34c404b01c152a1ce2c0c04503",
-  "builder": "bfae27c7c8c58c18f9136a0fab92ae67da1d4cc8",
+  "builder": "38c876bf58e0f0ea3f4948310611f17d85aab90a",
   "sha256": {
     ".gitignore": "c0d18b310e6486e31a3bcae1ac2a8e89dc1e16042bce822fea7fc29402c66b04",
     "AGENTS.md": "63f660447bd4f11fbe9800fd2f3ffd98262e67c63786f1ef2d1977a4883ff614",
-    "README.md": "31c03804d86bed0704cbd59f5d2d1eecabfc859925a41088b667ecc1ba644e58",
+    "README.md": "b82604de4ccbacb71868036ca9bb0bf44209b05cf67bdf3ba3d89465b6b1bf18",
     "compose.py": "e467f4386815ed90b7934f70c2a84ce8bd38ea858a12a355fe79a6edcdec8238",
     "docs/effects.svg": "353d4dff5486d24c2f3fefaeca00af127271ec3debd8da86e99f38e4b0b5acb0",
     "docs/harness.svg": "cf268e39567edb21ca85d4a88c1c461f2bc8c731fb3cf523978d88b01fdcda60",

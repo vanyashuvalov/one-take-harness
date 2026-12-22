@@ -1,8 +1,15 @@
 # One Take Harness
 
-One Take Harness is a music production agent for LLMs. It helps a language model explore musical ideas, study recordings, play instruments and mix a track. Describe the track you want or share a recording. You get an MP3 and a project you can keep working on together.
+One Take Harness is a music production agent for LLMs. Start with a description, a reference track or something you’ve recorded. The agent writes and mixes the music in an editable project, so you can keep what you love and change the rest.
 
-You can be specific about what you like and leave the rest to the agent. If the bass line works but the sound feels too heavy, ask it to try another instrument and keep the notes and timing. You can listen to both takes before you decide.
+- **Make music with the AI agent you already use.** Your agent needs file access and a Python environment. The instruments, effects and audio rendering run on your computer, so you don’t need a separate music generation service.
+- **Mix ideas from different records.** Take the swing of a house track, the slow build of a film score and the sound of a string quartet. The agent can study each reference, look up production techniques and find sounds beyond the included banks.
+- **Write for games, film and records.** Make a loop for a game level, time a musical change to a cut in a film or build a full arrangement around a demo.
+- **Bring your own sounds.** Start with a vocal take, a guitar riff or a drum kit. Tell the agent what to leave untouched and where it can experiment.
+- **Hear different takes on the same idea.** Try the same melody over two chord progressions. Save both versions and come back to either one later.
+- **Make precise edits.** Swap the snare in the second chorus, bring the bass in a little earlier or change the last two bars without rewriting the song.
+- **Shape the sound as you write.** The agent tries different instruments over the same backing, adjusts the balance and effects, then checks for clipping, timing problems and abrupt cutoffs.
+- **Take the track into your own studio.** Share a 320 kbps MP3, export a 32-bit float WAV or ask for separate audio tracks to mix in your DAW. Keep the project files so you can edit the notes, sounds and arrangement with the agent.
 
 ![From the brief and initial ideas through research, sound selection, arrangement and export. Your feedback guides the next edit.](docs/workflow.svg)
 
