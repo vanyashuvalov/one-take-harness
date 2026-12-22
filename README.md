@@ -2,20 +2,17 @@
 
 One Take Harness is a music production agent for LLMs. Start with a description, a reference track or something you’ve recorded. The agent writes and mixes the music in an editable project, so you can keep what you love and change the rest.
 
-## Fast install
-
-Full includes 607 Surge XT presets and 15 acoustic instruments. Use `--core` to skip the banks.
+## Fast install (Full)
 
 **Paste into an AI agent with terminal access**
 
 ```prompt
-Full and Core support macOS, Linux and Windows. On Windows, work inside WSL2.
 Clone https://github.com/vanyashuvalov/one-take-harness.git into a new folder.
+Full and Core support macOS, Linux and Windows. On Windows, work inside WSL2.
 Read AGENTS.md and INSTALL.md from the project root.
-Install Full by default with sh install.sh. Use --core only if I request it.
-Verify the selected edition is ready. For Full, confirm all 607 presets and 15 instruments.
+Install Full by default with sh install.sh.
+Verify the selected edition is ready. Confirm all 607 presets and 15 instruments.
 If setup fails, report the blocker. Use .venv/bin/python and wait for my brief.
-
 For every music request in this project, follow AGENTS.md strictly.
 For new tracks, read kit/TASTE.md and follow kit/WORKFLOW.md in order.
 Use One Take for sound selection, sequencing, analysis, export and versioning.
