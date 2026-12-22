@@ -6,7 +6,9 @@ A music production agent for LLMs. Turn a brief or reference recording into an e
 
 **For an LLM** · Copy this into an agent with terminal access.
 
+```prompt
 > Clone https://github.com/vanyashuvalov/one-take-harness.git into a new folder. Read AGENTS.md, run sh install.sh, verify Core is ready and use .venv/bin/python for this project.
+```
 
 **Terminal** · Requires GitHub access, Python 3.14 and FFmpeg with ffprobe.
 
