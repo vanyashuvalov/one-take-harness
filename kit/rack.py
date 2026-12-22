@@ -42,7 +42,7 @@ class Strip:
                 updated.glide_ms and updated.mode!='legato'):
             raise ValueError('A nonnegative glide_ms belongs to legato')
         if updated.align and callable(updated.source):
-            raise ValueError('Alignment is for sample hits')
+            raise ValueError('For pitched samples use voice(path, root, align=True)')
         # Cover both first assignment and later swaps from outside the adapters.
         box = getattr(self, '_box', None)
         if box and 'source' in changes:

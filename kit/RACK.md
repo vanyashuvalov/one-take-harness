@@ -20,6 +20,8 @@ keys.fx("echo", chain(Delay(delay_seconds=.3, mix=.15)))
 audio = rack.render(end=song.bar(4))
 ```
 
+For a pitched one-shot with an unwanted quiet lead-in, use `voice(path, root, align=True)`. This trims to the first crossing at −30 dB relative to peak before pitch changes. Check the waveform first. Leave alignment off for intentional soft attacks. For hit samples the switch belongs on `add`.
+
 Names, paths and musical values are session inputs. `view` counts starts, including each note of a chord. It does not measure loudness or sustain.
 
 | Operation | Effect |

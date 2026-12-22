@@ -86,7 +86,7 @@ def landmarks(onsets,anchors):
     return t-np.where(t-left<=right-t,left,right)
 
 
-def voice(path,root,attack=.003,release=.12):
+def voice(path,root,attack=.003,release=.12,*,align=False):
     """Pitched one-shot with release after note-off. File duration limits sustain."""
     if isinstance(path, (str, Path)) and Path(path).is_file():
         from incoming import announce
@@ -97,8 +97,15 @@ def voice(path,root,attack=.003,release=.12):
             path = active().path(row['sound_id'])
     # Banks retain decoded recordings across notes, including after loader cache eviction.
     samples = None if isinstance(path, (str, Path)) else stereo(path)
+    # Trim only on request, before transposition can stretch encoder padding.
+    # Keep natural attacks and legacy takes unchanged by default.
+    if align:
+        from score import onset_ms
+        skip = round(onset_ms(path)*SR/1000)
     def synth(hz,seconds,sr):
         x = load(path) if samples is None else samples
+        if align:
+            x = x[skip:]
         rate = hz/(440*2**((root-69)/12))*SR/sr
         if rate<=0 or seconds<=0:
             raise ValueError('Positive frequency and duration required')
@@ -116,7 +123,7 @@ def voice(path,root,attack=.003,release=.12):
     synth.release = release
     if samples is None:
         synth.sample_path = path
-        synth.with_sample = lambda pinned: voice(pinned, root, attack, release)
+        synth.with_sample = lambda pinned: voice(pinned, root, attack, release, align=align)
     return synth
 
 
