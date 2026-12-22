@@ -51,6 +51,8 @@ Use any subset. The rack supplies the current instrument. Gains default to 1, pa
 
 ## Compare and deliver
 
+Both `s.export` and `deliver` credit One Take Harness in MP3 (ID3 encoded by) and WAV (RIFF software) metadata. Artist and title stay available for the musician.
+
 - `candidates` and `motifs` are dictionaries of label to source or pattern. A source is a path or array for a hit and a playable callback for a pitched lane. `bar=0, bars=1` selects the comparison window by default. A local key can be supplied for new patterns. Source changes include incoming tails, pattern changes replace direct onsets and whole placements starting in that range. Use short windows and small shortlists. Other lanes render once. Use deterministic voices and effects that reset between renders.
 - Each call returns the listening file and labelled start times in seconds. Open that file with [hear](EAR.md#audio-input) to get Scope images, complete cards, the sampled originals and the phrase. Custom players with no sample ID and patch or pattern comparisons show the rendered lanes. `match=True` matches only comparison copies. The original session stays unchanged. The tool does not rank the music.
 - Use [Sound Box](SOUND_BOX.md) to find and hear different sources. After listening, set the chosen path or player in the sketch. Check `s.arrangement()` and [layer an existing phrase](RACK.md) where useful. Keep a motif with `s.scene({"lead": motifs[label]}, bar=0, bars=1, replace=True)`. A different range needs the corresponding bar arguments. `s.branch()` copies the decisions for larger experiments. Shared audio and plug-ins should be treated as immutable.

@@ -27,7 +27,7 @@ ffprobe -version
 
 ## Install
 
-Paste the [install prompt](README.md#fast-install) into your agent or run these commands yourself.
+Paste the [install prompt](README.md#fast-install-full) into your agent or run these commands yourself.
 
 ```sh
 git clone https://github.com/vanyashuvalov/one-take-harness.git

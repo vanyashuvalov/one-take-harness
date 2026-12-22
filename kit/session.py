@@ -71,6 +71,10 @@ def deliver(path, audio, *, box=None, session=None, assigned=None):
         return report
 
 
+# Credit the production tool without claiming authorship or changing artist/title.
+_SOFTWARE = 'One Take Harness'
+
+
 def _write_take(path, audio):
     path = Path(path)
     fmt = path.suffix.lower()
@@ -85,10 +89,13 @@ def _write_take(path, audio):
     with TemporaryDirectory(dir=path.parent) as tmp:
         draft = Path(tmp)/('take'+fmt)
         if fmt=='.wav':
-            sf.write(draft,x,SR,subtype='FLOAT')
+            with sf.SoundFile(draft,'w',SR,2,subtype='FLOAT') as out:
+                out.software = _SOFTWARE
+                out.write(x)
         else:
             subprocess.run(['ffmpeg','-v','error','-f','f32le','-ar',str(SR),'-ac','2','-i','pipe:0',
-                            '-map_metadata','-1','-codec:a','libmp3lame','-b:a','320k',str(draft)],
+                            '-map_metadata','-1','-metadata',f'encoded_by={_SOFTWARE}',
+                            '-codec:a','libmp3lame','-b:a','320k',str(draft)],
                            input=x.astype('<f4',copy=False).tobytes(),check=True)
         decoded,rate = sf.read(draft,dtype='float32',always_2d=True)
         if rate!=SR or decoded.shape[1]!=2 or abs(len(decoded)-len(x))>SR*.05:
