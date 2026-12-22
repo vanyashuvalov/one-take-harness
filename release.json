@@ -1,11 +1,13 @@
 {
   "kit": "53b7b7b5d01bca39cc5920b6e36ab8b25eec1846",
-  "builder": "4aa909ec4962c4b234c086dd2cf3cb18f638239d",
+  "builder": "e808e9fead57af4a148b76695ab4f839accfc9e9",
   "sha256": {
-    ".gitignore": "0f886c1ff65c725e443beba51fbb9d48a1be36501e16d7647c3e8c339586d12a",
+    ".gitignore": "c0d18b310e6486e31a3bcae1ac2a8e89dc1e16042bce822fea7fc29402c66b04",
     "AGENTS.md": "c0cbc09fc7ad6181f40f7243ea85ba5fcc047c65073eb7a75211f4835ffc99b8",
-    "README.md": "3f366014e8484d2f9c7310107d09d39d46cf08630074f7b4d563819aee127e4e",
+    "README.md": "fde56cfe3f76de4fd4cdf3c5a59fb82f884b0c84d6b72507536e2d2457215952",
     "compose.py": "cf2d1d3c3ff5bacabb10cf32c11e591bef952298c4327bfa83805fd5465a8f16",
+    "docs/bank.svg": "c70abd1c071f484adf16f507a806b5ef9dfc97a673b18aa8de78f7366721952a",
+    "docs/session.svg": "2354399c848efc4cdcc62019637220a56bf6ae0bd43b8907f73fc5f3b08503d1",
     "kit/API.md": "e9edb56139e87474884ed7b0cfeaef3ddc3db80f5e0d095e65f25262baa0f682",
     "kit/DESK.md": "bfae86f3b428e25ec53c53cea87f85ed0efe02b4ef48c242321b9d5999c2eb1e",
     "kit/DIRECTION.md": "0dd567dd39bd73534b0cff3f7ddda849defe98a12327424c2b9078ab013a91bf",

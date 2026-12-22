@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="369" viewBox="0 0 1040 369" font-family="Inter,Helvetica Neue,Arial,sans-serif">
+<rect x="0" y="0" width="1040" height="369" rx="24" fill="#f6f5f2"/>
+<text x="34" y="46" font-size="27" fill="#222221" font-weight="700">Surge XT</text>
+<text x="180" y="45" font-size="17" fill="#646462" font-weight="500">607 factory presets</text>
+<text x="540" y="46" font-size="27" fill="#222221" font-weight="700">Sound Box</text>
+<text x="706" y="45" font-size="17" fill="#646462" font-weight="500">Measured traits</text>
+<rect x="510" y="30" width="1" height="306" rx="0" fill="#d9d8d6"/>
+<text x="34" y="91" font-size="17" fill="#202020" font-weight="500">Leads</text>
+<rect x="190" y="78" width="234" height="13" rx="6" fill="#e6e5e1"/>
+<rect x="190" y="78" width="234" height="13" rx="6" fill="#fa693c"/>
+<text x="439" y="91" font-size="17" fill="#202020" font-weight="500">131</text>
+<text x="34" y="130" font-size="17" fill="#202020" font-weight="500">Plucks</text>
+<rect x="190" y="117" width="234" height="13" rx="6" fill="#e6e5e1"/>
+<rect x="190" y="117" width="198" height="13" rx="6" fill="#222221"/>
+<text x="439" y="130" font-size="17" fill="#202020" font-weight="500">111</text>
+<text x="34" y="169" font-size="17" fill="#202020" font-weight="500">Polysynths</text>
+<rect x="190" y="156" width="234" height="13" rx="6" fill="#e6e5e1"/>
+<rect x="190" y="156" width="186" height="13" rx="6" fill="#222221"/>
+<text x="439" y="169" font-size="17" fill="#202020" font-weight="500">104</text>
+<text x="34" y="208" font-size="17" fill="#202020" font-weight="500">Pads</text>
+<rect x="190" y="195" width="234" height="13" rx="6" fill="#e6e5e1"/>
+<rect x="190" y="195" width="116" height="13" rx="6" fill="#222221"/>
+<text x="439" y="208" font-size="17" fill="#202020" font-weight="500">65</text>
+<text x="34" y="247" font-size="17" fill="#202020" font-weight="500">Bass</text>
+<rect x="190" y="234" width="234" height="13" rx="6" fill="#e6e5e1"/>
+<rect x="190" y="234" width="105" height="13" rx="6" fill="#222221"/>
+<text x="439" y="247" font-size="17" fill="#202020" font-weight="500">59</text>
+<text x="34" y="286" font-size="17" fill="#202020" font-weight="500">Sequences</text>
+<rect x="190" y="273" width="234" height="13" rx="6" fill="#e6e5e1"/>
+<rect x="190" y="273" width="80" height="13" rx="6" fill="#222221"/>
+<text x="439" y="286" font-size="17" fill="#202020" font-weight="500">45</text>
+<text x="34" y="325" font-size="17" fill="#202020" font-weight="500">8 other families</text>
+<rect x="190" y="312" width="234" height="13" rx="6" fill="#e6e5e1"/>
+<rect x="190" y="312" width="164" height="13" rx="6" fill="#222221"/>
+<text x="439" y="325" font-size="17" fill="#202020" font-weight="500">92</text>
+<rect x="537" y="70" width="473" height="124" rx="16" fill="white"/>
+<text x="562" y="110" font-size="22" fill="#222221" font-weight="650">Bitten</text>
+<text x="936" y="109" font-size="16" fill="#646462" font-weight="500">Lead</text>
+<rect x="560" y="131" width="86" height="39" rx="18" fill="#f1f0ed"/>
+<text x="575" y="156" font-size="16" fill="#202020" font-weight="500">Bright</text>
+<rect x="655" y="131" width="68" height="39" rx="18" fill="#f1f0ed"/>
+<text x="670" y="156" font-size="16" fill="#202020" font-weight="500">Wide</text>
+<rect x="732" y="131" width="104" height="39" rx="18" fill="#f1f0ed"/>
+<text x="747" y="156" font-size="16" fill="#202020" font-weight="500">Animated</text>
+<rect x="845" y="131" width="77" height="39" rx="18" fill="#f1f0ed"/>
+<text x="860" y="156" font-size="16" fill="#202020" font-weight="500">Tight</text>
+<rect x="537" y="210" width="473" height="124" rx="16" fill="white"/>
+<text x="562" y="250" font-size="22" fill="#222221" font-weight="650">Pad 2 MW</text>
+<text x="936" y="249" font-size="16" fill="#646462" font-weight="500">Pad</text>
+<rect x="560" y="271" width="68" height="39" rx="18" fill="#f1f0ed"/>
+<text x="575" y="296" font-size="16" fill="#202020" font-weight="500">Dark</text>
+<rect x="637" y="271" width="68" height="39" rx="18" fill="#f1f0ed"/>
+<text x="652" y="296" font-size="16" fill="#202020" font-weight="500">Wide</text>
+<rect x="714" y="271" width="104" height="39" rx="18" fill="#f1f0ed"/>
+<text x="729" y="296" font-size="16" fill="#202020" font-weight="500">Swelling</text>
+<rect x="827" y="271" width="104" height="39" rx="18" fill="#f1f0ed"/>
+<text x="842" y="296" font-size="16" fill="#202020" font-weight="500">Trailing</text>
+</svg>
