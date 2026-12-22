@@ -1,10 +1,30 @@
 # One Take Harness
 
-A local music workspace for Codex. Describe a track, bring a reference or a vocal, then work on the arrangement together. You can keep the performance, swap the instrument and ask for a new mix without starting over.
+**A music production agent for LLMs.** Give it a brief, a recording or a vocal. It researches the music, auditions instruments and writes a track you can keep editing. Ask for a different bass sound and keep the notes. Move a break without losing the groove.
 
-[Install](#install) · [First track](#first-track) · [Inside a session](#inside-a-session) · [Tool guide](AGENTS.md)
+[Listen](#listen) · [Inside Sly](#inside-sly) · [Install](#install) · [First track](#first-track) · [Tool guide](AGENTS.md)
 
-![An example session with three editable parts, a four-bar arrangement and a stereo export.](docs/session.svg)
+## Listen
+
+Five original MP3s from different stages of the project. Each link downloads the agent’s own export.
+
+| Track | Genre | Time |
+| :--- | :--- | ---: |
+| [**Sly** ↗](https://github.com/vanyashuvalov/one-take-harness/releases/download/v0.1.1/Sly.mp3) | High-Tech Minimal | 4:44 |
+| [**The Long Exhale** ↗](https://github.com/vanyashuvalov/one-take-harness/releases/download/v0.1.1/The-Long-Exhale.mp3) | Chamber neoclassical | 1:57 |
+| [**Multiball** ↗](https://github.com/vanyashuvalov/one-take-harness/releases/download/v0.1.1/Multiball.mp3) | Math rock | 1:30 |
+| [**After the Last Light** ↗](https://github.com/vanyashuvalov/one-take-harness/releases/download/v0.1.1/After-the-Last-Light.mp3) | Deep house | 3:02 |
+| [**Last Exit** ↗](https://github.com/vanyashuvalov/one-take-harness/releases/download/v0.1.1/Last-Exit.mp3) | Atmospheric drum and bass | 2:32 |
+
+[Recording credits](#recording-credits)
+
+## Inside Sly
+
+![Selected parts in Sly across 148 bars. The kick drops out at 2:03 and returns at 2:49.](docs/session.svg)
+
+At **2:03** the kick drops out. A plucked melody takes the foreground. The kick comes back at **2:49** and the open hat waits another eight bars. Listen for the change in energy at **3:04**.
+
+The two bass parts use the same Surge XT patch. The lower part stays focused under the kick. A second part plays higher notes through saturation and a phaser. You can change either part independently.
 
 ## Install
 
@@ -17,7 +37,9 @@ Both downloads use the same agent. Sign in to GitHub with access to this reposit
 
 ### Set up either download
 
-Unzip your download and open a terminal inside the extracted folder. Install Python 3.14 and FFmpeg with ffprobe. For chat, use Codex with a signed-in account. Both downloads install Python dependencies locally.
+Use an LLM host that can read instructions, edit files and run Python locally. Web access enables reference research and sample searches. Codex is the tested host. The optional two-session launcher requires Codex CLI.
+
+Unzip the download and open a terminal in the extracted folder. Install Python 3.14 and FFmpeg with ffprobe. Run the following commands to set up the local tools.
 
 ```sh
 python3.14 -m venv .venv
@@ -58,7 +80,7 @@ export ONE_TAKE_DEMUCS="$PWD/.venv/htdemucs.onnx"
 
 ## First track
 
-Open the project in Codex or run `codex` in the activated terminal. Put any input audio in the project folder. Try a brief you can judge by ear.
+Open the folder in your agent with the environment above active. If your host does not load [AGENTS.md](AGENTS.md) automatically, ask it to read that file first. Put any reference audio in the folder and start with a brief.
 
 > Write a deep house track for the last few people on the dance floor. Send me the MP3 and keep the editable project.
 
@@ -75,7 +97,7 @@ With Codex CLI signed in, save the request as `brief.txt` and run `python compos
 
 </details>
 
-## Inside a session
+## How it works
 
 | Stage | What the agent can do | Inspect |
 | --- | --- | --- |
@@ -84,7 +106,9 @@ With Codex CLI signed in, save the request as `brief.txt` and run `python compos
 | Write | Play notes, place patterns, edit bars and change instruments independently | [Session](kit/SESSION.md) |
 | Listen and revise | Inspect a solo or the full arrangement, change the performance and export another take | [Workflow](kit/WORKFLOW.md) |
 
-![Surge XT factory bank. Counts by instrument family and measured traits for two presets.](docs/bank.svg)
+## Instruments in Full
+
+![607 Surge XT factory presets by family. Leads 131, plucks 111, polysynths 104, pads 65, bass 59, sequences 45 and other families 92.](docs/bank.svg)
 
 Search by character with `box.find("bright wide moving lead", sources="surge")`. Open the matching patch with `box.pick(hit)`. The synth responds to the notes you write. Its preview is a separate recording.
 
@@ -95,3 +119,13 @@ Tags describe a short performance at factory settings. Register, playing style a
 The sequencer, instrument host and analysis run on your machine. Your agent may send prompts, files or previews to its model provider. Online search, audio attachments and provider credentials depend on the host. The standalone launcher uses your CLI permissions. Review source rights before sharing music, and keep credentials and third-party audio out of Git.
 
 [Agent instructions](AGENTS.md) · [Production workflow](kit/WORKFLOW.md) · [Release manifest](release.json)
+
+## Recording credits
+
+- **Sly** uses [Warehouse Nine](https://audizer.com/free-drum-kits/warehouse-nine/) and [Surge XT](https://surge-synthesizer.github.io/).
+- **The Long Exhale** pairs a [VCSL](https://github.com/sgossner/VCSL) grand with [VSCO Community Edition](https://github.com/sgossner/VSCO-2-CE) strings.
+- **Multiball** uses FluidR3 guitars, bass and glockenspiel, Octal percussion, [Acoustic Synth Kick 2 by Hard3eat](https://freesound.org/people/Hard3eat/sounds/339825/) and [acoustic snare.wav by KEVOY](https://freesound.org/people/KEVOY/sounds/82249/). Both Freesound recordings are CC0.
+- **After the Last Light** uses Octal drums and a pitched, gated and echoed FluidR3 vibraphone.
+- **Last Exit** uses [Rollout](https://audizer.com/free-drum-kits/rollout/), the VCSL grand and Surge XT.
+
+[FluidR3 GM](https://github.com/gleitz/midi-js-soundfonts/tree/gh-pages/FluidR3_GM) by Frank Wen, rendered by gleitz, [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/). The recordings were sequenced, processed and mixed into the tracks.

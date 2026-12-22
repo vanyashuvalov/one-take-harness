@@ -4,10 +4,10 @@
   "sha256": {
     ".gitignore": "c0d18b310e6486e31a3bcae1ac2a8e89dc1e16042bce822fea7fc29402c66b04",
     "AGENTS.md": "a962f11ccbea7c0d139ae9d6252950b546591cca5b374cf18129fa5a0ffbdff8",
-    "README.md": "6e093235c9658708cdd90cc37cde87f3d60fbaa7cdf3fb82e5c4ed809590536d",
+    "README.md": "532f7312c6d36326149477d16e846bd2c6e85531bcb382787451010faa1c2a2c",
     "compose.py": "cf2d1d3c3ff5bacabb10cf32c11e591bef952298c4327bfa83805fd5465a8f16",
-    "docs/bank.svg": "c70abd1c071f484adf16f507a806b5ef9dfc97a673b18aa8de78f7366721952a",
-    "docs/session.svg": "2354399c848efc4cdcc62019637220a56bf6ae0bd43b8907f73fc5f3b08503d1",
+    "docs/bank.svg": "7498de6dcf6576f1d0809ee01f37cbe1bf221a9cf6115cad721faff5ae792d2a",
+    "docs/session.svg": "39cb43e7f8d9ccb7904c70ce4d146c45f05aa25520aa9e73f3ceef0c19535cb3",
     "kit/API.md": "e9edb56139e87474884ed7b0cfeaef3ddc3db80f5e0d095e65f25262baa0f682",
     "kit/DESK.md": "bfae86f3b428e25ec53c53cea87f85ed0efe02b4ef48c242321b9d5999c2eb1e",
     "kit/DIRECTION.md": "62b9da1f10a2264f888871fbe22dc987836e022f628a91e1f315315e8c26eaef",
