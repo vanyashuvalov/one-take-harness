@@ -1,9 +1,9 @@
 {
-  "kit": "080fcfee3d1d463aeaa8a3287b117d8af7a5441c",
-  "builder": "1eb3805b00e16248fec548a6aefa64444616042a",
+  "kit": "1591a2df608bca34c404b01c152a1ce2c0c04503",
+  "builder": "099eb93141eeea0a9f3823146733bc82674823b5",
   "sha256": {
     ".gitignore": "c0d18b310e6486e31a3bcae1ac2a8e89dc1e16042bce822fea7fc29402c66b04",
-    "AGENTS.md": "e40c1a72bdaff28a582adbef0a0db3ed7a5bb17adea5fd297fb7067af7a4771e",
+    "AGENTS.md": "63f660447bd4f11fbe9800fd2f3ffd98262e67c63786f1ef2d1977a4883ff614",
     "README.md": "a549d26e175adaec1e1bd3b46edc6a5ee109baabf4561ac1d2d774f6c922756a",
     "compose.py": "e467f4386815ed90b7934f70c2a84ce8bd38ea858a12a355fe79a6edcdec8238",
     "docs/harness.svg": "cf268e39567edb21ca85d4a88c1c461f2bc8c731fb3cf523978d88b01fdcda60",
@@ -15,7 +15,7 @@
     "install.sh": "0471c350788369e547d0d635a6a6dab08ae44b3d95c3a677a250a313982c1a87",
     "kit/API.md": "e9edb56139e87474884ed7b0cfeaef3ddc3db80f5e0d095e65f25262baa0f682",
     "kit/DESK.md": "bfae86f3b428e25ec53c53cea87f85ed0efe02b4ef48c242321b9d5999c2eb1e",
-    "kit/DIRECTION.md": "6084c3707a660f80d570b5afd9205113939643f3068ff66850be2b0d61da188a",
+    "kit/DIRECTION.md": "a330ba0e526aec1feefa80d4b2a6ac06d7af1f5e976f532b8c278e23a08ef442",
     "kit/EAR.md": "74462f1325a102a2666709e41b1cc56eabffb17c2ca2f250cdd73fb51dd2e192",
     "kit/EDITOR.md": "85cd88172c6dbcb6947312569bcc93257dbb5335ce7c783ef577a301b1c405d0",
     "kit/FIELD.md": "b54d738e0959206ec8fb18d612b13e8c92848f699a9b8d4124a67818cd605e09",
