@@ -12,9 +12,9 @@ from urllib.parse import parse_qs, urlsplit
 import soundfile as sf
 
 if __package__:
-    from . import video, analyze
+    from . import video, analyze, track
 else:
-    import video, analyze
+    import video, analyze, track
 
 
 def digest(file):
@@ -36,7 +36,7 @@ def identity(source):
     return ('tiktok:' if tiktok else 'youtube:')+code
 
 
-def prepare(source, start=0, seconds=60, tutorial=False, root=Path('.study')):
+def prepare(source, start=0, seconds=60, tutorial=False, root=Path('.study'), *, overview=True):
     if not (0<=start<86400 and .25<=seconds<=60):
         raise ValueError('Choose a nonnegative offset and a window of 0.25 to 60 seconds')
     # A short explicit ID avoids per-session URL wrappers. Bare paths stay local.
@@ -47,6 +47,14 @@ def prepare(source, start=0, seconds=60, tutorial=False, root=Path('.study')):
     out.mkdir(parents=True,mode=0o700)
     path=Path(source).resolve() if label.startswith('local:') else None
     offset=start
+    view=None
+    if overview and not tutorial:
+        try:
+            view=track.overview(source,label,root)
+            path=Path(view['folder'])/'mix.wav'
+        except Exception as e:
+            # A blocked full download or optional model must leave passage study usable.
+            view=dict(warnings=['Passage only. '+type(e).__name__+' '+str(e)[:180]])
     if path is None:
         fmt='bv[height<=720][vcodec^=avc]+ba[ext=m4a]/b[height<=720]/b' if tutorial else 'ba[ext=m4a]/ba/b'
         video.fetch(source,'--download-sections',f'*{start}-{start+seconds}',
@@ -88,7 +96,7 @@ def prepare(source, start=0, seconds=60, tutorial=False, root=Path('.study')):
                       '-vf','scale=min(800\\,iw):-2','-q:v','3',str(f))
             if f.is_file():
                 frames.append(dict(at=round(start+at,6),file=f.name,sha256=digest(f)))
-    result=dict(source=label,folder=str(out),start=start,seconds=round(len(samples)/rate,6),
+    result=dict(overview=view,source=label,folder=str(out),start=start,seconds=round(len(samples)/rate,6),
                 requested=seconds,audio=audio,frames=frames,timeline=timeline,
                 pulse_candidates=report['pulse_candidates_bpm'])
     (out/'receipt.json').write_text(json.dumps(result,indent=2))

@@ -1,6 +1,6 @@
 # Reference analysis
 
-**Material.** Identify the version, duration, time origin and purpose. For a narrow question, focus on the relevant layer. For a full analysis, cover each applicable row. If only descriptions are available, cite them and leave listening claims open. Keep private recordings away from outside services unless authorized.
+**Material.** Identify the version, duration, time origin and purpose. Start with the [recording map](tools.md#study-a-passage). Use the questions below only where they help. If only descriptions are available, cite them and leave listening claims open. Keep private recordings away from outside services unless authorized.
 
 **Trajectory.** With [audio access](../EAR.md), follow the recording in order. Mark actual boundaries, shifts of focus, expectations and consequences. Compare the first and last appearances of material including their lead-ins. Find a passage your reading struggles to explain. [Mix analysis](https://www.soundonsound.com/techniques/listen-learn-analysing-commercial-mixes) · [Jon Hopkins](https://www.ableton.com/en/blog/jon-hopkins/).
 

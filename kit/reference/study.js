@@ -23,6 +23,14 @@ async (source, start=0, tutorial=false, seconds=60) => {
       clip.frames.push({at:frame.at, data:await read(frame)})
     clips.push(clip)
   }
+  let map
+  if (r.overview?.folder) {
+    const file = r.overview.folder+'/map.png'
+    map = (await run('base64 < '+shell(file))).replace(/\s/g,'')
+  }
+  if (r.overview) text({source:r.source,recording:r.overview,
+    guide:"Available recording, seconds from zero. Estimated stems can bleed. Pulse candidates are possible periodicities. MIDI is approximate, 1 tick/ms. Rises mark band attacks, not instrument labels. Only the excerpts below carry audio."})
+  if (map) image('data:image/png;base64,'+map)
   text({source:r.source,folder:r.folder,start:r.start,actual_seconds:r.seconds,requested:r.requested,
         pulse_candidates:r.pulse_candidates,guide:"Stereo map by source second. RMS dBFS, side %, band % split at 120/500/2000/6000 Hz, peak classes (not chords). Audio excerpts are mono.",timeline:r.timeline})
   for (const {part,sound,frames} of clips) {

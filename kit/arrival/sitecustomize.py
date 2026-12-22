@@ -20,7 +20,7 @@ def _written(event, args):
         if isinstance(name, str) and os.path.splitext(name)[1].lower() in _extensions:
             path = Path(os.path.abspath(name)).resolve()
             if path.is_relative_to(_root) and path.relative_to(_root).parts[0] not in {
-                ".git", "home", "deps", "kit", ".takes", ".soundbox"
+                ".git", "home", "deps", "kit", ".takes", ".soundbox", ".study"
             }:
                 _pending[path] = None
     except (OSError, RuntimeError, ValueError, TypeError, IndexError):

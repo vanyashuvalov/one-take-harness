@@ -23,8 +23,8 @@ Extend the code as needed. For returns, compare transposition-aware chroma seque
 Use [pitches.py](pitches.py) on the same timeline before and after scoring. Choose an exposed repeat first. Check the full mix and solo the suspected instrument in your own rack. Inspect samples for tuning drift and strong partials before assigning a root. Check the rendered pitch after retuning.
 
 ```sh
-python3 kit/reference/pitches.py reference.mp3 --start 4 --end 8 --low 48
-python3 kit/reference/pitches.py reference.mp3 draft.mp3 --start 4 --end 8 --low 48 --step .08 --channel side
+python3 kit/reference/pitches.py mix.wav --start 4 --end 8 --low 48
+python3 kit/reference/pitches.py mix.wav draft.mp3 --start 4 --end 8 --low 48 --step .08 --channel side
 ```
 
 Each column lists up to six simultaneous notes per window with mean note activation and maximum onset activation. Values are model scores, not probabilities or instrument identities. Use smaller steps for quick runs. Lower `--threshold` for weak notes. MIDI range is 21–108. Mid averages channels, side subtracts them and loses centered sounds. Timing is approximate. Check glides with spectral peaks and use the original waveform for transients. A stable overtone, vocal or repeated arpeggio can outrank a lead. Look for the same contour across repetitions before scoring it. Leave uncertain notes marked in working notes.
@@ -40,6 +40,15 @@ store("study", (await tools.exec_command({cmd:"cat kit/reference/study.js"})).ou
 await eval(load("study"))(recording, start)
 await eval(load("study"))(tutorial, start, true)
 ```
+
+Music calls automatically return the available recording map and a cache folder. Read across the track. Compare relevant passages on the same clock. A preview may cover only part of the work. A map does not count as listening. Tutorials use the passage view alone.
+
+- `map.png` combines stereo spectral power (4096 samples, 25 Hz to 20 kHz), peak envelopes and note candidates. The horizontal axis is source seconds. `mix.wav` is the common FFmpeg decode. Use it for comparisons since other decoders may trim the start.
+- `drums.wav`, `bass.wav`, `other.wav` and `vocals.wav` are estimates. Leakage and missing sounds are possible. Check against the mix. `rises.csv` gives local increases in spectral magnitude on drums or, without separation, the mix. Each band is relative to its own maximum. Boundaries are 150 and 3500 Hz. One hit can appear in several bands.
+- `notes.mid` uses Basic Pitch on accompaniment and bass, or on the mix alone. Sustained detections can merge repeated notes, miss slides or follow overtones. The transport uses 1000 ticks per second at a neutral 60 BPM. Velocity is a placeholder. No beat grid is imposed. Check the passage with `pitches.py` if needed.
+- The cache in `.study` is private. Automatic maps cover files up to 20 minutes. Remote downloads above 128 MB and unavailable full sources fall back to passage study when possible. Check warnings. Remove the corresponding track cache to retry after an incomplete analysis.
+
+For optional separation, review the [HTDemucs model](https://github.com/facebookresearch/demucs) and [ONNX export](https://huggingface.co/HRSadeghi/demucs-onnx/tree/9128f6ee0f1b8e333b5b8d12613aefb3bebc249a) terms for your use. Set `ONE_TAKE_DEMUCS` to the local `htdemucs.onnx` file from this revision. [The adapter](stems.py) verifies its SHA-256. The package ships no weights. [Track analysis](track.py) also works on the mix alone.
 
 The optional fourth argument is a window length up to 60 seconds. For another passage use a new offset. Check the actual duration. The stereo timeline reports changes every six seconds. Pulse candidates are ambiguous and peaks are not chords. Listening clips are compact mono excerpts, each up to 12 seconds. Inspect the saved stereo `passage.wav` for spatial or detailed sound questions. Tutorial stills are sampled, not continuous video. Inspect a specific gesture with [video.py](video.py) if needed.
 
@@ -63,7 +72,7 @@ Keep the URL, timestamp, evidence type and one transferable observation. A capti
 ## Beat comparison
 
 ```sh
-python3 kit/reference/analyze.py source.mp3 --start 12 --bpm 135 --bars 4
+python3 kit/reference/analyze.py mix.wav --start 12 --bpm 135 --bars 4
 ```
 
 Set the start to a candidate downbeat and check alignment again later. Test a different offset or pulse if accents drift. Change --beats and --division for other meters or subdivisions. Compare the same phrase length in the draft. Each digit is relative RMS within that band and excerpt, 0 at or below -36 dB relative to its maximum, 9 at the maximum. A sustained sound can fill many cells. Rises are approximate seconds in the file. Inspect disputed details with a narrower window. Band energy cannot identify instruments, prove silence between notes or establish swing on its own. Use the ungridded mode for free timing. Preserve original music and do not lift reference audio without permission.

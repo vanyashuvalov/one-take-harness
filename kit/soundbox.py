@@ -19,7 +19,7 @@ from uuid import uuid4
 
 VERSION = 'box-1.6'
 AUDIO = {'.wav', '.wave', '.flac', '.aif', '.aiff', '.ogg', '.mp3', '.opus', '.m4a', '.caf'}
-SKIP = {'.git', '.venv', '__pycache__', 'node_modules', 'kit', 'deps', 'home', '.takes', '.soundbox'}
+SKIP = {'.git', '.venv', '__pycache__', 'node_modules', 'kit', 'deps', 'home', '.takes', '.soundbox', '.study'}
 ROOM = Path(__file__).resolve().parents[1]
 RUN = uuid4().hex
 # Keep encoded chunks below common 1 MiB shell output caps and align base64 triplets.

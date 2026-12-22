@@ -1,0 +1,232 @@
+"""Full recording evidence. All artifacts share one decoded sample clock."""
+import csv
+import fcntl
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+
+import numpy as np
+from scipy.fft import rfft
+from scipy.signal import correlate, find_peaks
+import soundfile as sf
+
+if __package__:
+    from . import stems, pitches, video
+else:
+    import stems, pitches, video
+
+SR=stems.RATE
+WIDTH=1240
+ROWS=170
+STEP=441
+
+
+def frames(path, size, hop):
+    win=np.hanning(size).astype('f')[:,None]
+    with sf.SoundFile(path) as f:
+        for start in range(0,len(f),hop*128):
+            f.seek(max(0,start-size//2))
+            x=f.read(min(len(f),start+127*hop+size//2)-f.tell(),dtype='float32')
+            n=min(128,(len(f)-start+hop-1)//hop)
+            pad=max(0,size//2-start)
+            x=np.pad(x,((pad,max(0,(n-1)*hop+size-len(x)-pad)),(0,0)))
+            block=np.lib.stride_tricks.sliding_window_view(x,size,axis=0)[::hop][:n]
+            # Preserve energy even when opposite channels cancel in mono.
+            yield np.mean(abs(rfft(block*win.T,axis=-1))**2,axis=1)
+
+
+def spectrum(path, length):
+    hop=min(1024,max(1,length//WIDTH))
+    edges=np.geomspace(25,20000,ROWS+1)
+    bins=np.clip(np.rint(edges*4096/SR).astype(int),1,2048)
+    # Several low rows may share one Fourier bin. Show the measured resolution.
+    out=np.zeros((WIDTH,ROWS),'f')
+    pos=0
+    for p in frames(path,4096,hop):
+        cs=np.cumsum(p,axis=1,dtype=np.float64)
+        lo=bins[:-1]-1
+        hi=np.maximum(bins[1:]-1,lo+1)
+        level=(cs[:,hi]-cs[:,lo])/(hi-lo)
+        ix=(np.arange(len(p))+pos)*hop*WIDTH//length
+        np.maximum.at(out,ix,level)
+        pos+=len(p)
+    return out.T[::-1]
+
+
+def attacks(path, folder):
+    bins=np.searchsorted(np.fft.rfftfreq(2048,1/SR),[150,3500])
+    values=[]
+    last=None
+    for p in frames(path,2048,STEP):
+        x=np.sqrt(p)
+        rise=np.maximum(0,np.diff(x,axis=0,prepend=x[:1] if last is None else last))
+        values.append(np.add.reduceat(rise,[0,*bins],axis=1))
+        last=x[-1:]
+    curve=np.concatenate(values)
+    curve/=np.maximum(1e-6,curve.max(axis=0))
+    rows=[]
+    for name,x in zip(('low','mid','high'),curve.T):
+        for i in find_peaks(x,distance=3,prominence=.09,height=.12)[0]:
+            rows.append((round(i*.01,3),name,round(float(x[i]),3)))
+    with (folder/'rises.csv').open('w') as f:
+        w=csv.writer(f)
+        w.writerow(['second','band','relative_rise'])
+        w.writerows(sorted(rows))
+    # Return competing pulse periods. A double-time pulse can fit just as well.
+    if len(curve)<400 or len(rows)<4:
+        return []
+    x=curve-curve.mean(axis=0)
+    ac=sum(correlate(a,a,method='fft')[len(a)-1:len(a)+151] for a in x.T)
+    peaks=[i for i in find_peaks(ac)[0] if 25<=i<=150 and ac[i]>.08*ac[0]]
+    bpms=[]
+    for i in sorted(peaks,key=lambda i:-ac[i])[:6]:
+        a,b,c=ac[i-1:i+2]
+        lag=i+.5*(a-c)/(a-2*b+c) if 2*b!=a+c else i
+        bpms.append(round(float(6000/lag),1))
+    return sorted(bpms)
+
+
+def transcribe(folder, names, duration):
+    import mido
+    engine=pitches.model()
+    midi=mido.MidiFile(ticks_per_beat=1000)
+    # A neutral transport gives 1 ms per tick. Never snap to a guessed beat.
+    midi.add_track('Seconds').append(mido.MetaMessage('set_tempo',tempo=1000000))
+    notes=[]
+    for channel,name in enumerate(names):
+        chunks=[pitches.evidence(engine,folder/(name+'.wav'),i,min(i+30,duration))
+                for i in range(0,int(np.ceil(duration)),30)]
+        t=np.r_[np.concatenate([x for x,_ in chunks]),duration]
+        active=np.concatenate([y[:,0] for _,y in chunks])>=.32
+        events=[]
+        for j,col in enumerate(active.T):
+            changes=np.flatnonzero(np.diff(np.r_[False,col,False]))
+            for i,k in changes.reshape(-1,2):
+                if t[k]-t[i]<.058:
+                    continue
+                a,b=round(float(t[i])*1000),round(float(t[k])*1000)
+                events.extend([(a,80,j+21),(b,0,j+21)])
+                notes.append((a/1000,b/1000,j+21,name))
+        tr=midi.add_track(name+' estimates')
+        prev=0
+        for at,v,n in sorted(events):
+            tr.append(mido.Message('note_on' if v else 'note_off',time=at-prev,note=n,velocity=v,channel=channel))
+            prev=at
+        tr.append(mido.MetaMessage('end_of_track',time=round(duration*1000)-prev))
+    if notes:
+        midi.save(folder/'notes.mid')
+    return notes
+
+
+def plot(folder, names, notes, length):
+    from PIL import Image, ImageDraw, ImageFont
+    secs=length/SR
+    left=106
+    im=Image.new('RGB',(left+WIDTH+38,485+50*len(names)),'#101823')
+    draw=ImageDraw.Draw(im)
+    font=ImageFont.load_default(size=15)
+    def label(x,y,s):
+        draw.text((x,y),s,font=font,fill='#dde7f6')
+    label(16,10,'ONE TAKE    /    Source time (s)      ·      spectrum (peak per row and column, relative dB)      ·      waveforms on a shared scale')
+    power=spectrum(folder/'mix.wav',length)
+    scale=np.clip(1+10*np.log10(np.maximum(1e-12,power/max(1e-9,float(power.max()))))/75,0,1)
+    colors=np.array([[10,17,30],[30,44,89],[43,124,155],[241,138,88],[255,240,191]])
+    rgb=np.stack([np.interp(scale,np.linspace(0,1,len(ch)),ch) for ch in colors.T],axis=2)
+    im.paste(Image.fromarray(rgb.astype('uint8')),(left,65))
+    for hz in (16000,4000,1000,250,60,25):
+        y=65+ROWS*np.log(20000/hz)/np.log(800)
+        label(14,y-9,str(hz)+' Hz')
+    for k,name in enumerate(names):
+        y=269+50*k
+        label(14,y-10,name)
+        env=np.zeros(WIDTH)
+        for i,x in enumerate(sf.blocks(folder/(name+'.wav'),blocksize=SR,dtype='float32')):
+            ix=(np.arange(len(x))+i*SR)*WIDTH//length
+            np.maximum.at(env,ix,np.max(abs(x),axis=1))
+        for j,a in enumerate(np.minimum(1,env)**.6*21):
+            draw.line((left+j,y-a,left+j,y+a),fill='#89d4ca')
+    top=250+50*len(names)
+    label(14,top,'Note estimates    /    amber = accompaniment or mix     blue = bass     ·     gaps can mean missing detections' if notes else 'No note estimates')
+    for n in (24,48,72,96):
+        y=top+25+2*(108-n)
+        label(14,y-9,pitches.label(n))
+        draw.line((left,y,left+WIDTH,y),fill='#253246')
+    for a,b,n,name in notes:
+        y=top+25+2*(108-n)
+        draw.line((left+a*WIDTH/secs,y,left+b*WIDTH/secs,y),fill='#65c7ff' if name=='bass' else '#ffba70',width=2)
+    for i in range(11):
+        x=left+i*WIDTH//10
+        draw.line((x,60,x,im.height-30),fill='#536075')
+        for y in (38,im.height-25):
+            label(x-12,y,f'{secs*i/10:.1f}')
+    im.quantize(128).save(folder/'map.png')
+
+
+def describe(folder, separated, warnings):
+    length=sf.info(folder/'mix.wav').frames
+    duration=length/SR
+    names=['mix',*stems.NAMES] if separated else ['mix']
+    src='drums' if separated else 'mix'
+    pulse=attacks(folder/(src+'.wav'),folder)
+    try:
+        notes=transcribe(folder,['other','bass'] if separated else ['mix'],duration)
+    except Exception as e:
+        warnings.append('MIDI unavailable: '+type(e).__name__+' '+str(e)[:120])
+        notes=[]
+    plot(folder,names,notes,length)
+    files=[n+'.wav' for n in names]+['map.png','rises.csv']
+    if notes:
+        files.append('notes.mid')
+    return dict(seconds=round(duration,6),files=files,pulse_candidates_bpm=pulse,
+                rises_from=src,note_candidates=len(notes),warnings=warnings)
+
+
+def overview(source,label,root):
+    root.mkdir(parents=True,exist_ok=True,mode=0o700)
+    model=stems.weights()
+    key=hashlib.sha256(('v1:'+label+':'+str(model is not None)).encode()).hexdigest()[:24]
+    dest=root/('track-'+key)
+    # Concurrent studies share one render. Failed or partial files never become a hit.
+    with (root/(key+'.lock')).open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        summary=dest/'summary.json'
+        if summary.is_file():
+            data=json.loads(summary.read_text())
+            if all((dest/f).is_file() for f in data['files']):
+                return data
+            raise ValueError('Incomplete track cache. Remove '+str(dest)+' and retry')
+        with tempfile.TemporaryDirectory(dir=root) as tmp:
+            folder=Path(tmp)
+            path=source
+            if not label.startswith('local:'):
+                video.fetch(source,'-f','ba[ext=m4a]/ba/b','--max-filesize','128M',
+                            '-o',str(folder/'input.%(ext)s'))
+                path,=folder.glob('input.*')
+            wav=folder/'mix.wav'
+            # Protect the host against live sets and unusually long uploads.
+            video.run('ffmpeg','-nostdin','-v','error','-i',str(path),'-map','0:a:0',
+                      '-t','1201','-ar',str(SR),'-ac','2','-c:a','pcm_f32le',str(wav),timeout=120)
+            if not .25<=sf.info(wav).duration<=1200:
+                raise ValueError('Automatic maps cover recordings from 0.25 s to 20 min. Using passage only.')
+            if path!=source:
+                path.unlink()
+            warnings=[]
+            separated=False
+            if model:
+                try:
+                    # Limit graph memory when a producer studies several sources at once.
+                    with (root/'separation.lock').open('a') as slot:
+                        fcntl.flock(slot,fcntl.LOCK_EX)
+                        stems.separate(wav,folder,model)
+                    separated=True
+                except Exception as e:
+                    warnings.append('Separation unavailable: '+type(e).__name__+' '+str(e)[:120])
+                    for n in stems.NAMES:
+                        (folder/(n+'.wav')).unlink(missing_ok=True)
+            else:
+                warnings.append('HTDemucs missing. Mix only.')
+            data=dict(folder=str(dest),**describe(folder,separated,warnings))
+            (folder/'summary.json').write_text(json.dumps(data,indent=2))
+            folder.rename(dest)
+            return data
