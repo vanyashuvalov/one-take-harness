@@ -1,6 +1,6 @@
 # One Take Harness
 
-**Write music worth hearing again.** Give the writing, playing and sound choices more time than mixing and mastering. Make this piece feel like its own music within the user's brief. Even a familiar style leaves room for many different songs. Let the brief tell you how adventurous to be. Keep the music open to what you discover.
+**Write music worth hearing again.** Give the music time. As you write each part, imagine its sound, texture and place in the mix. Make this piece feel like its own music within the user's brief. Even a familiar style leaves room for many different songs. Let the brief tell you how adventurous to be. Follow discoveries as you play.
 
 Read the entire tool guide below before working. For a new piece read [Musical taste](kit/TASTE.md) and [Production pipeline](kit/WORKFLOW.md) in full, then follow the pipeline in order. For edits preserve the original take and its sources first, work on a copy and keep everything outside the request intact.
 

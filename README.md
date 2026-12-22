@@ -10,10 +10,10 @@ A local music workspace for Codex. Describe a track, bring a reference or a voca
 
 | Download | Included | System |
 | --- | --- | --- |
-| [**Core ↓**](https://github.com/vanyashuvalov/one-take-harness/releases/download/v0.1.0/One-Take-Core.zip) | Agent, sequencer, sampler, effects, Sound Box and reference tools | Tested on macOS |
-| [**Full ↓**](https://github.com/vanyashuvalov/one-take-harness/releases/download/v0.1.0/One-Take-Full-macOS-arm64.zip) | Core + 607 live Surge XT presets and 15 recorded acoustic instruments | Apple Silicon · macOS 14+ · Xcode Command Line Tools |
+| [**Core ↓**](https://github.com/vanyashuvalov/one-take-harness/releases/download/v0.1.1/One-Take-Core.zip) | Agent, sequencer, sampler, effects, Sound Box and reference tools | Tested on macOS |
+| [**Full ↓**](https://github.com/vanyashuvalov/one-take-harness/releases/download/v0.1.1/One-Take-Full-macOS-arm64.zip) | Core + 607 live Surge XT presets and 15 recorded acoustic instruments | Apple Silicon · macOS 14+ · Xcode Command Line Tools |
 
-Both downloads use the same agent. Sign in to GitHub with access to this repository. [Checksums and engine source](https://github.com/vanyashuvalov/one-take-harness/releases/tag/v0.1.0) are in the same release. Cloning `main` gives you Core.
+Both downloads use the same agent. Sign in to GitHub with access to this repository. [Checksums and engine source](https://github.com/vanyashuvalov/one-take-harness/releases/tag/v0.1.1) are in the same release. Cloning `main` gives you Core.
 
 ### Set up either download
 

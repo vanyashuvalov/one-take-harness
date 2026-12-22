@@ -33,6 +33,8 @@ Compare the defining part against the same backing. Include a different bank or 
 
 Give the parts time to take shape together. Explore while the music is open. Keep a first take that works. You can try another direction with `s.branch()` and `desk.previews` whenever you have an idea worth playing.
 
+Shape the sound with the phrase. What should feel close, what should linger, what should fall silent? A touch of saturation, an echo that answers a note, a real room or a bed of noise can become part of the music. Leave space for the sound itself when it already says enough.
+
 Use `s.arrangement()` to see how parts meet across a transition or return. Listen where it helps you play. No artistic review loop or revision quota is required.
 
 ## 5. Verify and deliver
