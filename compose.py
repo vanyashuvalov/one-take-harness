@@ -28,7 +28,7 @@ def author(room, prompt, *, sketch):
     subprocess.run(args+['-'], input=prompt, cwd=room, text=True, check=True, stdout=sink, stderr=sink)
 
 
-def compose(room, brief, run=author, *, pair_only=False):
+def compose(room, brief, run=author, *, pair_only=False, managed=False):
     if not brief.strip():
         raise ValueError('Provide an original music brief on stdin')
     # Remove the private list before the producer starts.
@@ -44,13 +44,41 @@ def compose(room, brief, run=author, *, pair_only=False):
         pair=draw(source.read_bytes())
     if pair_only:
         return pair
+    if managed:
+        import runcheck
+        token = runcheck.begin(room)
+        brief += f"""
+Managed original. Work in the project root. Use .venv/bin/python.
+Run ID: {token}
+After stage 2, before starting the production Session, call once:
+import runcheck
+runcheck.research("{token}", works, lessons)
+Each argument is a dict mapping source URL or ID to actual intervals and a musical observation.
+Use at least three works and two independent lessons. Never fabricate missing evidence.
+Then create s=Session(bpm) and access box=s.box immediately. Use box.listen(id) for
+source cards and inspect screens, including every assigned sample before export.
+Run s.scope(*s.strips, bar=i) on the final rack before s.export in the same Session.
+Save the take, Python score and inputs with Versions().save. Call
+runcheck.submit("{token}", version_id) from the project root.
+Correct missing evidence only. If blocked, keep the draft and explain the blocker.
+"""
     run(room,brief+'\n\n'+PRODUCE+'\n'+json.dumps(pair,ensure_ascii=False),sketch=False)
+
+    if managed:
+        # A successful agent exit alone does not identify a deliverable.
+        receipt = room/'.takes'/'runs'/token/'submission.json'
+        if not receipt.is_file() or receipt.is_symlink():
+            raise ValueError(f'No submission for {token}. Check research, cards, Scope, export and version.')
+        return runcheck.check(room, token, json.loads(receipt.read_text())['version'])
 
 
 if __name__=='__main__':
     if sys.argv[1:]==['--pair-only']:
         print(json.dumps(compose(Path.cwd(),sys.stdin.read(),pair_only=True),ensure_ascii=False))
     elif len(sys.argv)==1:
-        compose(Path.cwd(),sys.stdin.read())
+        try:
+            print(json.dumps(compose(Path.cwd(),sys.stdin.read(),managed=True)))
+        except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
+            raise SystemExit(f'Incomplete run. Drafts retained. {exc}')
     else:
         raise SystemExit('Use compose.py [--pair-only] < brief.txt')

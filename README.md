@@ -26,7 +26,16 @@ You'll need Python 3.14 and FFmpeg with ffprobe. Both methods below install Core
 Paste this into an agent that can run terminal commands.
 
 ```prompt
-Clone https://github.com/vanyashuvalov/one-take-harness.git into a new folder. Read AGENTS.md, run sh install.sh, verify Core is ready and use .venv/bin/python for this project.
+Clone https://github.com/vanyashuvalov/one-take-harness.git into a new folder.
+Work from its root. Read AGENTS.md in full, run sh install.sh and verify Core is ready.
+Use .venv/bin/python. Wait for my brief.
+
+For every music request in this project, follow AGENTS.md strictly.
+For new tracks, read kit/TASTE.md and follow kit/WORKFLOW.md in order.
+Use One Take for sound selection, sequencing, analysis, export and versioning.
+Keep custom Python inside that workflow. Never replace it with a standalone generator.
+If a required step is blocked, try the documented fallback. Report any remaining
+blocker and keep the draft. Only call a track finished after the required checks.
 ```
 
 **From the terminal**
@@ -37,6 +46,18 @@ cd one-take-harness
 sh install.sh && source .venv/bin/activate
 ```
 
+**Run a session**
+
+For chat, open the cloned folder as your project and start a fresh conversation there. Ask the agent to follow [AGENTS.md](AGENTS.md) for your brief. Keep edits in the same project.
+
+For a managed original, sign in to Codex CLI and save your request as `brief.txt` in the project root. Run one job per folder.
+
+```sh
+.venv/bin/python compose.py < brief.txt
+```
+
+The CLI runs a private sketch session and a producer session. It checks the research notes, Sound Box card generation, full-rack Scope, export and saved project. A missing submission leaves a draft and returns a nonzero exit code. These checks cannot verify listening or artistic quality. Use `--pair-only` to draw just the two ideas.
+
 **Download a ZIP**
 
 | Download | What's included | System |
@@ -44,7 +65,7 @@ sh install.sh && source .venv/bin/activate
 | [Full](https://github.com/vanyashuvalov/one-take-harness/releases/download/v1.0.2/One-Take-Full-macOS-arm64.zip) | Everything in Core, plus 607 Surge XT presets and 15 recorded acoustic instruments | macOS 14 or later on Apple Silicon with Xcode Command Line Tools |
 | [Core](https://github.com/vanyashuvalov/one-take-harness/releases/download/v1.0.2/One-Take-Core.zip) | Agent instructions, reference analysis, Sound Box, sequencer, sampler and effects | Tested on macOS. Stereo rendering also passed on Ubuntu. |
 
-Unzip the download and run `sh install.sh` inside the folder. Full installs the instruments automatically. Keep the `Banks` folder in place. The installer prints `607 15` when it finds all the presets and instruments.
+For the managed CLI described above, use the Git checkout. The v1.0.2 ZIPs predate those checks. Unzip the download and run `sh install.sh` inside the folder. Full installs the instruments automatically. Keep the `Banks` folder in place. The installer prints `607 15` when it finds all the presets and instruments.
 
 Both editions can [split recordings into stems](#stem-separation). Download the Demucs model separately if you need it. Native Windows isn't supported yet.
 

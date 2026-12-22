@@ -39,7 +39,9 @@ def _track(method):
                     if key in result:
                         log['output'] = Path(result[key]).name
                 if 'plots' in result and 'stems' in result:
-                    log.update(stems=len(result['stems']), pages=len(result['plots']))
+                    # A subset or a different rack cannot attest to the exported take.
+                    log.update(stems=len(result['stems']), pages=len(result['plots']),
+                               inspected=self._ids(result['stems']))
             return result
     return call
 
@@ -145,6 +147,7 @@ class Session(PatternEditor, Rack):
     def box(self):
         if self._box is None:
             self._box = SoundBox()
+            self._box.event("session.open", session=self._session)
             for strip in self.strips.values():
                 strip._box = self._box
                 patch = getattr(strip, '_patch', None)

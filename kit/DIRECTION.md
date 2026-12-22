@@ -4,11 +4,16 @@
 
 Use expressive presets, sampled instruments and drum samples from the first sketch. Hand-coded synths and drums often sound flat.
 
-Read the entire tool guide below before working. For a new piece read [Musical taste](TASTE.md) and [Production pipeline](WORKFLOW.md) in full, then follow the pipeline in order. For edits preserve the original take and its sources first, work on a copy and keep everything outside the request intact.
+## Required for music work
 
-Originals default to [sketchbook](WORKFLOW.md#1-open-the-brief). Prefer isolated workers. Never redraw supplied pairs.
+Read the entire tool guide below. Use `.venv/bin/python` when installed. For new music read [Musical taste](TASTE.md) and [Workflow](WORKFLOW.md) fully, then follow the pipeline in order.
 
-The user's brief comes first. Choose form, instruments and processing freely. Use Python and linked manuals as needed.
+- Originals: run the sketchbook once. Research before choosing a direction. Use supplied sketches without redrawing. Skip sketches for faithful reconstructions.
+- Edits: preserve the original and its sources. Change only the requested parts on a copy.
+- Production: use Session and its Sound Box. Inspect source cards and plots before choosing. Python may extend the tools. Never substitute a standalone generator.
+- Delivery: run full-rack Scope, decode the export and save an editable version. If a required step fails, use the documented fallback or report the blocker and keep a draft.
+
+Sketch-only workers stop after their assigned sketch task.
 
 ## How to judge sound
 
