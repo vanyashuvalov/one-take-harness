@@ -1,24 +1,24 @@
-// One position for every version and part, so a switch continues at the same bar.
+// A micro sequencer. Every track is its own recording, so level, pan, mute and solo answer at once.
 const $ = id => document.getElementById(id)
 const icon = (d, solid) => `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" ${solid ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1.7"'}><path d="${d}"/></svg>`
 const icons = {
   Play: icon('M5 2L22 12L5 22Z', 1), Pause: icon('M5 3H10V21H5ZM14 3H19V21H14Z', 1), Back: icon('M2 3H5V21H2ZM21 3L6 12L21 21Z', 1),
-  Speaker: icon('M3 9v6h4l5 4V5L7 9ZM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12'),
-  Sun: icon('M17 12a5 5 0 1 1-10 0a5 5 0 1 1 10 0ZM12 1v3m0 16v3M1 12h3m16 0h3M4 4l2.3 2.3m11.4 11.4L20 20M4 20l2.3-2.3M17.7 6.3L20 4'),
-  Moon: icon('M10 2.5A9.6 9.6 0 1 0 21.5 14 9 9 0 0 1 10 2.5Z')
+  Close: icon('M5 5L19 19M19 5L5 19'), Lock: icon('M6 11h12v9H6ZM8.5 11V8a3.5 3.5 0 0 1 7 0v3'),
+  Speaker: icon('M3 9v6h4l5 4V5L7 9ZM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12')
 }
-let song, version, solo = null          // what is on the page and what is heard
-let audio, output, source, level        // Web Audio
-let playing = false, offset = 0, startedAt = 0, head = 0, last = 0, request = 0
-const buffers = new Map(), shapes = new Map()
+const RATE = 44100, CHUNK = 2, LOW = -40, HIGH = 12
+let song, trial = null                    // trial: a sound that is heard but not chosen yet
+const solo = new Set(), rows = new Map()  // name → the live parts of one track row
+let bar = 0                               // width of a bar in pixels, 0 fits the window
+let playing = false, head = 0, from = 0, started = 0, last = 0, request = 0
 
-// Data
+// Server
 
-async function api(path, data) {
-  const reply = await fetch('/api/' + path, data && {method: 'POST', headers: {'X-One-Take': '1'}, body: JSON.stringify(data)})
-  const body = await reply.json()
-  if (!reply.ok) throw Error(body.error)
-  return body
+async function api(path, body, raw) {
+  const reply = await fetch('/api/' + path, body && {method: 'POST', headers: {'X-One-Take': '1'}, body: raw ? body : JSON.stringify(body)})
+  const answer = await reply.json()
+  if (!reply.ok) throw Error(answer.error.replace(/^\w+Error: /, ''))
+  return answer
 }
 let hush
 function say(text, stay) {
@@ -27,163 +27,288 @@ function say(text, stay) {
   $('notice').hidden = !text
   if (text && !stay) hush = setTimeout(() => { $('notice').hidden = true }, 4000)
 }
+let queue = Promise.resolve(), waiting = 0
+/** Save in order. The page never waits for it, because the change is already heard. */
+function save(action, data, done) {
+  waiting++
+  return queue = queue.then(async () => {
+    try {
+      const next = await api(action, {...data, revision: song.revision})
+      if (waiting === 1) await show(next)
+      else song.revision = next.revision
+      if (done) say(done)
+      return true
+    } catch (error) {
+      say(error.message)
+      return false
+    } finally {
+      waiting--
+    }
+  })
+}
+
+// Sound
+
+let audio, output, voices = new Map()  // stem key → playing voice
+const chunks = new Map()
 function context() {
-  if (audio) return audio
-  audio = new AudioContext()
-  output = audio.createGain()
-  output.gain.value = loudness()
-  output.connect(audio.destination)
+  if (!audio) {
+    audio = new AudioContext({sampleRate: RATE})
+    output = audio.createGain()
+    output.gain.value = $('volume').value ** 2
+    output.connect(audio.destination)
+  }
   return audio
 }
-function load(v = version, part = solo) {
-  const key = v.revision + '/' + (part ?? '')
-  const known = buffers.get(key)
-  buffers.delete(key)
-  const job = known ?? fetch(`/api/audio?revision=${v.revision}` + (part == null ? '' : '&part=' + encodeURIComponent(part))).then(async reply => {
+function chunk(key, i) {
+  const id = key + '/' + i, known = chunks.get(id)
+  if (known) return known
+  const job = fetch(`/api/audio?key=${key}&chunk=${i}`).then(async reply => {
+    if (reply.status === 204) return null
     if (!reply.ok) throw Error((await reply.json()).error)
-    return context().decodeAudioData(await reply.arrayBuffer())
+    const data = new Float32Array(await reply.arrayBuffer()), length = data.length / 2
+    const buffer = context().createBuffer(2, length, RATE)
+    for (const side of [0, 1]) {
+      const channel = buffer.getChannelData(side)
+      for (let j = 0; j < length; j++) channel[j] = data[2 * j + side]
+    }
+    return buffer
   })
-  if (!known) job.catch(() => buffers.delete(key))
-  buffers.set(key, job)
-  // Decoded audio is large. Keep about ten minutes, the latest use last.
-  const room = Math.max(3, Math.floor(600 / seconds(v)))
-  for (const old of buffers.keys()) if (buffers.size > room && old !== key) buffers.delete(old)
+  job.catch(() => chunks.delete(id))
+  chunks.set(id, job)
+  for (const old of chunks.keys()) if (chunks.size > 240) chunks.delete(old)
   return job
 }
-function peaks(v) {
-  if (!shapes.has(v.revision)) {
-    const job = api('peaks?revision=' + v.revision)
-    job.catch(() => shapes.delete(v.revision))
-    shapes.set(v.revision, job)
+/** What should be heard now: stem key → [left, right]. */
+function wanted(song) {
+  const out = new Map(), all = 10 ** (song.master_db / 20)
+  let exact = !solo.size && !trial
+  for (const t of song.tracks) {
+    const on = trial?.part === t.name || (solo.size ? solo.has(t.name) : !t.mute), level = on ? all * 10 ** (t.gain_db / 20) : 0
+    const pan = t.moving.includes('pan') ? 0 : t.pan
+    out.set(trial?.part === t.name ? trial.stem : t.stem, [level * Math.min(1, 1 - pan), level * Math.min(1, 1 + pan)])
   }
-  return shapes.get(v.revision)
+  if (song.rest) out.set(song.rest, exact ? [all, all] : [0, 0])
+  return out
 }
-
-// Playback
-
-const seconds = v => (v.bars + 1) * v.bar_seconds
-const clamp = at => Math.max(0, Math.min(at, seconds(version) - .02))
-function heard() {
-  // The clock of the speakers, not of the buffer that is being filled.
-  const stamp = audio.getOutputTimestamp?.()
-  const now = stamp?.performanceTime ? stamp.contextTime + (performance.now() - stamp.performanceTime) / 1000 : audio.currentTime
-  return offset + Math.max(0, now - startedAt)
+function voice(key) {
+  const split = audio.createChannelSplitter(2), merge = audio.createChannelMerger(2), sides = [audio.createGain(), audio.createGain()]
+  const input = audio.createGain()
+  input.channelCount = 2
+  input.channelCountMode = 'explicit'
+  input.connect(split)
+  sides.forEach((side, i) => { side.gain.value = 0; split.connect(side, i); side.connect(merge, 0, i) })
+  merge.connect(output)
+  return {key, input, sides, merge, sources: new Set(), next: 0, live: true}
 }
-function silence() {
-  if (!source) return
-  source.onended = null
-  level.gain.setTargetAtTime(0, audio.currentTime, .005)
-  source.stop(audio.currentTime + .04)
-  source = null
+function level(v, target, slow = .012) {
+  v.sides.forEach((side, i) => side.gain.setTargetAtTime(target[i], audio.currentTime, slow))
 }
-function sound(buffer, at) {
-  silence()
-  source = audio.createBufferSource()
-  level = audio.createGain()
-  source.buffer = buffer
-  level.gain.setValueAtTime(0, audio.currentTime)
-  level.gain.linearRampToValueAtTime(1, audio.currentTime + .008)
-  source.connect(level).connect(output)
-  source.onended = () => { source = null; playing = false; offset = head = 0; paint() }
-  offset = at
-  startedAt = audio.currentTime
-  source.start(0, at)
-  playing = true
+function drop(v) {
+  v.live = false
+  level(v, [0, 0], .008)
+  setTimeout(() => { v.sources.forEach(s => s.stop()); v.merge.disconnect() }, 80)
 }
-/** Play what is selected, from a new place or from where it is. */
-async function play(at) {
+const heardAt = time => from + time - started
+function pump(v) {
+  const until = Math.min(song.seconds, heardAt(audio.currentTime) + 3)
+  while (v.live && v.next * CHUNK < until) {
+    const i = v.next++
+    chunk(v.key, i).then(buffer => {
+      if (!v.live || !buffer) return
+      const at = started + i * CHUNK - from, late = audio.currentTime + .005 - at
+      if (late >= buffer.duration) return
+      const source = audio.createBufferSource()
+      source.buffer = buffer
+      source.connect(v.input)
+      late > 0 ? source.start(at + late, late) : source.start(at)
+      v.sources.add(source)
+      source.onended = () => v.sources.delete(source)
+    }, error => v.live && say(error.message))
+  }
+}
+/** Bring what is heard in line with the page. New recordings join at the same moment. */
+function mix() {
+  if (!playing) return
+  const want = wanted(song)
+  for (const [key, target] of want) {
+    let v = voices.get(key)
+    if (!v) {
+      v = voice(key)
+      v.next = Math.floor(heardAt(audio.currentTime) / CHUNK)
+      voices.set(key, v)
+      pump(v)
+    }
+    level(v, target)
+  }
+  for (const [key, v] of voices) if (!want.has(key)) {
+    voices.delete(key)
+    drop(v)
+  }
+}
+async function play(at = head) {
   const mine = ++request
   context().resume()  // Safari accepts this only inside the click.
-  if (at != null) head = at
+  at = head = Math.max(0, Math.min(at, song.seconds - .05))
   $('play').setAttribute('aria-busy', true)
   try {
-    const buffer = await load()
+    // Start together, once every track has its first two seconds.
+    const i = Math.floor(at / CHUNK)
+    await Promise.all([...wanted(song).keys()].map(key => chunk(key, i)))
     if (mine !== request) return
-    // The old version kept sounding while the new one was loading.
-    const from = at ?? head
-    sound(buffer, head = clamp(from))
+    voices.forEach(drop)
+    voices = new Map()
+    from = head = at  // The old playback moved the line while this one was loading.
+    started = Math.ceil((audio.currentTime + .04) * RATE) / RATE
+    playing = true
+    mix()
   } catch (error) {
-    if (mine !== request) return
-    pause()
-    say(error.message)
+    if (mine === request) { stop(); say(error.message) }
   }
-  $('play').removeAttribute('aria-busy')
+  if (mine === request) $('play').removeAttribute('aria-busy')
   paint()
 }
-function pause() {
+function stop() {
   request++
   playing = false
-  silence()
-  offset = head
+  voices.forEach(drop)
+  voices = new Map()
   $('play').removeAttribute('aria-busy')
   paint()
 }
 function seek(at) {
-  head = offset = clamp(at)
-  playing ? play(head) : place()
+  if (playing) return play(at)
+  head = Math.max(0, Math.min(at, song.seconds - .05))
+  place()
 }
-function select(v, part = solo) {
-  if (v.bar_seconds !== version.bar_seconds) head = offset = head / version.bar_seconds * v.bar_seconds  // Same bar at another tempo
-  const other = v !== version
-  version = v
-  solo = v.parts.some(p => p.name === part) ? part : null
-  head = clamp(head)
-  if (other) parts()
-  if (playing) play()
-  paint()
-}
+setInterval(() => { if (playing) voices.forEach(pump) }, 250)
 
 // Drawing
 
-const resize = new ResizeObserver(entries => entries.forEach(e => draw(e.target)))
-function draw(box) {
-  const {width, height} = box.getBoundingClientRect(), levels = box.levels ?? [0]
-  const count = Math.floor(width / 4)
-  if (!count) return
-  let d = ''
-  for (let i = 0; i < count; i++) {
-    const a = Math.floor(i * levels.length / count), b = Math.max(a + 1, Math.floor((i + 1) * levels.length / count))
-    const half = Math.max(1, Math.max(...levels.slice(a, b)) * height / 2)
-    d += `M${4 * i + 1} ${height / 2 - half}v${2 * half}`
-  }
-  for (const path of box.querySelectorAll('path')) path.setAttribute('d', d)
-}
-function wave(levels, press) {
-  const box = make('div', 'wave')
-  box.innerHTML = '<svg aria-hidden="true"><path/></svg><svg class="played" aria-hidden="true"><path/></svg><i></i>'
-  levels.then(x => { box.levels = x; draw(box) }, error => say(error.message))
-  resize.observe(box)
-  const share = e => {
-    const {left, width} = box.getBoundingClientRect()
-    return Math.max(0, Math.min(1, (e.clientX - left) / width))
-  }
-  box.onclick = e => press(share(e))
-  return box
-}
 function make(tag, className, text) {
   const node = document.createElement(tag)
   if (className) node.className = className
   if (text != null) node.textContent = text
   return node
 }
-const clock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0')
 const put = (node, text) => { if (node.textContent !== text) node.textContent = text }
-const letter = v => song.versions.length > 1 ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[song.versions.indexOf(v)] ?? '' : ''
+const beatSeconds = () => 60 / song.bpm
+const short = name => name.split('/').pop().replace(/\.(wav|aiff?|flac|mp3|ogg)$/i, '')
+const decibels = x => (x > 0 ? '+' : '') + Math.round(x * 10) / 10 + ' dB'
+const side = x => Math.abs(x) < .005 ? 'Center' : Math.round(Math.abs(x) * 100) + (x < 0 ? ' left' : ' right')
+/** Blocks where samples and notes start, as long as they sound. */
+function lane(svg, notes, pitched) {
+  const height = 56, pad = 6, unit = bar / song.beats, groups = {}
+  const pitches = notes.map(n => n[2]), low = Math.min(...pitches), span = Math.max(...pitches) - low
+  const thick = pitched ? Math.max(3, Math.min(8, (height - 2 * pad) / (span + 1))) : height - 2 * pad
+  notes.forEach(([beat, length, pitch, gain], i) => {
+    const next = pitched ? Infinity : notes[i + 1]?.[0] ?? Infinity
+    const x = beat * unit, w = Math.max(3, Math.min(length, next - beat) * unit - 1)
+    const y = pitched ? height - pad - thick - (span ? (pitch - low) / span * (height - 2 * pad - thick) : (height - 2 * pad - thick) / 2) : pad
+    const loud = Math.max(1, Math.min(4, Math.ceil(gain * 4)))
+    const group = groups[loud] ??= {body: '', edge: ''}
+    group.body += `M${x.toFixed(1)} ${y.toFixed(1)}h${w.toFixed(1)}v${thick.toFixed(1)}h${-w.toFixed(1)}Z`
+    group.edge += `M${x.toFixed(1)} ${y.toFixed(1)}h${Math.min(2, w)}v${thick.toFixed(1)}h${-Math.min(2, w)}Z`
+  })
+  svg.innerHTML = Object.entries(groups).map(([loud, g]) => `<g style="--loud:${36 + 14 * loud}%"><path class="body" d="${g.body}"/><path d="${g.edge}"/></g>`).join('')
+}
+function slider(name, min, max, step, rest, text, input, commit) {
+  const box = make('label', 'fader'), range = make('input'), value = make('span')
+  Object.assign(range, {type: 'range', min, max, step, ariaLabel: name})
+  const set = x => {
+    range.value = x
+    range.style.setProperty('--filled', (range.value - min) / (max - min))
+    put(value, text(+x))
+  }
+  range.oninput = () => { set(range.value); input(+range.value) }
+  range.onchange = () => commit(+range.value)
+  range.ondblclick = () => { set(rest); input(rest); commit(rest) }
+  range.title = 'Double-click to reset'
+  box.append(range, value)
+  return {box, range, set}
+}
+const track = name => song.tracks.find(t => t.name === name)
+function row(name) {
+  const box = make('div', 'track'), top = make('div', 'head'), title = make('strong', '', name)
+  const lock = make('button', 'lock'), mute = make('button', 'key mute', 'M'), alone = make('button', 'key solo', 'S')
+  const sound = make('button', 'sound'), strip = make('div', 'lane')
+  const live = (field, x) => { track(name)[field] = x; mix() }
+  const send = (field, x) => save('mix', {part: name, [field]: x})
+  const gain = slider(`${name} level`, LOW, HIGH, .5, 0, x => x <= LOW ? 'Off' : decibels(x), x => live('gain_db', x <= LOW ? -120 : x), x => send('gain_db', x <= LOW ? -120 : x))
+  const pan = slider(`${name} pan`, -1, 1, .05, 0, side, x => live('pan', x), x => send('pan', x))
+  pan.box.classList.add('pan')
+  lock.innerHTML = icons.Lock
+  lock.title = 'The agent leaves this track as it is. Click to allow changes'
+  lock.ariaLabel = `Allow the agent to change ${name}`
+  lock.onclick = () => save('keep', {part: name, on: false}, `The agent may change ${name} again`)
+  mute.ariaLabel = `Mute ${name}`
+  alone.ariaLabel = `Solo ${name}`
+  mute.onclick = () => { live('mute', !track(name).mute); paint(); send('mute', track(name).mute) }
+  alone.onclick = () => { solo.has(name) ? solo.delete(name) : solo.add(name); mix(); paint() }
+  sound.onclick = () => choose(name)
+  strip.innerHTML = '<svg aria-hidden="true"></svg>'
+  strip.onclick = e => seek((e.clientX - strip.getBoundingClientRect().left) / bar * song.beats * beatSeconds())
+  const line = make('div', 'name')
+  line.append(title, lock, mute, alone)
+  top.append(line, sound, gain.box, pan.box)
+  box.append(top, strip)
+  box.ondragover = e => { e.preventDefault(); box.classList.add('over') }
+  box.ondragleave = () => box.classList.remove('over')
+  box.ondrop = e => { e.preventDefault(); box.classList.remove('over'); if (e.dataTransfer.files[0]) upload(name, e.dataTransfer.files[0]) }
+  return {box, lock, mute, alone, sound, gain, pan, svg: strip.firstChild}
+}
+/** Width of the bars. By default the whole song fits, but never too tight to read. */
+function scale(next) {
+  const room = $('seq').clientWidth - (innerWidth > 700 ? $('ruler').firstElementChild.offsetWidth : 0)
+  const fit = Math.max(44, room / (song.bars + 1))
+  if (next) {
+    // Zoom around the line.
+    const x = head / beatSeconds() / song.beats, left = x * bar - $('seq').scrollLeft
+    bar = Math.max(fit, Math.min(640, bar * next))
+    zoomed = bar > fit + 1
+    draw()
+    $('seq').scrollLeft = x * bar - Math.max(0, Math.min(left, room / 2))
+  } else if (!zoomed) bar = fit
+}
+let zoomed = false
+function draw() {
+  const unit = bar / song.beats
+  $('inner').style.setProperty('--bar', bar + 'px')
+  $('inner').style.setProperty('--unit', (unit >= 44 ? unit / 4 : unit) + 'px')
+  $('inner').style.setProperty('--long', bar * (song.bars + 1) + 'px')
+  const every = [1, 2, 4, 8, 16].find(n => n * bar >= 30) ?? 32
+  $('bars').replaceChildren(...Array.from({length: Math.ceil(song.bars / every)}, (_, i) => {
+    const mark = make('span', '', i * every)
+    mark.style.left = i * every * bar + 'px'
+    return mark
+  }))
+  for (const t of song.tracks) lane(rows.get(t.name).svg, trial?.part === t.name ? trial.notes : t.notes, t.pitched)
+  place()
+}
 /** Everything that moves with time. */
 function place() {
-  const length = seconds(version)
-  document.body.style.setProperty('--at', head / length)
-  if (!$('seek').matches(':active')) $('seek').value = head / length
-  put($('now'), clock(head))
-  put($('place'), 'bar ' + Math.min(version.bars - 1, Math.floor(head / version.bar_seconds + 1e-6)) + (solo == null ? '' : ', only ' + solo))
+  const beat = head / beatSeconds(), x = beat / song.beats * bar
+  $('line').style.transform = `translate3d(${x}px,0,0)`
+  const at = Math.floor(beat / song.beats + 1e-6)
+  put($('now'), at + '.' + (Math.floor(beat - at * song.beats + 1e-6) + 1))
+  put($('clock'), Math.floor(head / 60) + ':' + String(Math.floor(head % 60)).padStart(2, '0'))
+  if (playing && zoomed) {
+    const room = $('seq').clientWidth - (innerWidth > 700 ? $('ruler').firstElementChild.offsetWidth : 0), left = $('seq').scrollLeft
+    if (x > left + room - 20 || x < left) $('seq').scrollLeft = x - 40
+  }
+}
+function heard() {
+  // The clock of the speakers, not of the buffer that is being filled.
+  const stamp = audio.getOutputTimestamp?.()
+  return Math.max(from, heardAt(stamp?.performanceTime ? stamp.contextTime + (performance.now() - stamp.performanceTime) / 1000 : audio.currentTime))
 }
 function frame(time) {
-  if (playing && source) {
+  if (playing) {
     // Follow the speakers softly. Their clock advances in blocks and would shake the line.
     const real = heard()
     head += Math.min(.1, (time - last) / 1000)
     head = Math.abs(real - head) > .12 ? real : head + (real - head) * .04
-    head = Math.min(head, seconds(version))
+    if (real >= song.seconds) { stop(); head = $('seq').scrollLeft = 0 }
     place()
   }
   last = time
@@ -195,153 +320,220 @@ function paint() {
   $('play').disabled = false
   $('play').innerHTML = playing ? icons.Pause : icons.Play
   $('play').ariaLabel = playing ? 'Pause' : 'Play'
-  put($('letter'), letter(version))
-  put($('name'), version.label)
-  put($('end'), clock(seconds(version)))
-  $('all').hidden = solo == null
-  for (const card of $('versions').children) {
-    const on = card.version === version
-    card.classList.toggle('on', on)
-    const button = card.querySelector('.listen')
-    button.innerHTML = on && playing ? icons.Pause : icons.Play
-    button.ariaLabel = (on && playing ? 'Pause ' : 'Play ') + card.version.label
-  }
-  for (const row of $('parts').children) {
-    row.classList.toggle('off', solo != null && row.dataset.name !== solo)
-    row.querySelector('.solo').setAttribute('aria-pressed', row.dataset.name === solo)
+  for (const t of song.tracks) {
+    const r = rows.get(t.name)
+    r.mute.setAttribute('aria-pressed', t.mute)
+    r.alone.setAttribute('aria-pressed', solo.has(t.name))
+    r.lock.hidden = !t.kept
+    r.box.classList.toggle('silent', solo.size ? !solo.has(t.name) : t.mute)
+    put(r.sound, short(trial?.part === t.name ? trial.sound : t.sound))
+    r.sound.disabled = t.fixed
+    r.sound.title = t.fixed ? '' : 'Replace the sound'
+    r.box.classList.toggle('open', picking === t.name)
+    r.mute.disabled = r.gain.range.disabled = r.pan.range.disabled = t.fixed
+    if (t.moving.includes('pan')) r.pan.range.disabled = true
+    if (!r.box.contains(document.activeElement) || document.activeElement.type !== 'range') {
+      r.gain.set(Math.max(LOW, t.gain_db))
+      r.pan.set(t.pan)
+    }
   }
   place()
 }
-function card(v) {
-  const box = make('article', 'version')
-  box.version = v
-  const listen = make('button', 'icon listen')
-  listen.onclick = () => {
-    if (v === version) return playing ? pause() : play()
-    select(v)
-    if (!playing) play()
+async function show(next) {
+  if (song?.revision === next.revision && song.tracks.every((t, i) => t.stem === next.tracks[i]?.stem)) { song = next; return paint() }
+  const speed = song ? song.bpm / next.bpm : 1
+  if (speed !== 1 && playing) {
+    // Keep playing in the old tempo until the new recordings are ready.
+    const i = Math.floor(head * speed / CHUNK), ready = [...wanted(next).keys()].flatMap(key => [chunk(key, i), chunk(key, i + 1)])
+    await Promise.allSettled(ready)
   }
-  const name = make('button', 'name', v.label)
-  name.onclick = () => select(v)
-  if (v.differs.length) name.append(make('small', '', 'Different ' + v.differs.join(', ')))
-  const top = make('div', 'top')
-  if (letter(v)) top.append(make('b', 'title', letter(v)))
-  top.append(listen, name)
-  if (song.versions.length > 1) {
-    const use = make('button', 'button', v.used ? 'In the song' : 'Use this')
-    use.disabled = v.used
-    use.onclick = () => act(use, 'choose', {name: v.name}, `${letter(v)} is now in the song`)
-    top.append(use)
-  }
-  box.append(top, wave(peaks(v).then(x => x.mix), share => {
-    if (v !== version) select(v)
-    play(share * seconds(v))
-  }))
-  return box
-}
-function parts() {
-  const v = version
-  $('parts').replaceChildren(...v.parts.map(part => {
-    const row = make('div', 'part')
-    row.dataset.name = part.name
-    const name = make('div', 'name', part.name)
-    name.append(make('small', '', part.mute ? 'muted' : part.sound))
-    const alone = make('button', 'tab solo', 'Solo')
-    alone.onclick = () => {
-      select(v, solo === part.name ? null : part.name)
-      if (!playing && solo != null) play()
-    }
-    const kept = song.kept[part.name], keep = make('button', 'tab keep', kept ? 'Kept' : 'Keep')
-    keep.setAttribute('aria-pressed', !!kept)
-    keep.disabled = !v.used
-    keep.title = v.used ? '' : 'Use this version first'
-    keep.onclick = () => act(keep, 'keep', {part: part.name, on: !kept}, kept ? `The agent may change ${part.name} again` : `The agent will not change ${part.name}`)
-    const levels = peaks(v).then(x => {
-      const top = Math.max(...x.parts[part.name], .001)
-      return x.parts[part.name].map(y => y / top)
-    })
-    row.append(name, wave(levels, share => play(share * seconds(v))), alone, keep)
-    return row
-  }))
-}
-async function act(button, action, data, done) {
-  button.disabled = true
-  button.setAttribute('aria-busy', true)
-  try {
-    show(await api(action, {...data, revision: song.revision}))
-    say(done)
-  } catch (error) {
-    say(error.message)
-    refresh()
-  }
-  button.disabled = action === 'undo' ? !song.undo : false
-  button.removeAttribute('aria-busy')
-}
-function show(next) {
-  if (JSON.stringify(song) === JSON.stringify(next)) return
-  const first = !song, before = version
   song = next
-  // Stay on the version that was heard, or on the song if it is gone.
-  version = (before && song.versions.find(v => v.name === before.name)) ?? song.versions.find(v => v.used)
-  if (!version.parts.some(p => p.name === solo)) solo = null
   document.title = song.title + ' · One Take'
-  $('title').textContent = song.title
-  $('facts').textContent = [`${song.bpm} BPM`, song.key].filter(Boolean).join(' · ')
+  put($('title'), song.title)
+  put($('facts'), song.key || '')
+  if (document.activeElement !== $('bpm') && !tempoTimer) $('bpm').value = song.bpm
   $('undo').disabled = !song.undo
-  $('versions').replaceChildren(...song.versions.map(card))
-  parts()
-  head = clamp(head)
-  if (playing && before.revision !== version.revision) play()
+  for (const name of rows.keys()) if (!track(name)) { rows.delete(name); solo.delete(name) }
+  for (const t of song.tracks) if (!rows.has(t.name)) rows.set(t.name, row(t.name))
+  const order = song.tracks.map(t => rows.get(t.name).box)
+  if (order.length !== $('tracks').children.length || order.some((x, i) => x !== $('tracks').children[i])) $('tracks').replaceChildren(...order)
+  if (picking && !track(picking)) closePicker()
+  scale()
+  if (speed !== 1) head *= speed  // The same beat in the new tempo
+  draw()
+  if (speed !== 1 && playing) play(head)
+  else mix()
   paint()
-  if (first || !playing) load().catch(error => say(error.message))
 }
 let failed = false
 async function refresh() {
+  if (waiting || document.activeElement?.matches('.fader input:active')) return
   try {
-    const next = await api('song'), changed = song && next.revision !== song.revision
-    show(next)
-    if (changed) say('The agent saved a change')
+    const next = await api('song')
+    if (waiting) return
+    const changed = song && next.revision !== song.revision
+    if (!song || changed) await show(next)
+    if (changed) say('The agent changed the song')
     else if (failed) say('')
     failed = false
   } catch (error) {
     failed = true
-    say(error instanceof TypeError ? 'The player has stopped. Ask the agent for a new link.' : error.message, true)
+    say(error instanceof TypeError ? 'The sequencer has stopped. Ask the agent for a new link.' : error.message, true)
   }
+}
+
+// Replacing a sound
+
+let picking = null, looking = 0
+async function choose(name) {
+  if (picking === name) return closePicker()
+  closePicker()
+  picking = name
+  $('picker-title').textContent = name
+  $('query').value = ''
+  $('query').placeholder = track(name).pitched ? 'Search instruments' : 'Search samples'
+  $('upload').hidden = track(name).pitched
+  $('picker').hidden = false
+  paint()
+  list()
+}
+function closePicker() {
+  picking = null
+  looking++
+  $('picker').hidden = true
+  $('use').disabled = true
+  if (trial) {
+    trial = null
+    mix()
+    draw()
+  }
+  paint()
+}
+async function list() {
+  const mine = ++looking, name = picking, query = $('query').value.trim()
+  $('sounds').replaceChildren(make('li', 'hint', 'Searching…'))
+  try {
+    const {sounds} = await api(`sounds?part=${encodeURIComponent(name)}&q=${encodeURIComponent(query)}`)
+    if (mine !== looking) return
+    const items = sounds.map(s => {
+      const item = make('li'), button = make('button', 'choice', short(s.name))
+      button.append(make('small', '', s.note))
+      button.onclick = () => hear(name, s.id, button)
+      item.append(button)
+      return item
+    })
+    const drum = name.match(/kick|snare|clap|hat|tom|ride|crash|perc|shaker|rim|cymbal|808/i)?.[0].toLowerCase()
+    if (!query && !track(name).pitched && drum) {
+      const more = make('button', 'choice more', `Find more: ${drum}`)
+      more.onclick = () => { $('query').value = drum; list() }
+      const item = make('li')
+      item.append(more)
+      items.push(item)
+    }
+    $('sounds').replaceChildren(...(items.length ? items : [make('li', 'hint', query ? 'Nothing found. Try one shorter word.' : 'Type what you are looking for.')]))
+  } catch (error) {
+    if (mine === looking) $('sounds').replaceChildren(make('li', 'hint', error.message))
+  }
+}
+async function hear(name, sound, button) {
+  const mine = ++looking
+  document.querySelectorAll('.choice').forEach(x => x.setAttribute('aria-pressed', x === button))
+  button?.setAttribute('aria-busy', true)
+  try {
+    const next = await api('try', {part: name, sound})
+    if (mine !== looking || picking !== name) return
+    trial = {...next, part: name, id: sound}
+    $('use').disabled = false
+    draw()
+    paint()
+    if (playing) mix()
+    else {
+      // Start where this track plays.
+      const beat = head / beatSeconds(), first = trial.notes.find(n => n[0] >= beat - .01) ?? trial.notes[0]
+      if (first && !trial.notes.some(n => n[0] <= beat && n[0] + n[1] > beat)) head = Math.max(0, first[0] * beatSeconds())
+      play()
+    }
+  } catch (error) {
+    if (mine === looking) say(error.message)
+  }
+  button?.removeAttribute('aria-busy')
+}
+async function upload(name, file) {
+  if (track(name).pitched) return say(`${name} plays notes. Choose an instrument from the list`)
+  if (picking !== name) await choose(name)
+  say(`Adding ${file.name}…`, true)
+  try {
+    const added = await api('upload?name=' + encodeURIComponent(file.name), file, true)
+    say('')
+    await hear(name, added.id)
+  } catch (error) {
+    say(error.message)
+  }
+}
+$('search').onsubmit = e => { e.preventDefault(); list() }
+$('file').onchange = () => { if ($('file').files[0]) upload(picking, $('file').files[0]); $('file').value = '' }
+$('close').innerHTML = icons.Close
+$('close').onclick = $('cancel').onclick = closePicker
+$('use').onclick = async () => {
+  const {part, id, sound} = trial
+  $('use').disabled = true
+  // Keep hearing the trial until the song holds the same recording.
+  if (await save('sound', {part, sound: id}, `${part} now plays ${short(sound)}`)) closePicker()
+  else $('use').disabled = false
 }
 
 // Controls
 
 $('back').innerHTML = icons.Back
 $('speaker').innerHTML = icons.Speaker
-$('back').onclick = () => seek(0)
-$('all').onclick = () => select(version, null)
-$('play').onclick = () => playing ? pause() : play()
-$('seek').oninput = () => { if (song) seek($('seek').value * seconds(version)) }
-$('undo').onclick = () => act($('undo'), 'undo', {}, 'The last change is taken back')
-const loudness = () => $('volume').value ** 2
+$('back').onclick = () => { $('seq').scrollLeft = 0; seek(0) }
+$('play').onclick = () => playing ? stop() : play()
+$('in').onclick = () => scale(1.6)
+$('out').onclick = () => scale(1 / 1.6)
+$('undo').onclick = () => { closePicker(); save('undo', {}, 'The last change is taken back') }
+$('bars').onclick = e => seek((e.clientX - $('bars').getBoundingClientRect().left) / bar * song.beats * beatSeconds())
 $('volume').value = localStorage.getItem('volume') ?? 1
 $('volume').oninput = () => {
   localStorage.setItem('volume', $('volume').value)
-  output?.gain.setTargetAtTime(loudness(), audio.currentTime, .01)
+  output?.gain.setTargetAtTime($('volume').value ** 2, audio.currentTime, .01)
   $('volume').style.setProperty('--filled', $('volume').value)
 }
 $('volume').oninput()
-function theme(name) {
-  document.documentElement.dataset.theme = name
-  $('theme').innerHTML = name === 'dark' ? icons.Sun : icons.Moon
-  localStorage.setItem('theme', name)
+let tempoTimer
+function tempo(value, delay = 0) {
+  value = Math.round(Math.max(10, Math.min(400, value)) * 10) / 10
+  clearTimeout(tempoTimer)
+  tempoTimer = null
+  $('bpm').value = Number.isFinite(value) ? value : song.bpm
+  if (Number.isFinite(value) && value !== song.bpm) tempoTimer = setTimeout(async () => {
+    const mine = tempoTimer
+    if (!await save('tempo', {bpm: value}) || tempoTimer === mine) { tempoTimer = null; $('bpm').value = song.bpm }
+  }, delay)
 }
-$('theme').onclick = () => theme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark')
-theme(localStorage.getItem('theme') || 'dark')
+const typed = () => parseFloat($('bpm').value.replace(',', '.'))
+$('slower').onclick = () => tempo(typed() - 1, 350)
+$('faster').onclick = () => tempo(typed() + 1, 350)
+$('bpm').onchange = () => tempo(typed())
+$('bpm').onfocus = () => $('bpm').select()
+$('bpm').onkeydown = e => {
+  const step = {ArrowUp: 1, ArrowDown: -1}[e.key]
+  if (step) { e.preventDefault(); tempo(typed() + step * (e.shiftKey ? 10 : 1), 350) }
+  else if (e.key === 'Enter') $('bpm').blur()
+  else if (e.key === 'Escape') { $('bpm').value = song.bpm; $('bpm').blur() }
+}
 // After a mouse click the space bar belongs to playback again.
-addEventListener('click', e => { if (e.detail) e.target.closest('button,input')?.blur() })
+addEventListener('click', e => { if (e.detail) e.target.closest('button,input[type=range]')?.blur() })
 addEventListener('keydown', e => {
-  if (!song || e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'INPUT') return
-  const move = {ArrowLeft: -5, ArrowRight: 5}[e.key], pick = song.versions['abcdefgh'.indexOf(e.key.toLowerCase())] ?? song.versions[e.key - 1]
-  if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); playing ? pause() : play() }
-  else if (move) seek(head + move)
-  else if (pick && song.versions.length > 1 && e.key.length === 1) select(pick)
+  if (!song || e.target.matches('input[type=search],#bpm')) return
+  if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !e.shiftKey) { e.preventDefault(); if (song.undo) $('undo').click() }
+  else if (e.metaKey || e.ctrlKey || e.altKey) return
+  else if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('play').click() }
+  else if (e.key === 'Escape') closePicker()
+  else if (e.target.type !== 'range' && /^Arrow(Left|Right)$/.test(e.key)) seek(head + (e.key === 'ArrowLeft' ? -1 : 1) * song.beats * beatSeconds())
 })
+addEventListener('dragover', e => e.preventDefault())
+addEventListener('drop', e => e.preventDefault())
+new ResizeObserver(() => { if (song) { scale(); draw() } }).observe($('seq'))
 refresh()
 setInterval(refresh, 2000)
 requestAnimationFrame(frame)

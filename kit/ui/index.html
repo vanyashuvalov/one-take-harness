@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -11,29 +11,40 @@
 <body>
 <header>
   <h1 class="title" id="title"></h1>
+  <div id="tempo" role="group" aria-label="Tempo">
+    <button class="icon" id="slower" aria-label="Slower">&minus;</button>
+    <input id="bpm" type="text" inputmode="decimal" autocomplete="off" aria-label="Beats per minute">
+    <span class="meta">BPM</span>
+    <button class="icon" id="faster" aria-label="Faster">+</button>
+  </div>
   <p class="meta" id="facts"></p>
-  <button class="tab" id="undo" disabled>Undo last change</button>
-  <button class="icon" id="theme" aria-label="Switch theme"></button>
+  <span class="space"></span>
+  <button class="tab" id="undo" disabled>Undo</button>
 </header>
-<main>
-  <section id="versions" aria-label="Versions"></section>
-  <section aria-labelledby="parts-title">
-    <h2 class="title" id="parts-title">Parts</h2>
-    <p class="hint">Solo plays one part alone. Keep tells the agent not to change it.</p>
-    <div id="parts"></div>
-  </section>
+<main id="seq" aria-label="Tracks">
+  <div id="inner">
+    <div id="ruler"><div class="head"></div><div class="lane" id="bars"></div></div>
+    <div id="tracks"></div>
+    <div id="line" aria-hidden="true"></div>
+  </div>
 </main>
+<aside id="picker" aria-labelledby="picker-title" hidden>
+  <div class="row"><h2 class="title" id="picker-title"></h2><button class="icon" id="close" aria-label="Close"></button></div>
+  <form id="search"><input id="query" type="search" autocomplete="off" aria-label="Search sounds"><button class="tab">Search</button></form>
+  <label class="tab" id="upload">Choose a file<input id="file" type="file" accept="audio/*,.wav,.aif,.aiff,.flac,.mp3"></label>
+  <ul id="sounds"></ul>
+  <div class="row"><button class="tab" id="cancel">Cancel</button><button class="button" id="use" disabled>Use this sound</button></div>
+</aside>
 <p id="notice" role="status" hidden></p>
 <footer>
-  <div id="current"><b class="title" id="letter"></b><div><strong id="name"></strong><small id="place"></small></div><button class="tab" id="all" hidden>Play all</button></div>
-  <div id="transport">
-    <div id="controls">
-      <button class="icon" id="back" aria-label="To the start"></button>
-      <button class="icon" id="play" aria-label="Play" disabled></button>
-    </div>
-    <div id="timeline"><span id="now">0:00</span><input id="seek" type="range" min="0" max="1" step="any" value="0" aria-label="Position"><span id="end">0:00</span></div>
-  </div>
-  <label id="loudness"><span id="speaker"></span><input id="volume" type="range" min="0" max="1" step=".01" aria-label="Volume"></label>
+  <button class="icon" id="back" aria-label="To the start"></button>
+  <button class="icon" id="play" aria-label="Play" disabled></button>
+  <output id="now">0.1</output>
+  <span class="hint" id="clock"></span>
+  <span class="space"></span>
+  <button class="icon" id="out" aria-label="Show more bars">&minus;</button>
+  <button class="icon" id="in" aria-label="Show fewer bars">+</button>
+  <label id="loudness"><span id="speaker"></span><input id="volume" type="range" min="0" max="1" step=".01" aria-label="Listening volume"></label>
 </footer>
 <script src="app.js"></script>
 </body>

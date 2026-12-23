@@ -44,7 +44,7 @@ One main call per task. Bars and beats count from 0. A listener may count from 1
 | Hear | `s.listen(bar=i, bars=n)` the mix, `s.listen(part)` a solo, `s.listen(part, sound=x)` a trial in context. Pass `["file"]` to hear |
 | Choose a sound | `s.audition(part, within={"name": sound}, bar=i)` keeps the backing. `s.compare` also takes patterns and patches |
 | Offer a choice | `a = s.branch("softer bass")`, change and `a.export("a.mp3")`. It is stored with the song. When the listener decides: `s.choose("softer bass")` |
-| Show the listener | `.venv/bin/python kit/ui.py` prints a link to a [local player](SESSION.md#the-player): compare variants, hear one part alone, choose, keep, undo. Give them the link |
+| Show the listener | `.venv/bin/python kit/ui.py` prints a link to a [micro sequencer](SESSION.md#the-sequencer): parts on the bar grid, level, pan, mute, solo, tempo, replaceable sounds, undo. Give them the link |
 | Take back | `s.undo()` the last change, `s.undo(part)` only that part's. An older sound: `s.swap(part, Session.open(revision=n)[part].source)` |
 | Look | `print(s)` parts, bars, mix, variants, history. `s.score().check(mono=parts)` overlaps |
 | Check | Before the export. `s.scope()` measures every part and bar. Read `summary` and open `plots`. For a long song go piece by piece with `bar=`, `bars=` |

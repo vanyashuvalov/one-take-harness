@@ -1,4 +1,4 @@
-/* Design tokens of LLM Music Arena. Keep both in step. */
+/* Design tokens of LLM Music Arena. The dark canvas is the only one here. */
 @font-face {
   font-family: "Instrument Serif";
   src: url("InstrumentSerif-Regular.woff2") format("woff2");
@@ -48,7 +48,6 @@
   :root { --speed: 0s; }
 }
 
-/* The banner and the component sheet retain their black canvas in either theme. */
 :root {
   --page: var(--bg);
   --panel-bg: var(--surface);
@@ -62,21 +61,6 @@
   --rail-color: #383838;
   --accent-fg: var(--accent);
   --wave-rest: #000a;
-}
-:root[data-theme="light"] {
-  --danger: color-mix(in srgb,var(--like) 72%,var(--bg));
-  --page: var(--ink);
-  --panel-bg: var(--page);
-  --text: var(--bg);
-  --subtle: #292929;
-  --muted: #505050;
-  --chip: #e8e8e8;
-  --disabled-chip: #f5f5f5;
-  --disabled-label: #828282;
-  --chip-hover: #d6d6d6;
-  --rail-color: #909090;
-  --accent-fg: #006e70;
-  --wave-rest: #000d;
 }
 
 /* Shared scales for the application, component sheet and motion preview. */

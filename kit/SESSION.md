@@ -74,9 +74,9 @@ The song itself stays as it was. `print(s)` lists every variant with its changes
 
 If another session saved in the meantime, its changes merge into yours before the next render or save. When both changed the same thing, the saved one stays and yours becomes a separate revision named in the message.
 
-### The player
+### The sequencer
 
-`.venv/bin/python kit/ui.py` starts a small page for the song in this folder, prints its link and returns. Offer the link in chat, or open it in the host's own browser tool. The listener can switch between the song and its variants at the same moment, hear one part alone, choose a version, keep a part and undo. It shows the current bar, counted from 0 as in your calls. The page follows every save, and its choices appear in `print(s)`. It runs only on this computer. A cloud agent's link does not open on the listener's machine: send the exported files there.
+`.venv/bin/python kit/ui.py` starts a small page for the song in this folder, prints its link and returns. Offer the link in chat, or open it in the host's own browser tool. Every part is a track with its samples or notes on the bar grid, counted from 0 as in your calls. The listener can change level, pan and tempo, mute, solo, try another sample or preset in place and undo. Echoes made with `delay` follow a new tempo there. The page follows every save. Its changes are saved as the listener's own, so `print(s)` shows them and they stay fixed until `release`. Variants are not shown: export them for comparison. Only words typed into the sound search go online. It runs only on this computer. A cloud agent's link does not open on the listener's machine: send the exported files there.
 
 ### Draft or complete
 

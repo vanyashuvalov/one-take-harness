@@ -1,24 +1,26 @@
-"""A small local player for the listener: compare versions, hear one part alone, choose, keep and undo.
+"""A micro sequencer for the listener: parts on a bar grid with level, pan and a replaceable sound.
 
 .venv/bin/python kit/ui.py starts it for the song in this folder, prints a link and returns.
-The page follows every new save. Nothing leaves this computer."""
+The page follows every new save. The song stays on this computer. Only a typed sound search goes online."""
 import argparse
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
-from threading import Lock, Thread
+from threading import RLock, Thread
 import time
 from urllib.parse import parse_qs, urlparse
 from urllib.request import urlopen
 
+import numpy as np
+
 HERE = Path(__file__).resolve().parent
 PAGE = HERE/'ui'
 TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2'}
+CHUNK = 2*44100  # Frames per request
 IDLE = 2*3600  # An open page keeps asking, so this counts from the moment it was closed.
 
 
@@ -26,119 +28,269 @@ class Stale(Exception):
     """The page shows an older song."""
 
 
-def _bars(doc):
-    # Saved rows drop trailing defaults, so a plain hit may be just its beat.
-    last = max([r[0]+(r[2] if len(r) > 2 and r[1] is not None and r[2] else 1e-6)
-                for p in doc['parts'].values() for r in p['notes']], default=0)
-    return max(1, -int(-(last/doc['beats_per_bar']-1e-6)//1))
+def _hash(*parts):
+    return sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()[:32]
 
 
 class Player:
+    """Serves each part as its own recording before level and pan, so the page can mix live."""
     def __init__(self, root):
         self.root = Path(root).resolve()
         self.cache = self.root/'.takes'/'player'
-        self.work = Lock()
+        self.cache.mkdir(parents=True, exist_ok=True)
+        self.work = RLock()
+        self.recipes = {}  # key → how to render that recording
+        self._last = None
 
-    def _session(self, revision=None):
+    def _session(self, revision=None, part=None, sound=None):
         import project
         from session import Session
         s = Session._open(self.root, revision, 'listener')
         project._open.remove(s)  # Only an explicit choice in the page may save.
+        if sound is not None:
+            s.swap(part, self._source(s, part, sound))
         return s
 
-    def _read(self, revision=None):
-        from project import Store
-        return Store(self.root).read(revision)
+    def _source(self, s, part, sound):
+        source = _surge().Patch(sound) if sound.startswith('surge-') else \
+            s.box.pick(sound) if sound.startswith('pick-') else s.box.path(sound)
+        if callable(source) != callable(s[part].source):
+            raise ValueError(f'{part} plays notes, choose an instrument' if callable(s[part].source) else
+                             f'{part} plays recordings, choose a sample')
+        return source
+
+    # The song as the page draws it
 
     def song(self):
-        """The song and its variants. Each version keeps its place and letter after a choice."""
-        head = self._read()
-        variants, chosen = head.get('variants', {}), head.get('chosen')
-        chosen = chosen if chosen in variants else None
-        rows = [(None, 'Original' if variants else self.root.name, '',
-                 variants[chosen]['fork'] if chosen else head['revision'])]
-        rows += [(name, name, v['change'], head['revision'] if name == chosen else v['revision'])
-                 for name, v in variants.items()]
-        versions = []
-        for name, label, change, number in rows:
-            doc = head if number == head['revision'] else self._read(number)
-            parts = [dict(name=n, mute=p['mute'], sound=p['sound'].get('name') or p['sound'].get('custom') or '')
-                     for n, p in doc['parts'].items()]
-            versions.append(dict(name=name, label=label, revision=number, used=name == chosen, parts=parts,
-                                 differs=[x.split(':')[0] for x in change.split('; ') if ':' in x],
-                                 bars=_bars(doc), bar_seconds=doc['beats_per_bar']*60/doc['bpm']))
-        return dict(title=self.root.name, revision=head['revision'], bpm=head['bpm'], key=head['key'], versions=versions,
-                    kept={k: v['what'] for k, v in head['kept'].items()}, undo=head.get('previous') is not None)
-
-    def _files(self, revision):
-        names = list(self._read(revision)['parts'])
-        folder = self.cache/f'{revision:06}'
+        from project import Store
+        head = Store(self.root).read()
+        if self._last and self._last['revision'] == head['revision']:
+            return self._last
         with self.work:
-            if not (folder/'peaks.json').exists():
-                self._render(revision, folder)
-        return folder, names
+            s = self._session()
+            head = Store(self.root).read()
+            import project
+            data = project.state(s)
+            unit, events = s.beats_per_bar, s.score().events
+            names = [*data['parts'], *data['loose']]
+            tracks = [self._track(s, data, name, [e for e in events if e.part == name], head) for name in names]
+            out = dict(title=self.root.name, revision=head['revision'], bpm=head['bpm'], key=head['key'], beats=unit,
+                       bars=s.bars, seconds=self._frames(s)/44100, tracks=tracks, master_db=s.master.gain_db, rest=None,
+                       undo=head.get('previous') is not None)
+            if s.master.effects:
+                # What the effects on the whole mix add beyond the separate parts.
+                out['rest'] = self._remember(('rest', data), dict(revision=head['revision'], rest=[
+                    (t['name'], t['stem']) for t in tracks if not t['mute']]))
+            self._last = out
+            return out
 
-    def audio(self, revision, part=None):
-        """The mix of any revision, or one of its parts."""
-        folder, names = self._files(revision)
-        if part is not None and part not in names:
-            raise FileNotFoundError(f'No part {part!r}')
-        return folder/('mix.wav' if part is None else f'{names.index(part)}.wav')
+    def _frames(self, s):
+        return s.song.frames((s.bars+1)*s.beats_per_bar)  # One more bar lets the ending ring out.
 
-    def peaks(self, revision):
-        folder, names = self._files(revision)
-        found = json.loads((folder/'peaks.json').read_text())
-        return dict(mix=found['mix'], parts={n: found[str(i)] for i, n in enumerate(names)})
+    def _remember(self, identity, recipe):
+        key = _hash(*identity)
+        self.recipes[key] = recipe
+        return key
 
-    def _render(self, number, folder):
-        import numpy as np
-        import soundfile as sf
-        from music import SR
-        s = self._session(number)
+    def _track(self, s, data, name, events, head):
+        part, strip = data['parts'].get(name), s.strips.get(name)
+        sound = part['sound'] if part else {}
+        fixed = strip is None
+        return dict(
+            name=name, fixed=fixed, sound=sound.get('name') or sound.get('custom') or 'loop', pitched=bool(strip and callable(strip.source)),
+            gain_db=0 if fixed else strip.gain_db, pan=0 if fixed else strip.pan, mute=False if fixed else strip.mute,
+            moving=[] if fixed else sorted({'gain_db', 'pan'} & strip.automation.keys()),
+            kept=bool(head['kept'].get(name)), notes=self._notes(s, events),
+            stem=self._stem_key(s, data, name, dict(revision=head['revision'], part=name)))
+
+    def _stem_key(self, s, data, name, recipe):
+        """The same recording keeps its key when only levels, or other parts, change."""
+        part = dict(data['parts'].get(name) or data['loose'][name])
+        moving = part.get('automation', {})
+        for field in ('gain_db', 'mute', *(() if 'pan' in moving else ('pan',))):
+            part.pop(field, None)
+        lead = {by: [data['parts'][by][f] for f in ('notes', 'swing')] for by in part.get('ducks', ()) if by in data['parts']}
+        return self._remember((name, part, lead, data['bpm'], data['beats_per_bar'], self._frames(s), data['master']['effects'],
+                               data['master']['fade_seconds']), recipe)
+
+    def _notes(self, s, events):
+        """Rows of beat, length in beats, pitch and level as they are heard, swing included."""
+        out, sizes = [], {}
+        for e in sorted(events, key=lambda e: e.beat):
+            if e.key is not None:
+                length = e.duration
+            else:
+                if id(e.source) not in sizes:
+                    sizes[id(e.source)] = _seconds(e.source)
+                length = min((sizes[id(e.source)]-e.offset)/e.rate, e.duration or np.inf)*s.bpm/60
+            out.append([round(float(e.beat), 4), round(float(max(length, .01)), 4), None if e.key is None else round(float(e.key), 2),
+                        round(float(e.gain), 3)])
+        return out
+
+    # Recordings
+
+    def audio(self, key, chunk):
+        """Two seconds of one recording as 32-bit floats, or None for silence."""
+        if key not in self.recipes:
+            self.song()
+        if key not in self.recipes:
+            raise Stale('The song has changed')
+        x = self._stem(key)[chunk*CHUNK:(chunk+1)*CHUNK]
+        return x.astype('<f4').tobytes() if np.any(x) else None
+
+    def _stem(self, key):
+        file = self.cache/f'{key}.npy'
+        with self.work:
+            if not file.exists():
+                audio = self._render(self.recipes[key])
+                draft = self.cache/f'.{key}.{os.getpid()}'
+                with draft.open('wb') as f:
+                    np.save(f, audio.astype(np.float32))
+                os.replace(draft, file)
+                self._clean(file)
+        os.utime(file)
+        return np.load(file, mmap_mode='r')
+
+    def _clean(self, new):
+        total = 0
+        for p in sorted(self.cache.glob('*.npy'), key=lambda p: p.stat().st_mtime, reverse=True):
+            total += p.stat().st_size
+            if total > 1.5e9 and p != new:
+                p.unlink()
+
+    def _render(self, recipe):
+        import project
+        s = self._session(recipe['revision'], recipe.get('part'), recipe.get('sound'))
         s._settling = True  # A newer save must not flow into this revision.
-        order = {name: i for i, name in enumerate(s.strips)}
-        draft = self.cache/f'.{number:06}.{os.getpid()}'
-        draft.mkdir(parents=True, exist_ok=True)
-        peaks = {}
+        end = (s.bars+1)*s.beats_per_bar
+        s.master.gain_db = 0
+        if 'rest' in recipe:
+            rest = s.render(end, final=True)
+            for name, stem in recipe['rest']:
+                strip = s.strips.get(name)
+                level = 1 if strip is None else 10**(strip.gain_db/20)*np.minimum(
+                    1, [1-strip.pan, 1+strip.pan] if 'pan' not in strip.automation else [1, 1])
+                rest = rest-self._stem(stem)*level
+            return rest if np.abs(rest).max() > 1e-3 else np.zeros((1, 2))
+        name = recipe['part']
+        if name in s.strips:
+            for field in ('gain_db', *(() if 'pan' in s[name].automation else ('pan',))):
+                project.put(s, name, field, 0)
+            project.put(s, name, 'mute', False)
+        return s.master.process(s.render(end, solo=name, master=False), final=True)
 
-        def write(name, audio):
-            sf.write(draft/f'{name}.wav', audio, SR, subtype='PCM_16')
-            level = np.abs(audio).max(axis=1)
-            peaks[str(name)] = [round(float(x.max(initial=0)), 3) for x in np.array_split(level, 600)]
+    # Choosing a sound
 
-        def keep(name, audio):
-            if name in order:
-                write(order.pop(name), audio)
-        end = (s.bars+1)*s.beats_per_bar  # One more bar lets the ending ring out.
-        mix = s.render(end, final=True, _stems=keep)
-        write('mix', mix)
-        for i in order.values():  # Muted or empty
-            write(i, np.zeros_like(mix))
-        (draft/'peaks.json').write_text(json.dumps(peaks))
-        shutil.rmtree(folder, ignore_errors=True)
-        os.replace(draft, folder)
-        done = sorted((p for p in self.cache.glob('[0-9]*') if p.is_dir()), key=lambda p: p.stat().st_mtime)
-        for old in done[:-12]:
-            shutil.rmtree(old, ignore_errors=True)
+    def sounds(self, part, query):
+        """Replacements that fit the part. Only words typed by the listener go online."""
+        with self.work:
+            s = self._session()
+        query = ' '.join(query.split())
+        words = query.lower().split()
+        if callable(s[part].source):
+            row = getattr(s[part].source, 'row', None)
+            rows = []
+            try:
+                found = _surge().find(*words) if words else _surge().find(row['category']) if row else []
+                rows = [dict(id=x['id'], name=x['name'], note='playing now' if row and x['id'] == row['id'] else x['category'])
+                        for x in found[:60]]
+            except FileNotFoundError:
+                pass  # No local synth bank
+            if query and len(rows) < 12:
+                from instruments import phrase_keys
+                keys = phrase_keys(s, part, -np.inf, np.inf) or [60]
+                rows += [dict(id=x.id, name=' '.join(x.hit.title.split())[:60], note=x.hit.source)
+                         for x in s.box.find(query, keys=keys, limit=24) if x.kind not in ('shot', 'surge')]
+            return dict(sounds=rows)
+        from alternatives import project
+        rows = []
+        for uid, _ in list(project(s.box)):  # Finish reading before titles open the index again.
+            name = s.box.title(uid)
+            if all(w in name.lower() for w in words):
+                rows.append(dict(id=uid, name=name, note='playing now' if uid == getattr(s[part], '_sound_id', None) else 'in this project'))
+        rows.sort(key=lambda x: x['note'] != 'playing now')
+        if query:
+            known = {x['name'] for x in rows}  # Tried sounds are already in the project.
+            rows += [dict(id=x.id, name=x.hit.title.split('/')[-1][:60], note=x.hit.id.split(':')[0])
+                     for x in s.box.find(query, limit=36, web=False) if x.kind == 'shot' and x.hit.title not in known
+                     and f"{x.hit.id.split(':')[0]} {x.hit.title}" not in known]
+        return dict(sounds=rows)
+
+    def upload(self, name, data):
+        """A file dropped on a track."""
+        from tempfile import TemporaryDirectory
+        from soundbox import SoundBox
+        name = Path(name).name or 'sample.wav'
+        with self.work, TemporaryDirectory() as folder:
+            path = Path(folder)/('upload'+Path(name).suffix.lower())
+            path.write_bytes(data)
+            import incoming
+            with incoming.silent():
+                try:
+                    sound = SoundBox(self.root).add(path, name=name)
+                    _seconds(sound)
+                except Exception:
+                    raise ValueError(f'{name} is not a readable audio file') from None
+        return dict(id=sound.stem, name=name)
+
+    def trial(self, part, sound):
+        """Hear a sound inside the song before it is chosen."""
+        import project
+        with self.work:
+            s = self._session(None, part, sound)
+            data = project.state(s)
+            recipe = dict(revision=s._revision, part=part, sound=sound)
+            key = self._stem_key(s, data, part, recipe)
+            self._stem(key)
+            return dict(stem=key, sound=data['parts'][part]['sound'].get('name') or '',
+                        notes=self._notes(s, [e for e in s.score().events if e.part == part]))
+
+    # Changes
 
     def act(self, action, data):
         with self.work:
             s = self._session()
-            if data.get('revision') != s._revision:
-                raise Stale('The song has changed. Listen to the new version first')
-            if action == 'choose':
-                s.choose(data['name'])
-            elif action == 'undo':
+            if action == 'undo' and data.get('revision') != s._revision:
+                raise Stale('The song has just changed. Try again')
+            if action == 'undo':
                 s.undo()
+            elif action == 'tempo':
+                self._tempo(s, data['bpm'])
             elif action == 'keep':
                 (s.keep if data['on'] else s.release)(data['part'], said='marked in the player')
+            elif action == 'mix':
+                s[data['part']].set(**{k: data[k] for k in ('gain_db', 'pan', 'mute') if k in data})
+            elif action == 'sound':
+                s.swap(data['part'], self._source(s, data['part'], data['sound']))
             else:
                 raise ValueError(f'No action {action!r}')
             s.save()
             import project
             if s in project._open:
                 project._open.remove(s)
-        return self.song()
+            return self.song()
+
+
+    def _tempo(self, s, bpm):
+        from effects import delay
+        before, s.bpm = s.bpm, bpm
+        for strip in (*s.strips.values(), s.master):
+            for name, effect in strip.effects.items():
+                kind, values = getattr(effect, 'recipe', None) or ('', {})
+                if kind == 'delay':  # Echoes stay on the beat.
+                    strip.effects[name] = delay(**{**values, 'seconds': values['seconds']*before/bpm})
+
+
+def _surge():
+    import surge
+    return surge
+
+
+def _seconds(source):
+    import soundfile as sf
+    if isinstance(source, np.ndarray):
+        return len(source)/44100
+    return sf.info(str(source)).duration
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -173,6 +325,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(409, dict(error=str(exc)))
         except FileNotFoundError as exc:
             self._send(404, dict(error=str(exc)))
+        except ValueError as exc:
+            self._send(400, dict(error=str(exc)))
         except Exception as exc:
             self._send(500, dict(error=f'{type(exc).__name__}: {exc}'))
 
@@ -186,9 +340,10 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == '/api/song':
                 return self._send(200, player.song())
             if url.path == '/api/audio':
-                return self._send(200, player.audio(int(query['revision']), query.get('part')).read_bytes(), 'audio/wav')
-            if url.path == '/api/peaks':
-                return self._send(200, player.peaks(int(query['revision'])))
+                body = player.audio(query['key'], int(query['chunk']))
+                return self._send(204 if body is None else 200, body or b'', 'application/octet-stream')
+            if url.path == '/api/sounds':
+                return self._send(200, player.sounds(query['part'], query.get('q', '')))
             name = 'index.html' if url.path == '/' else url.path[1:]
             if name not in {p.name for p in PAGE.iterdir()}:
                 return self._send(404, dict(error='Not found'))
@@ -200,8 +355,15 @@ class Handler(BaseHTTPRequestHandler):
             # Browsers cannot add this header from another origin without asking first.
             if self.headers.get('X-One-Take') != '1':
                 return self._send(403, dict(error='Local requests only'))
-            data = json.loads(self.rfile.read(min(int(self.headers.get('Content-Length', 0)), 65536)) or b'{}')
-            self._send(200, self.server.player.act(self.path.removeprefix('/api/'), data))
+            size, url, player = int(self.headers.get('Content-Length', 0)), urlparse(self.path), self.server.player
+            if url.path == '/api/upload':
+                if size > 60e6:
+                    raise ValueError('Choose a file below 60 MB')
+                return self._send(200, player.upload(parse_qs(url.query)['name'][0], self.rfile.read(size)))
+            data = json.loads(self.rfile.read(min(size, 65536)) or b'{}')
+            if url.path == '/api/try':
+                return self._send(200, player.trial(data['part'], data['sound']))
+            self._send(200, player.act(url.path.removeprefix('/api/'), data))
         self._answer(work)
 
 
@@ -257,7 +419,7 @@ def start(root='.'):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Open a local player for the song in this folder and print its link.')
+    parser = argparse.ArgumentParser(description='Open the micro sequencer for the song in this folder and print its link.')
     parser.add_argument('folder', nargs='?', default='.')
     parser.add_argument('--serve', action='store_true', help='stay in the foreground')
     args = parser.parse_args()

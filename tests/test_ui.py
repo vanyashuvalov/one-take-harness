@@ -1,17 +1,21 @@
-"""The local player answers the listener and nobody else."""
+"""The sequencer answers the listener and nobody else."""
 import json
 from threading import Thread
 import unittest
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+import numpy as np
+import soundfile as sf
+
 from support import ProjectCase, hit
+from effects import delay, saturate
 import project
 from session import Session
 import ui
 
 
-class Player(ProjectCase):
+class Sequencer(ProjectCase):
     def setUp(self):
         super().setUp()
         self.addCleanup(project._open.clear)
@@ -22,9 +26,6 @@ class Player(ProjectCase):
         for i in range(2):
             s.bar(i).hits('kick', [0, 2]).hits('snare', [1, 3])
         s.save()
-        a = s.branch('quiet')
-        a['snare'].gain_db = -9
-        a.export('a.wav')
         self.server = ui.ThreadingHTTPServer(('127.0.0.1', 0), ui.Handler)
         self.server.player, self.server.seen = ui.Player(self.root), 0
         Thread(target=self.server.serve_forever, daemon=True).start()
@@ -45,39 +46,85 @@ class Player(ProjectCase):
     def act(self, action, **data):
         return self.ask('api/'+action, data, **{'X-One-Take': '1'})
 
-    def test_choose_keep_and_undo_reach_the_song(self):
-        code, song = self.ask('api/song')
-        self.assertEqual(code, 200, song)
-        self.assertEqual([(v['label'], v['used']) for v in song['versions']], [('Original', True), ('quiet', False)])
-        code, song = self.act('choose', name='quiet', revision=song['revision'])
-        self.assertEqual((code, Session.open()['snare'].gain_db), (200, -9))
-        self.assertEqual([(v['label'], v['used']) for v in song['versions']], [('Original', False), ('quiet', True)])
-        self.assertEqual(Session.open()._keeps, {})  # Choosing is not a request to freeze the part.
-        code, song = self.act('keep', part='kick', on=True, revision=song['revision'])
-        with self.assertRaisesRegex(ValueError, 'kept its sound'):
-            Session.open().swap('kick', hit(70))
-        code, song = self.act('keep', part='kick', on=False, revision=song['revision'])
-        code, song = self.act('choose', name=None, revision=song['revision'])
-        self.assertEqual((code, Session.open()['snare'].gain_db), (200, 0))
+    def track(self, song, name):
+        return next(t for t in song['tracks'] if t['name'] == name)
+
+    def stem(self, key):
+        code, body = self.ask(f'api/audio?key={key}&chunk=0')
+        self.assertEqual(code, 200)
+        return np.frombuffer(body, '<f4').reshape(-1, 2)
+
+    def test_tracks_show_where_samples_start(self):
+        _, song = self.ask('api/song')
+        kick = self.track(song, 'kick')
+        self.assertEqual([n[0] for n in kick['notes']], [0, 2, 4, 6])
+        self.assertTrue(all(n[1] > 0 and n[2] is None for n in kick['notes']))
+        self.assertEqual((song['bpm'], song['bars'], song['beats']), (120, 2, 4))
+
+    def test_level_pan_and_mute_reach_the_song_and_keep_the_recording(self):
+        _, song = self.ask('api/song')
+        before = self.track(song, 'snare')
+        code, song = self.act('mix', part='snare', gain_db=-9, pan=.5, mute=True)
+        after, strip = self.track(song, 'snare'), Session.open()['snare']
+        self.assertEqual((code, strip.gain_db, strip.pan, strip.mute), (200, -9, .5, True))
+        self.assertEqual((after['stem'], after['kept']), (before['stem'], True))
         code, song = self.act('undo', revision=song['revision'])
-        self.assertEqual((code, Session.open()['snare'].gain_db), (200, -9))
+        self.assertEqual((code, Session.open()['snare'].gain_db), (200, 0))
+
+    def test_live_tracks_add_up_to_the_mix(self):
+        s = Session.open()
+        s['kick'].set(gain_db=-4, pan=-.3)
+        s['snare'].fx('dirt', saturate(2))
+        s.master.fx('glue', saturate(3))
+        s.save()
+        mix = s.render(8, final=True)
+        _, song = self.ask('api/song')
+        total = self.stem(song['rest']).copy()
+        for t in song['tracks']:
+            total += self.stem(t['stem'])*10**(t['gain_db']/20)*np.minimum(1, [1-t['pan'], 1+t['pan']])
+        np.testing.assert_allclose(total, mix[:len(total)], atol=1e-4)
+
+    def test_tempo_moves_the_notes_and_echoes(self):
+        s = Session.open()
+        s['snare'].fx('echo', delay(seconds=.5, mix=.3))
+        s.save()
+        code, song = self.act('tempo', bpm=60)
+        s = Session.open()
+        self.assertEqual((code, song['bpm'], s.bpm, s['snare'].effects['echo'].recipe[1]['seconds']), (200, 60, 60, 1))
+        self.assertEqual([n[0] for n in self.track(song, 'kick')['notes']], [0, 2, 4, 6])
+        self.assertEqual(self.act('tempo', bpm=9000)[0], 400)
+
+    def test_a_new_sample_is_tried_before_it_is_saved(self):
+        import io
+        file = io.BytesIO()
+        sf.write(file, hit(400), 44100, format='WAV')
+        request = Request(self.url+'api/upload?name=knock.wav', file.getvalue(), {'X-One-Take': '1'})
+        with urlopen(request) as reply:
+            added = json.loads(reply.read())
+        saved = (self.root/'song.json').read_bytes()
+        code, trial = self.act('try', part='kick', sound=added['id'])
+        self.assertEqual((code, trial['sound'], (self.root/'song.json').read_bytes()), (200, 'knock.wav', saved))
+        self.assertGreater(np.abs(self.stem(trial['stem'])).max(), .01)
+        code, song = self.act('sound', part='kick', sound=added['id'])
+        kick = self.track(song, 'kick')
+        self.assertEqual((code, kick['sound'], kick['stem']), (200, 'knock.wav', trial['stem']))
+        code, found = self.ask('api/sounds?part=kick')
+        self.assertEqual((code, found['sounds'][0]['name'], found['sounds'][0]['note']), (200, 'knock.wav', 'playing now'))
+        code, answer = self.ask('api/upload?name=broken.wav', 'not audio', **{'X-One-Take': '1'})
+        self.assertEqual((code, 'not a readable audio file' in answer['error']), (400, True))
+
+    def test_the_agent_may_change_a_part_again(self):
+        self.act('mix', part='kick', gain_db=-3)
+        with self.assertRaisesRegex(ValueError, 'kept|by hand'):
+            Session.open()['kick'].set(gain_db=0)
+        self.act('keep', part='kick', on=False)
+        Session.open()['kick'].set(gain_db=0)
 
     def test_a_stale_page_changes_nothing(self):
         before = (self.root/'song.json').read_bytes()
         code, answer = self.act('undo', revision=99)
-        self.assertEqual((code, 'has changed' in answer['error']), (409, True))
+        self.assertEqual((code, 'changed' in answer['error']), (409, True))
         self.assertEqual((self.root/'song.json').read_bytes(), before)
-
-    def test_audio_and_shape_of_every_version_and_part(self):
-        _, song = self.ask('api/song')
-        now, quiet = (v['revision'] for v in song['versions'])
-        got = [self.ask('api/audio?revision='+x) for x in (f'{now}', f'{quiet}', f'{now}&part=kick', f'{quiet}&part=snare')]
-        self.assertTrue(all(code == 200 and body[:4] == b'RIFF' for code, body in got))
-        self.assertEqual(len({body for _, body in got}), 4)
-        loud, soft = (self.ask(f'api/peaks?revision={n}')[1]['parts']['snare'] for n in (now, quiet))
-        self.assertAlmostEqual(max(soft)/max(loud), 10**(-9/20), delta=.02)
-        self.assertEqual(self.ask('api/audio?revision=99')[0], 404)
-        self.assertEqual(self.ask(f'api/audio?revision={now}&part=flute')[0], 404)
 
     def test_other_websites_and_files_are_refused(self):
         self.assertEqual(self.ask('api/undo', {})[0], 403)
