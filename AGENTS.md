@@ -9,9 +9,9 @@ Use expressive presets, sampled instruments and drum samples from the first sket
 Read the entire tool guide below. Use `.venv/bin/python` when installed. For new music read [Musical taste](kit/TASTE.md) and [Workflow](kit/WORKFLOW.md) fully, then follow the pipeline in order.
 
 - Originals: run the sketchbook once. Research before choosing a direction. Use supplied sketches without redrawing. Skip sketches for faithful reconstructions.
-- Edits: preserve the original and its sources. Change only the requested parts on a copy.
+- Edits: open the song with `Session.open()`. Change only the requested parts. Earlier revisions stay available. Without `song.json`, work on a copy.
 - Production: use Session and its Sound Box. Inspect source cards and plots before choosing. Python may extend the tools. Never substitute a standalone generator.
-- Delivery: run full-rack Scope, decode the export and save an editable version. If a required step fails, use the documented fallback or report the blocker and keep a draft.
+- Delivery: run full-rack Scope and `s.export`, which decodes the file, saves the song and names missing checks. If a required step fails, use the documented fallback or report the blocker and keep a draft.
 
 Sketch-only workers stop after their assigned sketch task.
 
@@ -54,4 +54,7 @@ Before choosing, bring full cards and legible plots into context. For comparison
 - [Selected bars](kit/RACK.md#change-only-some-bars) · `s.swap(part, sound, bar=i, bars=n)` changes the sound there only, `s.undo_swap(part, bar=i)` restores it. On Surge parts call `s.isolate(part, bar=i, bars=n)` before editing notes to keep the other bars identical.
 - [Automation](kit/RACK.md#automation-and-ducking) · `s.bar(i).automate(part, control, [(beat, value), ...])` moves `gain_db`, `pan`, `lowpass` or `highpass`. The last value holds. `s.duck(part, by, depth_db=n)` dips a part on each hit of another.
 - `s.view()`, `s.arrangement()`, `s.song.view(i)`, `s.score().check(mono=parts)` show roles, starts and overlaps. `s.scope(*s.strips, bar=i)` checks the whole rack in one pass. Use `*parts` for a selection. Read `summary`, `plots`, `mix` and `stems`. `s.render(end, solo=parts)` renders beats. `s.export(path, bars=n)` verifies MP3/WAV. `session.deliver` accepts a finished stereo mix.
-- [Versions](kit/SESSION.md#project-versions) · `from versions import Versions`. Use `v=Versions()`, `v.save(label, take=path, files=inputs)`, `v.log()`, `v.diff(a,b)`, `v.restore(a, new_folder)`. Save edits with `source=new_folder, parent=a`.
+- [The song](kit/SESSION.md#continue-a-song) · `s.save()` writes `song.json`. In every later script start with `s = Session.open()` and `print(s)`, then write only the change. It saves itself when the script succeeds. `Session.open(revision=n)` returns to an earlier state.
+- When the listener likes something, call `s.keep(part, "sound")` (also `"notes"`, `"mix"` or nothing for all). Kept material stays fixed until they ask, then `s.release(part, ...)`. Try alternatives on `s.branch()`.
+- `s.export` returns `status`. A `draft` lists what is `missing` with the call that supplies it. Run those calls or tell the listener what stays open. `s.status()` shows the same at any time.
+- [Versions](kit/SESSION.md#project-versions) · copies of a finished project. `from versions import Versions`. Use `v=Versions()`, `v.save(label, take=path, files=inputs)`, `v.log()`, `v.diff(a,b)`, `v.restore(a, new_folder)`. Save edits with `source=new_folder, parent=a`.

@@ -5,9 +5,15 @@ from scipy.signal import butter, sosfilt
 from music import SR, stereo
 
 
+def _named(effect, kind, **params):
+    """Let song.json rebuild the effect from its settings."""
+    effect.recipe = kind,params
+    return effect
+
+
 def _filter(hz, mode, order):
     sos = butter(order,hz,btype=mode,fs=SR,output='sos')
-    return lambda x: sosfilt(sos,x,axis=0).astype('float32')
+    return _named(lambda x: sosfilt(sos,x,axis=0).astype('float32'),mode,hz=hz,order=order)
 
 
 def lowpass(hz, order=2):
@@ -21,7 +27,7 @@ def highpass(hz, order=2):
 def saturate(drive, *, mix=1.):
     if not np.isfinite(drive) or drive<=0 or not 0<=mix<=1:
         raise ValueError('Use positive drive and mix in [0,1]')
-    return lambda x: (1-mix)*x+mix*np.tanh(x*drive)
+    return _named(lambda x: (1-mix)*x+mix*np.tanh(x*drive),'saturate',drive=drive,mix=mix)
 
 
 def reverb(*, size, mix, damping=.5, width=1.):
@@ -29,7 +35,8 @@ def reverb(*, size, mix, damping=.5, width=1.):
     from desk import chain
     if not all(0 <= x <= 1 for x in (size,mix,damping,width)):
         raise ValueError('Use reverb controls in [0,1]')
-    return chain(Reverb(room_size=size,damping=damping,width=width,wet_level=mix,dry_level=1-mix))
+    return _named(chain(Reverb(room_size=size,damping=damping,width=width,wet_level=mix,dry_level=1-mix)),
+                  'reverb',size=size,mix=mix,damping=damping,width=width)
 
 
 def delay(*, seconds=None, beats=None, bpm=None, feedback=0., mix):
@@ -40,7 +47,8 @@ def delay(*, seconds=None, beats=None, bpm=None, feedback=0., mix):
     length = seconds if seconds is not None else beats*60/bpm
     if not np.isfinite(length) or length<=0 or not 0<=feedback<1 or not 0<=mix<=1:
         raise ValueError('Use positive delay, mix in [0,1] and feedback in [0,1)')
-    return chain(Delay(delay_seconds=length,feedback=feedback,mix=mix))
+    return _named(chain(Delay(delay_seconds=length,feedback=feedback,mix=mix)),
+                  'delay',seconds=length,feedback=feedback,mix=mix)
 
 
 class Master:

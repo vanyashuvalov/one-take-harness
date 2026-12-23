@@ -57,6 +57,8 @@ def _credit(data):
 
 
 class SoundBox:
+    quiet = False  # Reopened songs print their own overview
+
     def __init__(self, root='.'):
         self.root = Path(root).resolve()
         self.store = self.root/'.soundbox'
@@ -290,7 +292,7 @@ class SoundBox:
         """Surface the last cards immediately and collect unobserved files while playing."""
         if self._scan is None or self._scan.done():
             from concurrent.futures import ThreadPoolExecutor
-            recent = self.recent(3, refresh=False)
+            recent = [] if self.quiet else self.recent(3, refresh=False)
             if recent:
                 print('[Sound Box]', json.dumps(recent), file=sys.stderr)
             pool = ThreadPoolExecutor(max_workers=1)
@@ -354,6 +356,11 @@ class SoundBox:
                                   db.execute('SELECT * FROM origins WHERE id=? ORDER BY seq', (uid,))]
         record['analysis'] = json.loads(record.pop('data') or 'null')
         return record
+
+    def title(self, sound):
+        """A readable name: the credited title or the file name of its first import."""
+        first = self.info(sound)['origins'][0]
+        return first['credit'].get('title') or Path(first['name']).name
 
     def history(self, source):
         from itertools import groupby

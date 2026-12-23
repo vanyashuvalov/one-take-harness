@@ -1,4 +1,6 @@
 """Compact, local Scope measurements for newly received audio."""
+from contextlib import contextmanager
+from contextvars import ContextVar
 import json
 from pathlib import Path
 import sys
@@ -6,6 +8,17 @@ from threading import Lock
 
 _seen = {}
 _lock = Lock()
+_silent = ContextVar('silent', default=False)
+
+
+@contextmanager
+def silent():
+    """Reopening known sounds must not repeat their measurements to the agent."""
+    token = _silent.set(True)
+    try:
+        yield
+    finally:
+        _silent.reset(token)
 
 
 def measure(path):
@@ -42,6 +55,8 @@ def summary(row):
 
 
 def _emit(*parts):
+    if _silent.get():
+        return
     try:
         print("[Scope]", *parts, file=sys.stderr, flush=True)
     except (OSError, ValueError):

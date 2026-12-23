@@ -44,7 +44,9 @@ def chain(*effects):
     from pedalboard import Pedalboard
     board = Pedalboard(list(effects))
     # Reset between alternate takes to avoid leaking effect tails.
-    return lambda x: board(np.ascontiguousarray(x.T), SR, reset=True).T
+    effect = lambda x: board(np.ascontiguousarray(x.T), SR, reset=True).T
+    effect.board = board
+    return effect
 
 
 def play(plugin, notes, bpm, end):

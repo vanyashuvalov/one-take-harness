@@ -35,6 +35,38 @@ For the quick path see [Sound Box](SOUND_BOX.md). Pick IDs from `print(s.box.fin
 
 For a full instrument comparison use `takes = s.compare(part, patches=alternatives, bar=i, bars=n)`. Each value is a function of a private strip. It may set a sampled player, change gain or add custom effects with `strip.set(source=player).fx(name, process)`. Use fresh state for each processor. The original session stays unchanged. Apply the chosen function to `s[part]` to keep it. All comparison modes provide Scope for each processed lane and return `stems` keyed by label. Listen to `takes["file"]` for the full mixes in order. `s.audition` matches the instrument against its backing by default. `s.compare` keeps performance dynamics unless passed `match=True`. Matching affects preview copies only.
 
+## Continue a song
+
+The whole song lives in `song.json`: tempo, key, parts, sounds, notes, effects, automation and master. Recordings stay in `.soundbox`. Build it once, then change it with short scripts.
+
+```python
+s = Session(124, key="A minor")   # first script
+# add parts, write bars
+s.save()
+```
+
+```python
+s = Session.open()                # every later script
+print(s)                          # parts, notes per bar, mix, kept choices, recent changes, last take
+s.bar(8).automate("pad", "lowpass", [(0, 300), (16, 8000)])
+```
+
+- An opened song saves itself when the script ends. A script that fails saves nothing, so fix it and run all of it again. Do not repeat a script that succeeded, or its notes are written twice. Use `replace=True` or `s.edit` to rewrite notes.
+- Every save and export adds a revision. `Session.open(revision=n)` loads one. Its next save makes it current. `s.save("note")` adds a comment.
+- `s.branch()` is for trials and never saves itself. `branch.save()` makes it the song. An export from a branch keeps its own revision without changing the song.
+- Custom Python players and effects cannot be stored. Opening names them, and they must be set again. Prefer picks, banks, `voice`, Surge patches, `effects` and `chain` with Pedalboard's own processors.
+- `Session(bpm)` rebuilds from a script. Its save or export replaces the current song, except for kept material. The replaced revision remains.
+
+### What the listener keeps
+
+`s.keep("snare", "sound")` protects one choice, `s.keep("snare")` protects sound, notes and mix. `s.release` lifts it. Use both only on the listener's word. Changing kept material raises an error, and rerunning an old build script puts the kept choice back and says so. A program that edits on the listener's behalf opens the song with `Session.open(by="listener")`. Its changes are kept automatically.
+
+If another session saved in the meantime, its changes merge into yours before the next render or save. When both changed the same thing, the saved one stays and yours becomes a separate revision named in the message.
+
+### Draft or complete
+
+`s.status()` and every export report `draft` or `complete`. `missing` lists source cards that were never opened, a Scope pass that is absent or older than the last change, and effects that were not reloaded. Each entry has a `fix`. A draft is a valid file. `complete` means the technical evidence is current. It says nothing about the music, which the listener judges.
+
 ## Free timing and generated parts
 
 ```python
@@ -63,7 +95,7 @@ Both `s.export` and `deliver` credit One Take Harness in MP3 (ID3 encoded by) an
 
 ## Project versions
 
-From the project root, save once the files are closed. Include the working score, local modules, needed samples, patches and credits. Give project-relative names. List only the inputs needed to edit the take. Include the local `.soundbox` folder if your script uses Box IDs or pick tokens. This may include extra private media. Keep history local.
+`song.json` already keeps every revision of the arrangement. Use Versions for a self-contained copy with audio and scripts. From the project root, save once the files are closed. Include `song.json`, `.soundbox`, the working score if any, local modules, needed samples, patches and credits. Give project-relative names. List only the inputs needed to edit the take. Include the local `.soundbox` folder if your script uses Box IDs or pick tokens. This may include extra private media. Keep history local.
 
 ```python
 from versions import Versions

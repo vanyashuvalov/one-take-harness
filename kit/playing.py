@@ -14,7 +14,9 @@ _TAIL = 10*SR
 
 
 def _signature(events):
-    return tuple((e.beat,e.key,e.duration,e.gain,e.pan,e.rate,e.offset) for e in events)
+    # 48 and 48.0 are one note, also after a song was saved and reopened.
+    return tuple(tuple(None if v is None else float(v) for v in
+                       (e.beat,e.key,e.duration,e.gain,e.pan,e.rate,e.offset)) for e in events)
 
 
 def hosted(source):

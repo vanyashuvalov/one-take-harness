@@ -58,6 +58,8 @@ def install(composer, *, host=None, profiles=None):
             names.append('profiles-v1.json')
         for name in names:
             os.replace(tmp/name,target/name)
+        from shutil import rmtree
+        rmtree(target/'tuning',ignore_errors=True)  # Measured with the previous host
         acoustic=Path(composer).resolve()/'Resources/AcousticSamples'
         if (acoustic/'acoustic-bank.json').is_file():
             (tmp/'acoustic').write_text(str(acoustic))
@@ -150,6 +152,26 @@ def _pitch(audio):
 
 @lru_cache(maxsize=512)
 def _calibrate(folder, digest, preset, macros, voices):
+    """Measure once per installation. Random phases could otherwise retune a saved song slightly."""
+    note = hashlib.sha256(repr((digest,macros,voices)).encode()).hexdigest()[:24]
+    file = folder/'tuning'/(note+'.json')
+    try:
+        c,b,a,status = json.loads(file.read_text())
+        return c,b,a,status
+    except (OSError,ValueError):
+        pass
+    result = _measure_tuning(folder,digest,preset,macros,voices)
+    try:
+        file.parent.mkdir(exist_ok=True)
+        draft = file.with_name(f'{note}.{os.getpid()}')
+        draft.write_text(json.dumps(result))
+        os.replace(draft,file)
+    except OSError:
+        pass  # A shared bank can be read-only.
+    return result
+
+
+def _measure_tuning(folder, digest, preset, macros, voices):
     # One constant per patch keeps its octave, bends, vibrato, timing and FX intact.
     player=Patch(preset,voices=voices,tune=False)
     player.values=list(macros)

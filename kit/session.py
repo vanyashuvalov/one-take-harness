@@ -25,6 +25,7 @@ from arranger import Arranger
 from phrase_tools import usage
 from score import ownership
 from soundbox import SoundBox, active
+from project import Project, fingerprint, state
 
 
 def _track(method):
@@ -128,6 +129,7 @@ class Bar(Arranger):
         source = self.session[part].source
         if not callable(source):
             raise ValueError(f'{part} is a sample. Use hit or hits.')
+        self.session._hold(part, 'notes')
         song = self.session.song
         count = len(song.events)
         song.phrase(part, source, notes, at=self.at, key=self.key, **options)
@@ -150,16 +152,18 @@ class Bar(Arranger):
         source = self.session[part].source
         if callable(source):
             raise ValueError(f'{part} is pitched. Use note or phrase.')
+        self.session._hold(part, 'notes')
         self.session.song.hits(part, source, beats, at=self.at, **options)
         return self
 
 
-class Session(PatternEditor, Rack):
+class Session(Project, PatternEditor, Rack):
     def __init__(self,bpm,*,key=None,beats_per_bar=4,box=None):
         from uuid import uuid4
         super().__init__(Song(bpm,key=key,beats_per_bar=beats_per_bar))
         self._session = uuid4().hex
         self._swaps = {}
+        self._start_project()
         self._box = active() if box is None else box
         if self._box is not None:
             self._box.event('session.open', session=self._session)
@@ -261,14 +265,14 @@ class Session(PatternEditor, Rack):
                 uid = getattr(strip, '_sound_id', None)
                 path = getattr(source, 'sample_path', source)
                 if uid:
-                    key, label = uid, uid[:12]
+                    key, label = uid, _label(strip)
                 elif isinstance(source, Bank):
                     key = tuple(source.ids)
                     label = f'{source.title} ({len(source.roots)} roots)'
                 elif isinstance(path, (str, Path)):
                     key, label = Path(path).absolute(), Path(path).name
                 else:
-                    key, label = id(source), getattr(source, '__name__', type(source).__name__)
+                    key, label = id(source), _label(strip)
                 sources.setdefault(key, []).append(name)
                 for r in strip.ranges:
                     unit = self.song.beats_per_bar
@@ -300,6 +304,8 @@ class Session(PatternEditor, Rack):
 
     @_track
     def remove(self, name):
+        for group in self[name]._kept:
+            self._hold(name, group)
         strip = super().remove(name)
         self._swaps.pop(name, None)
         return strip
@@ -308,27 +314,35 @@ class Session(PatternEditor, Rack):
         from instruments import cover
         for name in sorted(names):
             strip = self[name]
-            for r in strip.ranges:
-                if r.strip and strip.follow and isinstance(r.strip.source,Bank):
-                    keys = [e.key for e in self.song.events if e.part==name and strip.range(e) is r]
-                    source = cover(self._box or r.strip.source._box,r.strip.source,keys,retry=retry)
-                    if source is not r.strip.source:
-                        r.strip.set(source=source)
-            if not strip.follow or not isinstance(strip.source,Bank):
-                continue
-            current = strip.source
-            keys = phrase_keys(self,name,-np.inf,np.inf)
-            if not getattr(current,'follow_score',False):
-                continue
-            source = cover(self._box or current._box,current,keys,retry=retry)
-            if source is not current:
-                patch = getattr(strip,'_patch',None)
-                strip.set(source=source)
-                if patch is not None:
-                    strip._patch = patch
-                history = self._swaps.get(name)
-                if history and history[-1][1] is current:
-                    history[-1] = history[-1][0],source
+            # More recordings of the same instrument are not a new sound.
+            held, strip._kept = strip._kept, frozenset()
+            try:
+                self._cover_strip(name, strip, cover, retry)
+            finally:
+                strip._kept = held
+
+    def _cover_strip(self, name, strip, cover, retry):
+        for r in strip.ranges:
+            if r.strip and strip.follow and isinstance(r.strip.source,Bank):
+                keys = [e.key for e in self.song.events if e.part==name and strip.range(e) is r]
+                source = cover(self._box or r.strip.source._box,r.strip.source,keys,retry=retry)
+                if source is not r.strip.source:
+                    r.strip.set(source=source)
+        if not strip.follow or not isinstance(strip.source,Bank):
+            return
+        current = strip.source
+        keys = phrase_keys(self,name,-np.inf,np.inf)
+        if not getattr(current,'follow_score',False):
+            return
+        source = cover(self._box or current._box,current,keys,retry=retry)
+        if source is not current:
+            patch = getattr(strip,'_patch',None)
+            strip.set(source=source)
+            if patch is not None:
+                strip._patch = patch
+            history = self._swaps.get(name)
+            if history and history[-1][1] is current:
+                history[-1] = history[-1][0],source
 
     @_track
     def coverage(self, part, *, retry=False):
@@ -338,6 +352,7 @@ class Session(PatternEditor, Rack):
 
     def render(self, end, start=0, *, solo=(), mute=(), master=True, final=False, _stems=None):
         flags = dict(master=master, final=final, _stems=_stems)
+        self._settle()
         if not 0<=start<end:
             raise ValueError('Expected a positive beat range')
         solo = (solo,) if isinstance(solo, str) else tuple(solo)
@@ -410,6 +425,8 @@ class Session(PatternEditor, Rack):
 
     def _range(self, part, sound, bar, bars):
         strip = self[part]
+        if sound is not None:
+            strip._hold('sound')
         if not np.isfinite(bar) or bar < 0 or (bars is not None and (not np.isfinite(bars) or bars <= 0)):
             raise ValueError('Use a nonnegative start bar and positive bar count')
         start, end = self.song.bar(bar), np.inf if bars is None else self.song.bar(bar+bars)
@@ -449,6 +466,7 @@ class Session(PatternEditor, Rack):
         values = depth_db, attack_ms, hold_ms, release_ms
         if not np.isfinite(values).all() or min(values) < 0 or depth_db > 120:
             raise ValueError('Use a depth from 0 to 120 dB and nonnegative times')
+        strip._hold('mix')
         links = {k: v for k, v in strip.ducks.items() if k != by}
         if depth_db:
             links[by] = Duck(*map(float, values))
@@ -459,6 +477,7 @@ class Session(PatternEditor, Rack):
     def undo_swap(self, part, *, bar=None):
         """Take back the latest swap. With bar, take back the swap or isolation covering that bar."""
         strip = self[part]
+        strip._hold('sound')
         if bar is not None:
             at = self.song.bar(bar)
             found = next((r for r in strip.ranges if r.start <= at < r.end), None)
@@ -563,6 +582,7 @@ class Session(PatternEditor, Rack):
     @_track
     def scope(self, *parts, bar=0, bars=1, folder='.takes', final=False):
         """Inspect the mix and any selected stems. Use *s.strips for the entire rack."""
+        self.box  # Record what was inspected, for s.status().
         from scope import inspect_audio, brief
         start,end = self._span(bar,bars)
         if len(set(parts))!=len(parts):
@@ -603,14 +623,20 @@ class Session(PatternEditor, Rack):
         for name,d in spans.items():
             if d['short_gates']:
                 summary += f"\n{name}: {d['short_gates']} gates exceed available audio across the score. First: {d['first_short'][0]}"
+        self._box.event('song.scope', session=self._session, state=fingerprint(state(self)),
+                        parts=list(self._assigned(parts)))
         return dict(folder=str(dest), summary=summary, coverage=spans,
                     stems={name:str(path) for name,path in stems.items()},
                     mix=str(mix_path), plot=plots[0], plots=plots, data=str(dest/'scope.json'))
 
     def branch(self):
-        """Copy musical decisions. Large recordings and DSP callbacks stay shared."""
+        """Copy musical decisions. Large recordings and DSP callbacks stay shared.
+
+        Kept parts can be changed here. Call save() on the branch to make it the song."""
+        self._settle()
         other = copy(self)
         other.master = self.master.branch()
+        other._linked, other._branched = False, True
         other._swaps = {name: history.copy() for name, history in self._swaps.items()}
         other.song = fork(self.song)
         other.removed = self.removed.copy()
@@ -619,6 +645,7 @@ class Session(PatternEditor, Rack):
             new = copy(strip)
             new.effects = strip.effects.copy()
             new.bypass = strip.bypass.copy()
+            new._kept = frozenset()
             other.strips[name] = new
         return other
 
@@ -627,6 +654,8 @@ class Session(PatternEditor, Rack):
         """Replace only named lanes by Pattern start or direct event onset."""
         if not patterns:
             raise ValueError('Supply one or more lanes')
+        for name in patterns:
+            self._hold(name, 'notes')
         start,end = self._span(bar,bars)
         clips = []
         events = []
@@ -757,7 +786,10 @@ class Session(PatternEditor, Rack):
 
     @_track
     def export(self,path,*,bars,tail_beats=0,mono=()):
-        """Render the active rack including the specified number of release beats."""
+        """Render the active rack including the specified number of release beats.
+
+        The report says draft or complete, lists missing checks and names the saved revision."""
+        self.box
         if tail_beats<0:
             raise ValueError('Tail must be nonnegative')
         _,end = self._span(0,bars)
@@ -767,7 +799,7 @@ class Session(PatternEditor, Rack):
                          assigned=self._assigned(self.strips))
         report.update(issues=len(issues),first_issues=issues[:5],
                       starts_after_end=sum(e.beat>=end+tail_beats for e in score.events))
-        return report
+        return self._delivered(report)
 
 
 def _reel(renders,folder,match):

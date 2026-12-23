@@ -45,6 +45,12 @@ class Strip:
     ranges: tuple = ()
     automation: dict = field(default_factory=dict)
     ducks: dict = field(default_factory=dict)
+    _kept = frozenset()  # What the listener kept, see project.py
+
+    def _hold(self, group):
+        if group in self._kept:
+            raise ValueError(f'{self.name}: the listener kept its {group}. Leave it, try ideas on s.branch(), or call '
+                             f's.release({self.name!r}, {group!r}) if they ask for a change')
 
     def range(self, event):
         at = ownership(event)
@@ -62,6 +68,10 @@ class Strip:
         """Replace a source or set mix controls without rewriting the notes."""
         if changes.keys() - {'source','gain_db','pan','mute','align','mode','glide_ms','follow'}:
             raise ValueError('Use source, gain_db, pan, mute, align, follow, mode or glide_ms')
+        for name,value in changes.items():
+            old = getattr(self,name)
+            if self._kept and old is not value and (name=='source' or old!=value) and name!='follow':
+                self._hold('mix' if name in ('gain_db','pan','mute') else 'sound')
         updated = replace(self, **changes)
         if updated.source is None or callable(updated.source)!=callable(self.source):
             raise ValueError('Keep the same source type: playable instrument or sample')
@@ -135,6 +145,7 @@ class Strip:
                 name += '+'
         if effect is not None and not callable(effect):
             raise ValueError('Use a stereo array function or wrap plugins with desk.chain')
+        self._hold('mix')
         self.bypass.discard(name)
         if effect is None:
             self.effects.pop(name)
@@ -151,6 +162,7 @@ class Strip:
 
         Nothing changes before the first point and the last value holds until the next move.
         None removes the control. gain_db adds to the fader."""
+        self._hold('mix')
         if points is None:
             line = None
             moves = {k:v for k,v in self.automation.items() if k!=control}
@@ -221,8 +233,10 @@ def _label(strip):
     uid = getattr(strip,'_sound_id',None)
     if isinstance(source,Bank):
         return source.title
+    if uid and getattr(strip,'_box',None):
+        return f'{strip._box.title(uid)} ({uid[:12]})'
     row = getattr(source,'row',None)  # Surge
-    return (row['name'] if row else Path(source).name if isinstance(source,(str,Path)) else
+    return (row['name']+' (Surge)' if row else Path(source).name if isinstance(source,(str,Path)) else
             uid[:12] if uid else getattr(source,'__name__',type(source).__name__))
 
 

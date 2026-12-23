@@ -53,8 +53,8 @@ def check(root, token, version):
     record = history.info(version)
     take = record['take']
     digest = record['files'][take]
-    if not any(name.endswith('.py') for name in record['files']):
-        raise ValueError('Save the editable Python score with the take')
+    if not any(name.endswith('.py') or name=='song.json' for name in record['files']):
+        raise ValueError('Save song.json or the Python score with the take')
     # Check both the stored snapshot and the file the listener will open.
     for name, expected in record['files'].items():
         if not re.fullmatch('[a-f0-9]{64}', expected):

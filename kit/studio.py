@@ -121,6 +121,8 @@ def voice(path,root,attack=.003,release=.12,*,align=False):
         return (y*gain[:,None]).astype('float32')
     synth.root = root
     synth.release = release
+    synth.samples = samples
+    synth.recipe = dict(root=root, attack=attack, release=release, align=align)
     if samples is None:
         synth.sample_path = path
         synth.with_sample = lambda pinned: voice(pinned, root, attack, release, align=align)

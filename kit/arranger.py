@@ -12,6 +12,8 @@ class Arranger:
         if not blocks or type(repeats) is not int or repeats < 1:
             raise ValueError("Give one or more scenes and a positive repeat count")
         s = self.session
+        for name in {name for parts in blocks if isinstance(parts, Mapping) for name in parts}:
+            s._hold(name, 'notes')
         plan = []
         for parts in blocks:
             if not isinstance(parts, Mapping) or not parts or not all(isinstance(p, Pattern) for p in parts.values()):
@@ -57,6 +59,7 @@ class Arranger:
             raise ValueError('Use named instruments and a positive span')
         for name in parts:
             s[name]
+            s._hold(name, 'notes')
         lo, hi = s._span(self.index, bars)
         # Group by the original pattern start. A pickup or a late release travels
         # with its owner even when its sounding beat falls in another bar.

@@ -40,6 +40,7 @@ def _record(event, owner):
 def edit(session, part, *, bar=0, bars=1, key=None):
     """Edit full placements and direct attacks. Commit only on successful exit."""
     start, end = session._span(bar, bars)
+    session._hold(part, 'notes')
     song = session.song
     old = _selection(song, part, start, end)
     pattern = session.pattern(part, bar=bar, bars=bars)
