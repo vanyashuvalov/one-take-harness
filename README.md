@@ -2,6 +2,8 @@
 
 One Take Harness is a music production agent for LLMs. Start with a description, a reference track or something you’ve recorded. The agent writes and mixes the music in an editable project, so you can keep what you love and change the rest.
 
+https://github.com/user-attachments/assets/5fbf6bd0-554d-4cf6-8a58-95abb113e1de
+
 ## Fast install (Full)
 
 **Paste into an AI agent with terminal access**
