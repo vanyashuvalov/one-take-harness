@@ -25,8 +25,8 @@ The mix comes first, then the requested post-insert stems in order. `plots` list
 Compare any number of sources or aligned renders. Times are relative to each file.
 
 ```sh
-python3 kit/scope.py hit1.wav hit2.wav --fit --brief --bpm 144 --out hits
-python3 kit/scope.py full.wav minus.wav --start 12.3 --end 13.8 --out phrase
+.venv/bin/python kit/scope.py hit1.wav hit2.wav --fit --brief --bpm 144 --out hits
+.venv/bin/python kit/scope.py full.wav minus.wav --start 12.3 --end 13.8 --out phrase
 ```
 
 `--brief` prints one row per sound. Full measurements remain in JSON. At a supplied tempo, energy95_beats marks the time by which 95% of the selected signal energy has accumulated. It includes leading silence. This is a clue about overlap, not a recommended note length. Desk's alignment uses the first sample crossing a relative threshold. Scope uses 1 ms RMS blocks, so their onset estimates can differ.
@@ -45,7 +45,20 @@ Check stereo balance before describing width. JSON `stereo` compares the full wi
 
 ## Audio input
 
-Use native audio input when available for recordings, drafts and the decoded delivery. Pass the original path straight to the helper, including MP3 and M4A. It handles decoding and chunking. Keep original channels and rate for the main audition. Use mono or a reduced rate for a specific comparison or a documented host limit. If a long clip fails, try a shorter interval of the original first. Never use the user's speakers as model input. A missing or omitted audio block is unheard. In Codex load the packaged helper once from the project root. It returns the measured cards, Scope pages through `image()`, and the actual WAVs through `audio()` in one tool response.
+Use native audio input when available for recordings, drafts and the decoded delivery. Pass the original path straight to the helper, including MP3 and M4A. It handles decoding and chunking. Keep original channels and rate for the main audition. Use mono or a reduced rate for a specific comparison or a documented host limit. If a long clip fails, try a shorter interval of the original first. Never use the user's speakers as model input. A missing or omitted audio block is unheard.
+
+### Any agent
+
+```sh
+.venv/bin/python kit/hear.py track.wav --start 12 --seconds 8
+.venv/bin/python kit/hear.py ID_A ID_B
+```
+
+It takes files, Sound Box IDs and pick IDs. The cards come first. Then open every listed plot with your image tool, and attach the recordings if your host accepts audio. If it rejects float WAV, prepare a compatible listening copy and retain the source. Without audio input the cards and plots are your evidence. State that limitation. Preparing a file does not mean you saw or heard it.
+
+### Codex
+
+Load the packaged helper once from the project root. It returns the measured cards, Scope pages through `image()`, and the actual WAVs through `audio()` in one tool response.
 
 ```js
 store("hear", (await tools.exec_command({cmd:"cat kit/hear.js"})).output)
@@ -55,4 +68,4 @@ Call `await eval(load("hear"))(source)` with a path, a Sound Box ID or a list of
 
 The default covers the first eight seconds of direct files and dry recordings, and the complete comparison or Session excerpt. Use short musical passages. Select another window for long sounds or if the onset falls later. Check that the tool actually returned the image and audio blocks. If an image is missing open its PNG directly. If the host cannot accept images, use the full numerical cards and disclose the gap. Do not claim that generating a file means you saw or heard it.
 
-In other hosts use `python3 kit/soundbox.py listen --host -- track.wav`. Attach each `screens[].file` as an image, its cards as text and its solos as audio, then attach the main WAV. For a host that rejects float WAV, explicitly prepare a compatible listening copy and retain the source. If listening remains unavailable, use Scope and state the limitation. Check width on the original channels. Let people judge the music.
+Check width on the original channels. Let people judge the music.

@@ -79,13 +79,21 @@ def deliver(path, audio, *, box=None, session=None, assigned=None):
 _SOFTWARE = 'One Take Harness'
 
 
+def _free(path):
+    path = Path(path)
+    if path.exists():
+        n = 2
+        while (other := path.with_name(f'{path.stem}-{n}{path.suffix}')).exists():
+            n += 1
+        raise FileExistsError(f'{path} already exists and takes are never overwritten. Use {str(other)!r}')
+
+
 def _write_take(path, audio):
     path = Path(path)
     fmt = path.suffix.lower()
     if fmt not in ('.wav','.mp3'):
         raise ValueError('Use a .wav or .mp3 destination')
-    if path.exists():
-        raise FileExistsError(f'{path} already exists. Choose a new take name.')
+    _free(path)
     x = _audio(np.asarray(audio,dtype=np.float32))
     if x.ndim!=2 or x.shape[1]!=2:
         raise ValueError('Expected a stereo array at 44100 Hz')
@@ -664,7 +672,8 @@ class Session(Project, PatternEditor, Rack):
             if isinstance(pattern,Pattern):
                 count = round((end-start)/pattern.beats)
                 if count <= 0 or abs(count*pattern.beats-(end-start))>1e-8:
-                    raise ValueError(f'{name}: pattern does not tile the requested span. Try place().')
+                    raise ValueError(f'{name}: a pattern of {pattern.beats:g} beats does not fill {end-start:g} beats. '
+                                     'Fix its length (16 cells of .25 make 4 beats) or use place()')
                 for j in range(count):
                     events.extend(pattern.compile(name,strip.source,start+j*pattern.beats,
                                                   self.song.bpm,key or self.song.key))
@@ -790,6 +799,7 @@ class Session(Project, PatternEditor, Rack):
 
         The report says draft or complete, lists missing checks and names the saved revision."""
         self.box
+        _free(path)  # Say so before a long render
         if tail_beats<0:
             raise ValueError('Tail must be nonnegative')
         _,end = self._span(0,bars)

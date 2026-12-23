@@ -2,10 +2,10 @@
 
 ### Explore and hear
 
-- Use host web search. [Study](reference/tools.md#study-a-passage) · With JS tools load `store("study",(await tools.exec_command({cmd:"cat kit/reference/study.js"})).output)`. Call `await eval(load("study"))(source, startSeconds)` for a URL, path or `yt:VIDEO_ID`. Inspect the whole recording map, estimated stems and MIDI when available. Add `true` for tutorial frames.
-- [References](reference/tools.md) · `python3 kit/reference/video.py URL` lists chapters. Select a passage for frames and audio. In the same folder, `analyze.py` maps pulse, grid, bands and stereo. `pitches.py` estimates notes or compares a reference and aligned draft.
-- [Listening](EAR.md#audio-input) · with JS load `store("hear", (await tools.exec_command({cmd:"cat kit/hear.js"})).output)`. Call `await eval(load("hear"))(pathOrID, startSeconds, seconds)` for cards, plots and native `audio()`. Lists compare sources. Without JS inspect `box.listen(id)["screens"]` and open the plots.
-- [Knowledge](KNOWLEDGE.md) · `python3 kit/desk.py find "topic"` searches genres, form, technique, synthesis, effects, mix and [vocals](vocal/render.md). Voice scores and stem mixing are local. Singing requires a separate engine.
+- Use host web search. [Study](reference/tools.md#study-a-passage) · `.venv/bin/python kit/reference/study.py SOURCE --start SECONDS` takes a URL, path or `yt:VIDEO_ID`. It prints the whole recording map with estimated stems and MIDI when available, a timeline and the images and audio to open. Add `--tutorial` for video frames.
+- [References](reference/tools.md) · `.venv/bin/python kit/reference/video.py URL` lists chapters. Select a passage for frames and audio. In the same folder, `analyze.py` maps pulse, grid, bands and stereo. `pitches.py` estimates notes or compares a reference and aligned draft.
+- [Listening](EAR.md#audio-input) · `.venv/bin/python kit/hear.py FILE_OR_ID ... --start 0 --seconds 8` prints cards, then the plots to open with your image tool and the audio to attach if your host accepts it. "hear" below means this command. In Codex the [JS helpers](EAR.md#audio-input) deliver plots and native audio in one call.
+- [Knowledge](KNOWLEDGE.md) · `.venv/bin/python kit/desk.py find "topic"` searches genres, form, technique, synthesis, effects, mix and [vocals](vocal/render.md). Voice scores and stem mixing are local. Singing requires a separate engine.
 
 ### Find and play
 

@@ -79,7 +79,7 @@ Controls are `gain_db` (added to the fader, -120 to 24), `pan` (-1 to 1), `lowpa
 
 ## Playback and master
 
-Polyphony is the default. `s["bass"].set(mode="mono")` retriggers and cuts the previous dry sound, including its release, before each new onset. `"retrigger"` is an alias. Simultaneous notes are ambiguous in mono. `mode="legato", glide_ms=65` joins touching or overlapping notes with one attack and a continuous pitch transition. Set `glide_ms=0` for an immediate change. A gap starts a new attack. Each connected group uses its first recording with varying playback speed. It cannot extend an exhausted sample. Effects can ring past the cut. A gate overlap from `score().check` describes notation, not the printed tails.
+Polyphony is the default. `s["bass"].set(mode="mono")` retriggers and cuts the previous dry sound, including its release, before each new onset. `"retrigger"` is an alias. Simultaneous notes are ambiguous in mono. `mode="legato", glide_ms=65` joins touching or overlapping notes with one attack and a continuous pitch transition. Set `glide_ms=0` for an immediate change. A gap starts a new attack. Each connected group uses its first recording with varying playback speed. It cannot extend an exhausted sample. Effects can ring past the cut. A gate overlap from `score().check` describes notation, not the printed tails. Surge patches support poly only. For a mono line end each note before the next.
 
 ```python
 from effects import highpass, lowpass, delay, reverb, saturate
@@ -96,7 +96,7 @@ Session reuses unchanged dry audio for banks, pinned hits and arrays within a bo
 
 ## Surge XT · optional local bank
 
-Use an existing One Take Composer checkout with the macOS arm64 TaktSurge library, headers and preset resources. Once per trusted workspace on Apple Silicon with Xcode command line tools, run `python3 kit/surge.py install /path/to/Takt`. The local host in `.surge` reads Composer's bank in place. To share an installation set `ONE_TAKE_SURGE` to its absolute directory. Keep this directory private. No binaries or factory patches ship with the kit.
+Use an existing One Take Composer checkout with the macOS arm64 TaktSurge library, headers and preset resources. Once per trusted workspace on Apple Silicon with Xcode command line tools, run `.venv/bin/python kit/surge.py install /path/to/Takt`. The local host in `.surge` reads Composer's bank in place. To share an installation set `ONE_TAKE_SURGE` to its absolute directory. Keep this directory private. No binaries or factory patches ship with the kit.
 
 ```python
 import surge
@@ -119,4 +119,4 @@ Reinstall after upgrading the host. The installer also links Composer's optional
 
 A live Surge patch checks three pitches on first use per setting. A consistent offset is corrected inside the synth only if replay confirms it. The patch keeps its octave and modulation. Inspect `source.tuning()`. Uncertain estimates keep the original. For intentional detuning use `surge.Patch(preset_id,tune=False)`.
 
-Installation measures two registers per patch at velocity 0.8, one second held plus one second released. Rebuild just the private search metadata with `python3 kit/patchtags.py`. `surge.profile(preset_id)` gives rise to half peak, held level, observed release above 5% of peak (capped at one second), spectral centroid, top-three bin share, spectral movement and channel correlation. A tag is a search clue. Pitch, tempo, macro changes and playing style can change the sound. Search aliases such as warm for dark are approximate.
+Installation measures two registers per patch at velocity 0.8, one second held plus one second released. Rebuild just the private search metadata with `.venv/bin/python kit/patchtags.py`. `surge.profile(preset_id)` gives rise to half peak, held level, observed release above 5% of peak (capped at one second), spectral centroid, top-three bin share, spectral movement and channel correlation. A tag is a search clue. Pitch, tempo, macro changes and playing style can change the sound. Search aliases such as warm for dark are approximate.

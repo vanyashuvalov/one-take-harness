@@ -108,3 +108,20 @@ def show(box, items):
             log['motion'] = [entry['id'] for entry in cards if 'motion' in entry]
             pages.append(dict(file=str(dest), page=dest.name, cards=cards))
     return pages
+
+
+def phrase(box, path):
+    """Card and plot of a prepared clip that has no source recordings, such as a synth solo."""
+    from incoming import measure
+    from scope import analyze, draw
+    from soundprofile import enrich
+    path = Path(path)
+    data = enrich(path, measure(path))
+    row = analyze(path, end=min(12, data['file_seconds']))
+    row[0].update(file='rendered phrase', profile=data['profile'])
+    draft = path.with_suffix('.png')
+    draw([row]).save(draft, format='PNG')
+    # Content names let the JS helper transfer it like any other page.
+    dest = box.clips/('scope-'+sha256(draft.read_bytes()).hexdigest()+'.png')
+    os.replace(draft, dest)
+    return dict(file=str(dest), page=dest.name, cards=[dict(kind='render', name='rendered phrase', **card(data))])

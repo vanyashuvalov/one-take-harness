@@ -81,6 +81,8 @@ def previews(folder, renders, *, match=False):
 
 def sounds(folder, *terms):
     """Local filename search with duration and channels. No bundled sound bank."""
+    if not Path(folder).is_dir():
+        raise ValueError(f'{folder} is not a folder. Use: desk.py sounds FOLDER [terms]. To search all sources use box.find')
     for p in sorted(Path(folder).rglob('*')):
         if p.suffix.lower() not in {'.wav','.flac','.mp3','.ogg','.aif','.aiff'} or not p.is_file():
             continue
@@ -110,5 +112,8 @@ if __name__ == '__main__':
     a = ap.parse_args()
     results = find(' '.join(a.terms)) if a.action == 'find' else sounds(*a.terms)
     from itertools import islice
-    for row in islice(results, a.limit):
-        print(row)
+    try:
+        rows = list(islice(results, a.limit))
+    except ValueError as error:
+        ap.error(str(error))
+    print(*rows or ['Nothing found. Try one shorter word.'], sep='\n')

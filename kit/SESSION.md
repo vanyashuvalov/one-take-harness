@@ -1,6 +1,6 @@
 # Play, compare, keep
 
-In a prepared room, plain `python3` can import the tools from any project folder. In a source checkout set `PYTHONPATH=kit`. Keep a short editable Python sketch. Run it with `python3 sketch.py`. A quoted shell heredoc works for multi-line code. No installation, engine scaffolding or initial sound bank is required.
+`.venv/bin/python` imports the tools from any folder. In a prepared room without `.venv`, use plain `python3`. Keep a short editable Python sketch. Run it with `.venv/bin/python sketch.py`. A quoted shell heredoc works for multi-line code. No installation, engine scaffolding or initial sound bank is required.
 
 ```python
 from session import Session, voice, Pattern

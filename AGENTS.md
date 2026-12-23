@@ -6,7 +6,7 @@ Use expressive presets, sampled instruments and drum samples from the first sket
 
 ## Required for music work
 
-Read the entire tool guide below. Use `.venv/bin/python` when installed. For new music read [Musical taste](kit/TASTE.md) and [Workflow](kit/WORKFLOW.md) fully, then follow the pipeline in order.
+Read the entire tool guide below. Use `.venv/bin/python` for every command and script. Plain `python3` lacks the packages. Only in a prepared room without `.venv` use `python3`. For new music read [Musical taste](kit/TASTE.md) and [Workflow](kit/WORKFLOW.md) fully, then follow the pipeline in order.
 
 - Originals: run the sketchbook once. Research before choosing a direction. Use supplied sketches without redrawing. Skip sketches for faithful reconstructions.
 - Edits: open the song with `Session.open()`. Change only the requested parts. Earlier revisions stay available. Without `song.json`, work on a copy.
@@ -26,10 +26,10 @@ Before choosing, bring full cards and legible plots into context. For comparison
 
 ### Explore and hear
 
-- Use host web search. [Study](kit/reference/tools.md#study-a-passage) · With JS tools load `store("study",(await tools.exec_command({cmd:"cat kit/reference/study.js"})).output)`. Call `await eval(load("study"))(source, startSeconds)` for a URL, path or `yt:VIDEO_ID`. Inspect the whole recording map, estimated stems and MIDI when available. Add `true` for tutorial frames.
-- [References](kit/reference/tools.md) · `python3 kit/reference/video.py URL` lists chapters. Select a passage for frames and audio. In the same folder, `analyze.py` maps pulse, grid, bands and stereo. `pitches.py` estimates notes or compares a reference and aligned draft.
-- [Listening](kit/EAR.md#audio-input) · with JS load `store("hear", (await tools.exec_command({cmd:"cat kit/hear.js"})).output)`. Call `await eval(load("hear"))(pathOrID, startSeconds, seconds)` for cards, plots and native `audio()`. Lists compare sources. Without JS inspect `box.listen(id)["screens"]` and open the plots.
-- [Knowledge](kit/KNOWLEDGE.md) · `python3 kit/desk.py find "topic"` searches genres, form, technique, synthesis, effects, mix and [vocals](kit/vocal/render.md). Voice scores and stem mixing are local. Singing requires a separate engine.
+- Use host web search. [Study](kit/reference/tools.md#study-a-passage) · `.venv/bin/python kit/reference/study.py SOURCE --start SECONDS` takes a URL, path or `yt:VIDEO_ID`. It prints the whole recording map with estimated stems and MIDI when available, a timeline and the images and audio to open. Add `--tutorial` for video frames.
+- [References](kit/reference/tools.md) · `.venv/bin/python kit/reference/video.py URL` lists chapters. Select a passage for frames and audio. In the same folder, `analyze.py` maps pulse, grid, bands and stereo. `pitches.py` estimates notes or compares a reference and aligned draft.
+- [Listening](kit/EAR.md#audio-input) · `.venv/bin/python kit/hear.py FILE_OR_ID ... --start 0 --seconds 8` prints cards, then the plots to open with your image tool and the audio to attach if your host accepts it. "hear" below means this command. In Codex the [JS helpers](kit/EAR.md#audio-input) deliver plots and native audio in one call.
+- [Knowledge](kit/KNOWLEDGE.md) · `.venv/bin/python kit/desk.py find "topic"` searches genres, form, technique, synthesis, effects, mix and [vocals](kit/vocal/render.md). Voice scores and stem mixing are local. Singing requires a separate engine.
 
 ### Find and play
 
@@ -55,6 +55,6 @@ Before choosing, bring full cards and legible plots into context. For comparison
 - [Automation](kit/RACK.md#automation-and-ducking) · `s.bar(i).automate(part, control, [(beat, value), ...])` moves `gain_db`, `pan`, `lowpass` or `highpass`. The last value holds. `s.duck(part, by, depth_db=n)` dips a part on each hit of another.
 - `s.view()`, `s.arrangement()`, `s.song.view(i)`, `s.score().check(mono=parts)` show roles, starts and overlaps. `s.scope(*s.strips, bar=i)` checks the whole rack in one pass. Use `*parts` for a selection. Read `summary`, `plots`, `mix` and `stems`. `s.render(end, solo=parts)` renders beats. `s.export(path, bars=n)` verifies MP3/WAV. `session.deliver` accepts a finished stereo mix.
 - [The song](kit/SESSION.md#continue-a-song) · `s.save()` writes `song.json`. In every later script start with `s = Session.open()` and `print(s)`, then write only the change. It saves itself when the script succeeds. `Session.open(revision=n)` returns to an earlier state.
-- When the listener likes something, call `s.keep(part, "sound")` (also `"notes"`, `"mix"` or nothing for all). Kept material stays fixed until they ask, then `s.release(part, ...)`. Try alternatives on `s.branch()`.
+- When the listener likes something or says not to touch it, first call `s.keep(part, "sound")` (also `"notes"`, `"mix"` or nothing for all). Kept material stays fixed until they ask, then `s.release(part, ...)`. Try alternatives on `s.branch()`.
 - `s.export` returns `status`. A `draft` lists what is `missing` with the call that supplies it. Run those calls or tell the listener what stays open. `s.status()` shows the same at any time.
 - [Versions](kit/SESSION.md#project-versions) · copies of a finished project. `from versions import Versions`. Use `v=Versions()`, `v.save(label, take=path, files=inputs)`, `v.log()`, `v.diff(a,b)`, `v.restore(a, new_folder)`. Save edits with `source=new_folder, parent=a`.

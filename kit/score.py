@@ -51,6 +51,11 @@ def pitch(value, key_name=None, octave=4):
         return key(value)
     if not key_name:
         raise ValueError('Scale degrees need a key, e.g. Song(120, key="D minor")')
+    if int(degree[2]) > 28:
+        note = int(degree[2])
+        name = 'C C# D D# E F F# G G# A A# B'.split()[note%12]+str(note//12-1)
+        raise ValueError(f'{value!r} as text means scale degree {note}, not MIDI. Write {name}, '
+                         f'or pass the number {note} in rows')
     tonic, intervals = _scale(key_name, octave)
     shift, index = divmod(int(degree[2])-1, len(intervals))
     return tonic + shift*12 + intervals[index] + {'#':1, 'b':-1, '':0}[degree[1]]

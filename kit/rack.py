@@ -84,7 +84,7 @@ class Strip:
             modes = getattr(source,'modes',None)
             if modes and updated.mode not in modes:
                 raise ValueError(f'{self.name}: this instrument supports {"/".join(modes)} only, not {updated.mode}. '
-                                 'It controls its own voicing and portamento.')
+                                 'It controls its own voicing. Keep poly and end each note before the next one starts.')
         if not np.isfinite(updated.glide_ms) or updated.glide_ms<0 or (
                 updated.glide_ms and updated.mode!='legato'):
             raise ValueError('A nonnegative glide_ms belongs to legato')

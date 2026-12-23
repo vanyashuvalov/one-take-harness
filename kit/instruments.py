@@ -151,13 +151,15 @@ class Audition(dict):
         return s[part] if label=='current' else s.swap(part,self._options[label])
 
 
-def audition(s, part, query=None, *, within=None, bar=0, bars=1, limit=2,
+def audition(s, part, query=None, *, within=None, bar=0, bars=1, limit=None,
              diverse=True, match=True, _blind=False, _reel=False, **search):
     """Search, audition and optionally retain sounds on the actual scored phrase."""
     box = s.box
     start,end = s._span(bar,bars)
     s._cover([part])
     current = s[part].source
+    if limit is None:  # Play everything the caller chose, or two finds.
+        limit = min(8,max(2,len(within))) if isinstance(within,(Mapping,list,tuple,set)) else 2
     if not 1 <= limit <= 8:
         raise ValueError('Use 1..8 alternatives')
     if query is not None and within is not None:

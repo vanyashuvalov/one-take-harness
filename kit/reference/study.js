@@ -11,7 +11,7 @@ async (source, start=0, tutorial=false, seconds=60) => {
     if (p.exit_code !== 0) throw Error(out.slice(-500))
     return out.trim()
   }
-  const result = await run('python3 kit/reference/study.py --start '+Number(start)+' --seconds '+Number(seconds)+(tutorial?' --tutorial':'')+' -- '+shell(source))
+  const result = await run('$([ -x .venv/bin/python ] && echo .venv/bin/python || echo python3) kit/reference/study.py --json --start '+Number(start)+' --seconds '+Number(seconds)+(tutorial?' --tutorial':'')+' -- '+shell(source))
   const r = JSON.parse(result.split('\n').pop())
   const read = async item => (await run('base64 < '+shell(r.folder+'/'+item.file))).replace(/\s/g,'')
   // Writers sometimes request several sources concurrently. Read before emitting so

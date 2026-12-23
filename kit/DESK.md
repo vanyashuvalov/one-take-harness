@@ -51,12 +51,12 @@ A phrase row is (beat, pitch or list of pitches, duration[, gain]). `at` offsets
 
 | Operation | Behavior |
 |---|---|
-| `python3 kit/desk.py sounds FOLDER [terms...] --limit 20` | Local paths, approximate lengths in seconds and channel counts. [Sound sources](sound/source.md) · [Scope](EAR.md) |
+| `.venv/bin/python kit/desk.py sounds FOLDER [terms...] --limit 20` | Local paths, approximate lengths in seconds and channel counts. [Sound sources](sound/source.md) · [Scope](EAR.md) |
 | `voice(path, root)` · `instrument(prefix, folder)` | Pitched one-shot with MIDI root or nearest sample named prefix_MIDI.wav. [Multisamples and articulation](sound/performance.md) |
 | `fork(song)` · `take(song, part, source, span=(start,end))` | Independent event lists with shared audio and callbacks. Replacement selects onsets only. A pitched part takes a callable, hits take a file or array. Distinct paths avoid stale sample cache entries. The original song remains available |
 | `mix(song, start, end, solo=["keys"], mute=[], fx={})` | Isolated or combined parts. Effects run from beat zero for continuity. Longer end times allow tails. No implicit gain changes |
 | `previews(new_folder, renders, match=False)` | Label to path mapping for float WAVs. Optional loudness matching affects preview copies only. [Native audio input](EAR.md) |
-| `python3 kit/desk.py find "topic"` | [Notes on demand](KNOWLEDGE.md) |
+| `.venv/bin/python kit/desk.py find "topic"` | [Notes on demand](KNOWLEDGE.md) |
 
 ## Optional plug-ins
 

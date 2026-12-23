@@ -222,6 +222,21 @@ class Status(Case):
         s['kick'].set(gain_db=-1)
         self.assertEqual([m['what'] for m in s.status()['missing']], ['The song or rack changed after Scope'])
 
+    def test_clipped_file_is_a_draft_and_names_are_never_reused(self):
+        s = self.song()
+        s['kick'].set(gain_db=20)
+        report = s.export('loud.wav', bars=1)
+        self.assertEqual(report['status'], 'draft')
+        self.assertTrue(any('clips at +' in m['what'] for m in report['missing']))
+        with self.assertRaisesRegex(FileExistsError, "Use 'loud-2.wav'"):
+            s.export('loud.wav', bars=1)
+
+    def test_overview_suggests_keeping_until_something_is_kept(self):
+        s = self.song()
+        self.assertIn("first call s.keep('kick')", str(s))
+        s.keep('snare')
+        self.assertNotIn('first call s.keep', str(s))
+
     def test_branch_take_is_recoverable_without_becoming_the_song(self):
         s = self.song()
         b = s.branch()

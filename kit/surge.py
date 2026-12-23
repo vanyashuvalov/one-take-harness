@@ -112,7 +112,7 @@ def profile(preset):
     row=Patch(preset,tune=False).row
     profiles=patchtags.catalog(location())
     if not patchtags.tags(row,profiles):
-        raise ValueError('Missing or changed profile. Run python3 kit/patchtags.py')
+        raise ValueError('Missing or changed profile. Run .venv/bin/python kit/patchtags.py')
     return profiles[row['id']]
 
 

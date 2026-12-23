@@ -675,6 +675,10 @@ class Project:
             if more:
                 lines.append(f"mix | {name}: {', '.join(more)}")
         lines += [f"kept by the listener | {name}: {', '.join(v['what'])}" for name, v in self._keeps.items()]
+        if doc and self._branched is False and not self._keeps:
+            name = next(iter(self.strips), 'part')
+            lines.append(f'kept | nothing. If the listener likes a part or says not to touch it, first call s.keep({name!r}) '
+                         "or only its 'sound', 'notes' or 'mix'")
         if doc:
             lines += [f'revision {n} by {by} | {change[:200]}' for n, by, change in doc['log'][-5:]]
             if doc['take']:
@@ -686,6 +690,10 @@ class Project:
     def _delivered(self, report):
         """Every export keeps the exact arrangement that made it."""
         result = self.status()
+        if report['over_full_scale']:
+            result['missing'].append(dict(what=f"The file clips at {report['peak_dbfs']:+g} dBFS",
+                                          fix='lower the loud parts with s[part].set(gain_db=...), then export again'))
+            result['status'] = 'draft'
         take = dict(file=str(report['path']), **result)
         saved = self.save(_take=take, _head=not self._branched)
         report.update(revision=saved['revision'], **result)

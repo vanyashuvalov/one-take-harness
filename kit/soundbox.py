@@ -341,6 +341,12 @@ class SoundBox:
             if len(hits) != 1:
                 raise KeyError(f'Unknown or ambiguous ID {sound}')
             return self._playable(self.files/(hits[0]['id']+hits[0]['suffix']))
+        if isinstance(sound, str) and re.fullmatch('pick-[0-9a-f]{12}', sound):
+            from discovery import _options
+            if _options(self, sound)[0]['kind'] != 'shot':
+                raise ValueError(f'{sound} is an instrument, not one recording. Hear it with box.listen, '
+                                 'play it with s.add(part, box.pick(id))')
+            return self.path(self.pick(sound))
         return self.add(sound, retry=False)
 
     def original(self, sound):
@@ -455,7 +461,7 @@ class SoundBox:
     def listen(self, sound, *, start=0, seconds=None, mode='stereo', rate=None, screens=True, auto=False):
         """Prepare a clip. The receiving audio tool determines whether it reaches a listener."""
         from listen import prepare
-        from soundview import bind, linked, show
+        from soundview import bind, linked, phrase, show
         if isinstance(sound, (list, tuple, set, dict)):
             raise TypeError('box.listen opens one sound. Call it once per ID or path. To compare sounds in the '
                             'music use s.audition(part, within=options, bar=i).')
@@ -463,7 +469,7 @@ class SoundBox:
         if isinstance(sound,str) and sound.startswith('pick-'):
             from discovery import _options
             data,_=_options(self,sound)
-            if data['kind'] in ('surge','acoustic'):
+            if data['kind']!='shot':
                 # Analyze a disposable performance. Playback of the original ID
                 # still opens the live instrument, including its native effects.
                 player=self.pick(sound)
@@ -517,7 +523,8 @@ class SoundBox:
                 try:
                     if not items and 'id' in log:
                         items = [dict(id=log['id'], kind='file', start=result['start'], seconds=result['seconds'])]
-                    result['screens'] = show(self, items)
+                    # A rendered synth has no recording behind it. Show the phrase itself.
+                    result['screens'] = show(self, items) if items else [phrase(self, result['file'])]
                     if not auto:
                         bind(self, result['file'], items)
                 except Exception as exc:

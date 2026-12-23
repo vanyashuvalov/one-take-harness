@@ -24,6 +24,16 @@ class Hosted(Patch):
         return np.full((length, 2), .1, np.float32)
 
 
+class GridErrors(ProjectCase):
+    def test_midi_numbers_in_a_grid_name_the_note(self):
+        s = Session(120, key='A minor')
+        s.add('bass', tone)
+        with self.assertRaisesRegex(ValueError, 'scale degree 45, not MIDI. Write A2'):
+            s.scene({'bass': '45 . . . '*4})
+        with self.assertRaisesRegex(ValueError, '3.75 beats does not fill 4 beats'):
+            s.scene({'bass': Pattern('1'+' .'*14)})
+
+
 class EarlyErrors(ProjectCase):
     def setUp(self):
         super().setUp()

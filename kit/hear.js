@@ -1,7 +1,7 @@
 // Load once with store("hear", (await tools.exec_command({cmd:"cat kit/hear.js"})).output).
 async (source, start=0, seconds=null, mode="stereo") => {
   const run = async args => {
-    const r = await tools.exec_command({cmd:"python3 kit/soundbox.py "+args,
+    const r = await tools.exec_command({cmd:"$([ -x .venv/bin/python ] && echo .venv/bin/python || echo python3) kit/soundbox.py "+args,
                                        yield_time_ms:30000, max_output_tokens:1000000})
     if (r.exit_code !== 0) throw Error(r.output.slice(-400) || "Sound Box timed out")
     return r.output.trim()

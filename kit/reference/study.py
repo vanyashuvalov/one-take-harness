@@ -103,14 +103,38 @@ def prepare(source, start=0, seconds=60, tutorial=False, root=Path('.study'), *,
     return result
 
 
+def describe(r):
+    """The same evidence as text, with the files to open. Works in any agent."""
+    lines=[f"{r['source']} | {r['start']:g}-{r['start']+r['seconds']:g}s, requested {r['requested']:g}s"]
+    view=r['overview'] or {}
+    lines+=['warning: '+w for w in view.get('warnings',[])]
+    if view:
+        lines+=['Whole recording. Stems can bleed, MIDI is approximate:',
+                json.dumps({k:v for k,v in view.items() if k!='warnings'},ensure_ascii=False)]
+    lines+=[f"Pulse candidates: {r['pulse_candidates']}",
+            'Timeline: second, RMS dBFS, side %, band % split at 120/500/2000/6000 Hz, peak classes (not chords)']
+    lines+=[json.dumps(list(row.values())) for row in r['timeline']]
+    folder=Path(r['folder']).resolve()
+    images=[str(Path(view['folder']).resolve()/'map.png')+'  whole recording'] if view.get('folder') else []
+    images+=[f"{folder/f['file']}  frame at {f['at']:g}s" for f in r['frames']]
+    if images:
+        lines+=['','Open every image with your image tool:',*images]
+    lines+=['','Attach the audio if your host accepts sound. Otherwise the timeline and images are the evidence:',
+            *(f"{folder/a['file']}  from {a['start']:g}s, mono" for a in r['audio']),
+            f"{folder/'passage.wav'}  whole passage, stereo"]
+    return '\n'.join(lines)
+
+
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source')
     parser.add_argument('--start',type=float,default=0)
     parser.add_argument('--seconds',type=float,default=60)
     parser.add_argument('--tutorial',action='store_true')
+    parser.add_argument('--json',action='store_true',help='Machine-readable result for study.js')
     a=parser.parse_args()
     try:
-        print(json.dumps(prepare(a.source,a.start,a.seconds,a.tutorial)))
+        result=prepare(a.source,a.start,a.seconds,a.tutorial)
+        print(json.dumps(result) if a.json else describe(result))
     except (ValueError,OSError,RuntimeError,subprocess.TimeoutExpired) as e:
         parser.exit(1,f'Passage unavailable: {e}\n')

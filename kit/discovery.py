@@ -119,6 +119,7 @@ class Results(list):
         self.nearby = ''  # The broader word used when no page names the requested drum
         self.origins = {}
         self.empty = []  # Routes that answered without a usable match
+        self.local_drums = ''  # A drum searched only in the installed banks
 
     def __str__(self):
         rows = []
@@ -130,6 +131,8 @@ class Results(list):
             rows.append('Listed one-shots by provider or pack: '+str(self.origins))
             if len(self.origins)==1:
                 rows.append('Single source. Search the web for the requested scene or try box.packs with different terms.')
+        if self and self.pages:
+            rows.append('Ready to play with box.pick(id):')
         rows.extend([str(x) for x in self] or ['No direct matches. Try a shorter public term or another source.'])
         if self.errors:
             rows.append('Partial search: '+' | '.join(dict.fromkeys(
@@ -141,6 +144,10 @@ class Results(list):
                 rows.append('Next: p = box.pack(results.pages[0]), then p.find(term) and p.pick(name). '
                             'If nothing matches, read p.names (a kit may file an 808 under sub or kick) or open the '
                             'next page. If a page lists several ZIPs, choose one from box.pack_links(page).')
+            elif self.local_drums:
+                rows.append('The installed banks have no recordings of this drum. Real hits need a download: '
+                            f'box.find({self.local_drums!r}, sources="packs"), box.pack(page) or box.add(file). '
+                            'Without network access tell the listener instead of building the hit from noise.')
             else:
                 rows.append('Next: try box.packs with other terms, or search the web and open a page or ZIP with box.pack.')
         return '\n'.join(rows)
@@ -279,6 +286,8 @@ def find(box, queries, *, keys, limit, allow_by, similar_to, max_seconds, source
                 out.errors.update({f'pages/index-{i}':v for i,v in out.pages.errors.items()})
                 answered['publisher pages'] += len(out.pages)
             out.empty = [name for name,n in answered.items() if not n]
+            if local_only and drums:
+                out.local_drums = terms[0]
         # Stagger source families across questions, so even a short page can show
         # both a single recording and a mapped instrument for the same musical role.
         for i, groups in enumerate(pools):
