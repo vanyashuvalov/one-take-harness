@@ -5,6 +5,7 @@ import numpy as np
 from desk import Clip, fork, onset_ms
 from effects import Master
 import playing
+from music import accepts
 from multisample import Bank
 
 
@@ -38,6 +39,10 @@ class Strip:
         if updated.mode not in ('poly','mono','retrigger','legato') or (
                 updated.mode!='poly' and not callable(updated.source)):
             raise ValueError('Use poly, mono/retrigger or legato on a pitched strip')
+        modes = getattr(updated.source,'modes',None)
+        if modes and updated.mode not in modes:
+            raise ValueError(f'{self.name}: this instrument supports {"/".join(modes)} only, not {updated.mode}. '
+                             'It controls its own voicing and portamento.')
         if not np.isfinite(updated.glide_ms) or updated.glide_ms<0 or (
                 updated.glide_ms and updated.mode!='legato'):
             raise ValueError('A nonnegative glide_ms belongs to legato')
@@ -154,6 +159,9 @@ class Rack:
             raise ValueError(f'{name} already exists. Use rack[name].set(...)')
         if any((e.key is not None)!=callable(source) for e in self.song.events if e.part==name):
             raise ValueError(f'{name}: source type does not match existing events')
+        for e in self.song.events:
+            if e.part==name and e.key is not None:
+                accepts(source,name,e.beat,e.key,e.gain)
         strip = Strip(name,source)
         strip._box = getattr(self, '_box', None)
         strip.set(source=source, **settings)

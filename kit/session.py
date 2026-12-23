@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory, mkdtemp
 import numpy as np
 import soundfile as sf
 
+from music import accepts
 from desk import Song, Clip, SR, voice, chain, fork, sounds
 from rack import Rack
 from multisample import Bank
@@ -342,6 +343,10 @@ class Session(PatternEditor, Rack):
     def swap(self, part, sound):
         """Change the source only. Pitched parts take a player such as voice(path, root)."""
         strip = self[part]
+        # Check the written notes first. A rejected swap keeps the current sound.
+        for e in self.song.events:
+            if e.part == part and e.key is not None:
+                accepts(sound, part, e.beat, e.key, e.gain)
         before = strip.source, getattr(strip, '_patch', None), getattr(strip, '_sound_id', None)
         strip.set(source=sound)
         history = self._swaps.setdefault(part, [])

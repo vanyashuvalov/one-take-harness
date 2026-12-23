@@ -378,6 +378,9 @@ PACKS = {
 }
 
 
+_KIT_PARTS = set('kick hat snare shaker clap cymbal tom crash ride riser noise'.split())
+
+
 @lru_cache(maxsize=16)
 def _tree(repo,rev):
     return _query(f'https://api.github.com/repos/{repo}/git/trees/{rev}',{'recursive':1})['tree']
@@ -387,7 +390,9 @@ def _packs(q,n,page,by,**_):
     seed = ' '.join(q.lower().split())+'\0'
     words = set(re.findall(r'[a-z0-9#]+',q.lower().replace('hi-hat','hat').replace('hihat','hat')))
     pitches = {w for w in words if re.fullmatch('[a-g][#b]?[0-9]',w)}
-    drums = words & set('kick hat snare shaker clap cymbal tom crash ride riser noise'.split())
+    # Producers search for kicks and hats as often as for one kick.
+    words |= {w[:-1] for w in words if w.endswith('s') and w[:-1] in _KIT_PARTS}
+    drums = words & _KIT_PARTS
     names = []
     if drums:
         names.append('octal')

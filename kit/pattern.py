@@ -5,7 +5,7 @@ from math import isclose, isfinite
 from numbers import Real
 from uuid import uuid4
 
-from music import Event
+from music import Event, accepts
 from phrase_tools import Variations
 from phrase_edits import edit as edit_performance
 from score import Clip, ownership, pitch, key as absolute
@@ -146,6 +146,8 @@ class Pattern(Variations):
             k = None if e.pitch is None else pitch(e.pitch,key)
             if k is not None and (not isfinite(k) or e.duration is None or e.rate!=1 or e.offset):
                 raise ValueError('Notes need a pitch and length. Rate and offset belong to hits.')
+            if k is not None:
+                accepts(source, part, start+e.beat, k, e.gain)
             yield PlacedEvent(part, start+e.beat+e.ms*bpm/60000, source, e.gain, e.pan,
                               e.duration, e.offset, e.rate, k, anchor=start, span=self.beats,
                               family=self.family, moves=self._moves)

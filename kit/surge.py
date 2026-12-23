@@ -177,6 +177,8 @@ def _calibrate(folder, digest, preset, macros, voices):
 
 
 class Patch:
+    modes = ('poly',)  # The patch controls its own voicing and portamento.
+
     def __init__(self,preset,*,macros=None,voices=8,tune=True):
         self.folder=location()
         self.data,rows=_bank(self.folder)
@@ -227,8 +229,16 @@ class Patch:
             raise ValueError('Invalid Surge output')
         return audio
 
+    def check_note(self,part,beat,key,gain):
+        if not 0<=gain<=1:
+            raise ValueError(f'{part} at beat {beat:g}: gain {gain:g} is outside 0-1. Surge plays gain as velocity. '
+                             'Write 1 or less and raise the level with strip.set(gain_db=...)')
+        if not 0<=key<=127 or key!=int(key):
+            raise ValueError(f'{part} at beat {beat:g}: Surge needs a whole MIDI key from 0 to 127, got {key:g}')
+
     def render_lane(self,song,notes,length,mode):
-        if mode!='poly':
+        # Direct edits to the score can bypass the earlier checks.
+        if mode not in self.modes:
             raise ValueError('Use poly on the strip. Surge controls its own voicing and portamento.')
         events=[]
         pans={}
@@ -236,8 +246,9 @@ class Patch:
             start=song.frames(n.beat)
             if start>=length or n.gain==0:
                 continue
-            if start<0 or not 0<=n.key<=127 or n.key!=int(n.key) or not 0<n.gain<=1:
-                raise ValueError('Surge expects nonnegative times, whole MIDI keys and velocities 0–1')
+            self.check_note(n.part,n.beat,n.key,n.gain)
+            if start<0:
+                raise ValueError(f'{n.part} at beat {n.beat:g}: Surge cannot start before beat 0. Move the pickup later')
             end=max(start+1,song.frames(n.beat+n.duration))
             events.append((start,i,int(n.key),float(n.gain)))
             pans.setdefault(start,[]).append(n.pan)

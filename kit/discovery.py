@@ -19,6 +19,17 @@ import vsco
 import surge
 import acoustic
 import patchtags
+
+# Named drums skip the broad synth search below. Do not add 808 here. A pitched
+# 808 is also a synth sound, so it must keep that route.
+_DRUMS = re.compile(r'\b(?:drum|snare|kick|clap|hat|hi-hat|hihat|ride|cymbal|tom|breakbeat|percussion|kit)s?\b',re.I)
+# Words that make a publisher's kit worth showing beside the direct hits.
+_KITS = re.compile(_DRUMS.pattern+r'|\b(?:tr-?)?(?:808|909|707|606)s?\b|\b(?:perc|rim|rimshot|sidestick|shaker|'
+                   r'tambourine|cowbell|conga|bongo|clave|timbale|woodblock|snap|crash|amen|break|one[- ]?shot)s?\b'
+                   r'|\bcrashes\b',re.I)
+_ROUTES = dict(surge='Surge XT',acoustic='Composer acoustics',sfz='VSCO',bank='web banks')
+
+
 @dataclass(frozen=True)
 class LocalHit:
     id: str
@@ -106,6 +117,7 @@ class Results(list):
         self.errors = {}
         self.pages = None
         self.origins = {}
+        self.empty = []  # Routes that answered without a usable match
 
     def __str__(self):
         rows = []
@@ -119,6 +131,15 @@ class Results(list):
         if self.errors:
             rows.append('Partial search: '+' | '.join(dict.fromkeys(
                 key.split('/')[-1]+' '+reason for key,reason in self.errors.items())))
+        if not self:
+            if self.empty:
+                rows.append('Searched without a match: '+', '.join(self.empty))
+            if self.pages:
+                rows.append('Next: p = box.pack(results.pages[0]), then p.find(term) and p.pick(name). '
+                            'If nothing matches, read p.names (a kit may file an 808 under sub or kick) or open the '
+                            'next page. If a page lists several ZIPs, choose one from box.pack_links(page).')
+            else:
+                rows.append('Next: try box.packs with other terms, or search the web and open a page or ZIP with box.pack.')
         return '\n'.join(rows)
 
 
@@ -185,10 +206,10 @@ def find(box, queries, *, keys, limit, allow_by, similar_to, max_seconds, source
               ThreadPoolExecutor(1) as banks):
             # A list of hits from one drum kit is not a search across kits.
             # Surface live pages beside the direct hits, never as automatic imports.
-            drums = re.search(r'\b(?:drum|snare|kick|clap|hat|hi-hat|hihat|ride|cymbal|tom|breakbeat|percussion|kit)s?\b',
-                              ' '.join(terms),re.I)
+            drums = _DRUMS.search(' '.join(terms))
+            kits = _KITS.search(' '.join(terms))
             pages = (shots.submit(box.packs,*terms,limit=4)
-                     if web and drums and sources is None and not similar_to else None)
+                     if web and kits and sources is None and not similar_to else None)
             jobs = []
             def queue(i, kind, pool, fn, *args, **kwargs):
                 jobs.append((i, kind, pool.submit(fn, *args, **kwargs)))
@@ -209,6 +230,7 @@ def find(box, queries, *, keys, limit, allow_by, similar_to, max_seconds, source
                     queue(i, 'sfz', sfz, vsco.search, q, keys=notes, limit=4)
                     queue(i, 'bank', banks, banksearch.search, q, limit=n)
             counts = []
+            answered = Counter()
             for i,kind,job in jobs:
                 try:
                     hits = job.result()
@@ -216,6 +238,7 @@ def find(box, queries, *, keys, limit, allow_by, similar_to, max_seconds, source
                     out.errors[f'{i+1}/{kind}'] = type(exc).__name__
                     continue
                 if kind == 'shot':
+                    answered.update({p:0 for p in hits.counts})
                     for provider, message in hits.errors.items():
                         # Keep the status useful without logging response URLs or messages.
                         out.errors[f'{i+1}/{provider}'] = samples.provider_reason(message)
@@ -223,6 +246,11 @@ def find(box, queries, *, keys, limit, allow_by, similar_to, max_seconds, source
                     hits = [h for h in hits if _public_original(h) and
                             (h.seconds is None or 0 < h.seconds <= max_seconds) and
                             h.id != 'freesound:'+str(similar_to).removeprefix('freesound:')]
+                else:
+                    name = _ROUTES[kind]
+                    if kind in local and not hits and not (surge.location()/('data' if kind=='surge' else 'acoustic')).is_file():
+                        name += ' (not installed)'
+                    answered[name] += len(hits)
                 if kind == 'bank':
                     # Rotate only exact name ties across questions. A fixed provider
                     # order otherwise gives the same GM bank every first position.
@@ -238,6 +266,8 @@ def find(box, queries, *, keys, limit, allow_by, similar_to, max_seconds, source
             if pages:
                 out.pages = pages.result()
                 out.errors.update({f'pages/index-{i}':v for i,v in out.pages.errors.items()})
+                answered['publisher pages'] += len(out.pages)
+            out.empty = [name for name,n in answered.items() if not n]
         # Stagger source families across questions, so even a short page can show
         # both a single recording and a mapped instrument for the same musical role.
         for i, groups in enumerate(pools):
@@ -268,7 +298,7 @@ def find(box, queries, *, keys, limit, allow_by, similar_to, max_seconds, source
                     break
         out.origins = dict(Counter(o.hit.id.split(':')[0] for o in out if o.kind=='shot'))
         log.update(counts=counts, results=[(o.id,o.hit.id) for o in out], errors=out.errors,
-                   origins=out.origins,web_pages=len(out.pages or ()))
+                   origins=out.origins,empty=out.empty,web_pages=len(out.pages or ()))
         return out
 
 

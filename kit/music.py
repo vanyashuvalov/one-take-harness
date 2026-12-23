@@ -117,6 +117,13 @@ class Event:
     key: float | None = None
 
 
+def accepts(source, part, beat, key, gain):
+    """Let a hosted instrument reject a note it cannot play while the part is being written."""
+    check = getattr(source, 'check_note', None)
+    if check is not None:
+        check(part, beat, key, gain)
+
+
 class Song:
     def __init__(self, bpm):
         self.bpm = bpm
@@ -131,6 +138,7 @@ class Song:
         return e
 
     def note(self, part, beat, key, duration, synth, gain=1., pan=0.):
+        accepts(synth, part, beat, key, gain)
         e = Event(part, beat, synth, gain, pan, duration, 0., 1., key)
         self.events.append(e)
         return e

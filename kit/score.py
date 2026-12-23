@@ -5,7 +5,7 @@ import re
 
 import numpy as np
 from scipy.signal import resample
-from music import Song as Timeline, SR, load, stereo
+from music import Song as Timeline, SR, accepts, load, stereo
 
 
 MODES = {
@@ -92,7 +92,9 @@ def phrase(song, part, synth, notes, *, at=0, transpose=0, key=None, octave=4, *
             raise ValueError('Expected positive beat length and at most one gain')
         for value in pitches if isinstance(pitches, (tuple, list)) else [pitches]:
             params = mix if not level else dict(mix, gain=level[0])
-            pending.append((at+beat, pitch(value, scale, octave)+transpose, length, params))
+            midi = pitch(value, scale, octave)+transpose
+            accepts(synth, part, at+beat, midi, params.get('gain', 1.))
+            pending.append((at+beat, midi, length, params))
     # Validate all pitches before inserting, so retrying a bad phrase cannot double its start.
     for beat, midi, length, params in pending:
         song.note(part, beat, midi, length, synth, **params)

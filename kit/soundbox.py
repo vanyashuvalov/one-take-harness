@@ -449,6 +449,9 @@ class SoundBox:
         """Prepare a clip. The receiving audio tool determines whether it reaches a listener."""
         from listen import prepare
         from soundview import bind, linked, show
+        if isinstance(sound, (list, tuple, set, dict)):
+            raise TypeError('box.listen opens one sound. Call it once per ID or path. To compare sounds in the '
+                            'music use s.audition(part, within=options, bar=i).')
         identity=None
         if isinstance(sound,str) and sound.startswith('pick-'):
             from discovery import _options
