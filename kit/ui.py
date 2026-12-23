@@ -1,4 +1,4 @@
-"""A small local player for the listener: loop bars, compare variants, choose, keep and undo.
+"""A small local player for the listener: compare versions, hear one part alone, choose, keep and undo.
 
 .venv/bin/python kit/ui.py starts it for the song in this folder, prints a link and returns.
 The page follows every new save. Nothing leaves this computer."""
@@ -26,10 +26,17 @@ class Stale(Exception):
     """The page shows an older song."""
 
 
+def _bars(doc):
+    # Saved rows drop trailing defaults, so a plain hit may be just its beat.
+    last = max([r[0]+(r[2] if len(r) > 2 and r[1] is not None and r[2] else 1e-6)
+                for p in doc['parts'].values() for r in p['notes']], default=0)
+    return max(1, -int(-(last/doc['beats_per_bar']-1e-6)//1))
+
+
 class Player:
     def __init__(self, root):
         self.root = Path(root).resolve()
-        self.cache = self.root/'.takes'/'ui'
+        self.cache = self.root/'.takes'/'player'
         self.work = Lock()
 
     def _session(self, revision=None):
@@ -39,72 +46,79 @@ class Player:
         project._open.remove(s)  # Only an explicit choice in the page may save.
         return s
 
-    def head(self):
+    def _read(self, revision=None):
         from project import Store
-        return Store(self.root).read()
-
-    def takes(self, doc):
-        """What can be compared: the song now, the version it replaced and the open variants."""
-        variants, chosen = doc.get('variants', {}), doc.get('chosen')
-        out = [dict(id=str(variants[chosen]['fork']), name=None, label='Original', change='')] if chosen in variants else []
-        out.append(dict(id='song', name=chosen, label=chosen or 'Song now', change=variants.get(chosen, {}).get('change', '')))
-        out += [dict(id=str(v['revision']), name=name, label=name, change=v['change'])
-                for name, v in list(variants.items())[-6:] if name != chosen]
-        return out
+        return Store(self.root).read(revision)
 
     def song(self):
-        doc = self.head()
-        rows = []
-        for name, p in doc['parts'].items():
-            sound = p['sound']
-            rows.append(dict(name=name, sound=sound.get('name') or sound.get('custom') or '', gain_db=p['gain_db'],
-                             mute=p['mute'], notes=len(p['notes']), kept=doc['kept'].get(name)))
-        unit = doc['beats_per_bar']
-        # Saved rows drop trailing defaults, so a plain hit may be just its beat.
-        last = max([r[0]+(r[2] if len(r) > 2 and r[1] is not None and r[2] else 1e-6)
-                    for p in doc['parts'].values() for r in p['notes']], default=0)
-        bars = max(1, -int(-(last/unit-1e-6)//1))
-        return dict(title=self.root.name, revision=doc['revision'], bpm=doc['bpm'], key=doc['key'], beats=unit, bars=bars,
-                    parts=rows, takes=self.takes(doc), log=[[n, by, text] for n, by, text in reversed(doc['log'])],
-                    undo=doc.get('previous') is not None)
+        """The song and its variants. Each version keeps its place and letter after a choice."""
+        head = self._read()
+        variants, chosen = head.get('variants', {}), head.get('chosen')
+        chosen = chosen if chosen in variants else None
+        rows = [(None, 'Original' if variants else self.root.name, '',
+                 variants[chosen]['fork'] if chosen else head['revision'])]
+        rows += [(name, name, v['change'], head['revision'] if name == chosen else v['revision'])
+                 for name, v in variants.items()]
+        versions = []
+        for name, label, change, number in rows:
+            doc = head if number == head['revision'] else self._read(number)
+            parts = [dict(name=n, mute=p['mute'], sound=p['sound'].get('name') or p['sound'].get('custom') or '')
+                     for n, p in doc['parts'].items()]
+            versions.append(dict(name=name, label=label, revision=number, used=name == chosen, parts=parts,
+                                 differs=[x.split(':')[0] for x in change.split('; ') if ':' in x],
+                                 bars=_bars(doc), bar_seconds=doc['beats_per_bar']*60/doc['bpm']))
+        return dict(title=self.root.name, revision=head['revision'], bpm=head['bpm'], key=head['key'], versions=versions,
+                    kept={k: v['what'] for k, v in head['kept'].items()}, undo=head.get('previous') is not None)
 
-    def audio(self, take, revision):
-        """The mix of a take, or one part of the song."""
-        doc = self.head()
-        part = take[5:] if take.startswith('part:') else None
-        number = doc['revision'] if take == 'song' or part is not None else int(take)
-        if number == doc['revision'] and revision != number:
-            raise Stale('The song has changed')
-        names = list(doc['parts'])
-        file = self.cache/f'{number:06}'/('mix.wav' if part is None else f'{names.index(part)}.wav')
+    def _files(self, revision):
+        names = list(self._read(revision)['parts'])
+        folder = self.cache/f'{revision:06}'
         with self.work:
-            if not file.exists():
-                self._render(number, None if number == doc['revision'] else number)
-        return file
+            if not (folder/'peaks.json').exists():
+                self._render(revision, folder)
+        return folder, names
 
-    def _render(self, number, revision):
+    def audio(self, revision, part=None):
+        """The mix of any revision, or one of its parts."""
+        folder, names = self._files(revision)
+        if part is not None and part not in names:
+            raise FileNotFoundError(f'No part {part!r}')
+        return folder/('mix.wav' if part is None else f'{names.index(part)}.wav')
+
+    def peaks(self, revision):
+        folder, names = self._files(revision)
+        found = json.loads((folder/'peaks.json').read_text())
+        return dict(mix=found['mix'], parts={n: found[str(i)] for i, n in enumerate(names)})
+
+    def _render(self, number, folder):
         import numpy as np
         import soundfile as sf
         from music import SR
-        s = self._session(revision)
+        s = self._session(number)
+        s._settling = True  # A newer save must not flow into this revision.
         order = {name: i for i, name in enumerate(s.strips)}
         draft = self.cache/f'.{number:06}.{os.getpid()}'
         draft.mkdir(parents=True, exist_ok=True)
-        end = s.bars*s.beats_per_bar
-        left = set(order)
+        peaks = {}
+
+        def write(name, audio):
+            sf.write(draft/f'{name}.wav', audio, SR, subtype='PCM_16')
+            level = np.abs(audio).max(axis=1)
+            peaks[str(name)] = [round(float(x.max(initial=0)), 3) for x in np.array_split(level, 600)]
 
         def keep(name, audio):
-            if name in left:
-                left.remove(name)
-                sf.write(draft/f'{order[name]}.wav', audio, SR, subtype='PCM_16')
+            if name in order:
+                write(order.pop(name), audio)
+        end = (s.bars+1)*s.beats_per_bar  # One more bar lets the ending ring out.
         mix = s.render(end, final=True, _stems=keep)
-        for name in left:  # Muted or empty
-            sf.write(draft/f'{order[name]}.wav', np.zeros_like(mix), SR, subtype='PCM_16')
-        sf.write(draft/'mix.wav', mix, SR, subtype='PCM_16')
-        shutil.rmtree(self.cache/f'{number:06}', ignore_errors=True)
-        os.replace(draft, self.cache/f'{number:06}')
+        write('mix', mix)
+        for i in order.values():  # Muted or empty
+            write(i, np.zeros_like(mix))
+        (draft/'peaks.json').write_text(json.dumps(peaks))
+        shutil.rmtree(folder, ignore_errors=True)
+        os.replace(draft, folder)
         done = sorted((p for p in self.cache.glob('[0-9]*') if p.is_dir()), key=lambda p: p.stat().st_mtime)
-        for old in done[:-10]:
+        for old in done[:-12]:
             shutil.rmtree(old, ignore_errors=True)
 
     def act(self, action, data):
@@ -172,7 +186,9 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == '/api/song':
                 return self._send(200, player.song())
             if url.path == '/api/audio':
-                return self._send(200, player.audio(query['take'], int(query['revision'])).read_bytes(), 'audio/wav')
+                return self._send(200, player.audio(int(query['revision']), query.get('part')).read_bytes(), 'audio/wav')
+            if url.path == '/api/peaks':
+                return self._send(200, player.peaks(int(query['revision'])))
             name = 'index.html' if url.path == '/' else url.path[1:]
             if name not in {p.name for p in PAGE.iterdir()}:
                 return self._send(404, dict(error='Not found'))

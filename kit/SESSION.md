@@ -76,7 +76,7 @@ If another session saved in the meantime, its changes merge into yours before th
 
 ### The player
 
-`.venv/bin/python kit/ui.py` starts a small page for the song in this folder, prints its link and returns. Offer the link in chat, or open it in the host's own browser tool. The listener can loop bars, solo parts, switch between variants at the same moment, choose one, keep a part and undo. The page follows every save, and its choices appear in `print(s)`. It runs only on this computer. A cloud agent's link does not open on the listener's machine: send the exported files there.
+`.venv/bin/python kit/ui.py` starts a small page for the song in this folder, prints its link and returns. Offer the link in chat, or open it in the host's own browser tool. The listener can switch between the song and its variants at the same moment, hear one part alone, choose a version, keep a part and undo. It shows the current bar, counted from 0 as in your calls. The page follows every save, and its choices appear in `print(s)`. It runs only on this computer. A cloud agent's link does not open on the listener's machine: send the exported files there.
 
 ### Draft or complete
 

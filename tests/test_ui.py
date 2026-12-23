@@ -48,10 +48,10 @@ class Player(ProjectCase):
     def test_choose_keep_and_undo_reach_the_song(self):
         code, song = self.ask('api/song')
         self.assertEqual(code, 200, song)
-        self.assertEqual([t['label'] for t in song['takes']], ['Song now', 'quiet'])
+        self.assertEqual([(v['label'], v['used']) for v in song['versions']], [('Original', True), ('quiet', False)])
         code, song = self.act('choose', name='quiet', revision=song['revision'])
         self.assertEqual((code, Session.open()['snare'].gain_db), (200, -9))
-        self.assertEqual([t['label'] for t in song['takes']], ['Original', 'quiet'])
+        self.assertEqual([(v['label'], v['used']) for v in song['versions']], [('Original', False), ('quiet', True)])
         self.assertEqual(Session.open()._keeps, {})  # Choosing is not a request to freeze the part.
         code, song = self.act('keep', part='kick', on=True, revision=song['revision'])
         with self.assertRaisesRegex(ValueError, 'kept its sound'):
@@ -68,12 +68,16 @@ class Player(ProjectCase):
         self.assertEqual((code, 'has changed' in answer['error']), (409, True))
         self.assertEqual((self.root/'song.json').read_bytes(), before)
 
-    def test_audio_of_the_song_a_variant_and_a_part(self):
+    def test_audio_and_shape_of_every_version_and_part(self):
         _, song = self.ask('api/song')
-        got = [self.ask(f"api/audio?take={take}&revision={song['revision']}") for take in
-               ('song', song['takes'][1]['id'], 'part:kick')]
+        now, quiet = (v['revision'] for v in song['versions'])
+        got = [self.ask('api/audio?revision='+x) for x in (f'{now}', f'{quiet}', f'{now}&part=kick', f'{quiet}&part=snare')]
         self.assertTrue(all(code == 200 and body[:4] == b'RIFF' for code, body in got))
-        self.assertEqual(len({body for _, body in got}), 3)
+        self.assertEqual(len({body for _, body in got}), 4)
+        loud, soft = (self.ask(f'api/peaks?revision={n}')[1]['parts']['snare'] for n in (now, quiet))
+        self.assertAlmostEqual(max(soft)/max(loud), 10**(-9/20), delta=.02)
+        self.assertEqual(self.ask('api/audio?revision=99')[0], 404)
+        self.assertEqual(self.ask(f'api/audio?revision={now}&part=flute')[0], 404)
 
     def test_other_websites_and_files_are_refused(self):
         self.assertEqual(self.ask('api/undo', {})[0], 403)
