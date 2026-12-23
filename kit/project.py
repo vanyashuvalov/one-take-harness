@@ -338,6 +338,7 @@ class Store:
             raise ValueError(f'{path.name} was saved by a newer One Take Harness. Update it first.')
         for part in data['parts'].values():
             part.setdefault('swing', [.5, .5])  # Songs from before s.swing()
+        data.setdefault('previous', data['log'][-2][0] if len(data['log']) > 1 else None)
         return data
 
     def fork(self, data, head):
@@ -622,7 +623,7 @@ class Project:
                 self._keeps = {k: dict(v) for k, v in doc['kept'].items()}
                 for change in self._pending:
                     self._mark(*change)
-                if self._by == 'listener':
+                if self._by == 'listener' and not {'chosen', 'undone'} & self._changes.keys():
                     # A direct edit is a choice. Agents leave it alone from now on.
                     for name, what in diff.items():
                         what = set(GROUPS) if 'added' in what else what & set(GROUPS)
@@ -680,7 +681,9 @@ class Project:
         return dict(revision=doc['revision'], changed=doc['change'])
 
     def choose(self, name):
-        """Make a named variant the song. Choosing another one later swaps them. Other edits stay."""
+        """Make a named variant the song. Choosing another one later swaps them, None returns to the original.
+
+        Edits made to the song since then stay."""
         if self._branched:
             raise ValueError(f's.choose({name!r}) belongs to the song, not to a variant')
         if not self._store.file.exists():
@@ -689,7 +692,7 @@ class Project:
         self._settle()
         head = self._store.read()
         found = head.get('variants', {})
-        if name not in found:
+        if name is not None and name not in found:
             near = hints.closest(name, found)
             raise ValueError(f'No variant {name!r}. '+(f'Did you mean {near!r}? ' if near else '') +
                              f"Variants: {', '.join(map(repr, found)) or 'none yet, start one with s.branch(name)'}")
@@ -698,11 +701,12 @@ class Project:
             return self
         if current in found:  # Take the other choice back first.
             self._take_over(self._store.read(found[current]['revision']), self._store.read(found[current]['fork']))
-        lost = self._take_over(self._store.read(found[name]['fork']), self._store.read(found[name]['revision']))
+        lost = name is not None and self._take_over(self._store.read(found[name]['fork']),
+                                                    self._store.read(found[name]['revision']))
         if lost:
             say(f'{name!r} replaced later changes to {_words(lost)}. s.undo() takes the choice back')
         self._changes['chosen'] = name
-        self._changes['note'] = f'choose {name!r}'
+        self._changes['note'] = f'choose {name!r}' if name else f'back to the original without {current!r}'
         return self
 
     def _flush_variants(self):

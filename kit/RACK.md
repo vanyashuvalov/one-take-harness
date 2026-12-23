@@ -67,7 +67,7 @@ A live Surge part is one continuous performance, so a changed note alters the os
 ## Automation and ducking
 
 ```python
-s.bar(8).automate("pad", "lowpass", [(0, 300), (16, 8000)])   # beats from bar 8, Hz
+s.bar(8).automate("pad", "lowpass", [(0, 8000), (16, 300)])   # beats from bar 8, Hz
 s.bar(12).automate("pad", "lowpass", [(0, 20000)])            # open again
 s["pad"].automate("gain_db", [(0, -12), (8, 0)])              # beats from the song start
 s.duck("bass", "kick", depth_db=6, attack_ms=3, hold_ms=0, release_ms=150)

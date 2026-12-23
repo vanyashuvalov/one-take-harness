@@ -16,7 +16,7 @@ Code describes the intent. Audio measurements show what changed in the signal. L
 Use one pass for the whole rack or pass selected names to `s.scope`. Omit names for the mix alone.
 
 ```python
-report = s.scope(*s.strips, bar=i, bars=length)
+report = s.scope(bar=i, bars=length)
 print(report["summary"], report["plots"])
 ```
 

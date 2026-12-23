@@ -41,7 +41,7 @@ Compare the defining part against the same backing. Include a different bank or 
 
 ## 4. Compose and explore
 
-Give the parts time to take shape together. Explore while the music is open. Keep a first take that works. You can try another direction with `s.branch()` and `desk.previews` whenever you have an idea worth playing.
+Give the parts time to take shape together. Explore while the music is open. Keep a first take that works. You can try another direction with `s.branch(name)` and `desk.previews` whenever you have an idea worth playing.
 
 Shape the sound with the phrase. What should feel close, what should linger, what should fall silent? A touch of saturation, an echo that answers a note, a real room or a bed of noise can become part of the music. Leave space for the sound itself when it already says enough.
 
@@ -49,6 +49,6 @@ Use `s.arrangement()` to see how parts meet across a transition or return. Liste
 
 ## 5. Verify and deliver
 
-**Required Scope check.** Run `s.scope(*s.strips, bar=i, bars=n)` for the mix and all instruments together. Pass selected names to focus on a subset. Inspect external processing with `scope.inspect_audio`. Check timing, unintended overlaps and tuning. If you fix a technical issue, verify that fix.
+**Required Scope check.** Run `s.scope()` for the mix and all instruments over the whole song, or piece by piece with `bar=`, `bars=`. Pass selected names to focus on a subset. Inspect external processing with `scope.inspect_audio`. Check timing, unintended overlaps and tuning. If you fix a technical issue, verify that fix.
 
 Export and decode the deliverable. Check duration, channels, peaks and ending. When available, use native audio for references and the decoded delivery, including transitions and the tail. Retry shorter excerpts if needed. The export saves the editable [song](SESSION.md#continue-a-song) and lists missing checks. Resolve them or report them. Report relevant limitations and credits. Measurements describe the signal. Musical judgment belongs to listeners.

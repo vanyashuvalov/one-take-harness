@@ -279,5 +279,37 @@ class Variants(Case):
         self.assertIn('lead: echo', text.getvalue())
 
 
+class Guide(Case):
+    def test_the_short_guide_is_one_text_and_its_calls_work(self):
+        guide = (ROOT/'AGENTS.md').read_text()
+        guide = guide[guide.index('## Tool guide'):]
+        self.assertEqual(guide.replace('](kit/', '](').rstrip(), (ROOT/'kit'/'MAP.md').read_text().rstrip())
+        from effects import reverb
+        s = self.song()
+        s.bar(4).phrase('lead', [(0, 'A3', 1), (1, 57, 1), (2, '5', 1), (3, chord('Am7'), 1, .8)])
+        s.bar(4).hits('kick', [0, 2, (3.5, .6)])
+        s.bar(5).place('lead', Pattern.notes([(0, 'A3', 1)], beats=4), repeats=2)
+        s.bar(5).scene({'kick': Pattern('x...x...x...x...')}, bars=2)
+        with s.edit('kick', bar=5, bars=2) as p:
+            p[0].gain, p[1].ms = .5, 8
+        s.copy(0, bars=2, to=8, repeats=2, parts=None)
+        s.insert(4, bars=1)
+        s.cut(4, bars=1)
+        s.bpm = 92
+        s.swing(.58, 'lead', 'kick')
+        s.transpose(2, 'lead')
+        s['kick'].set(gain_db=-3, pan=.2, mute=False)
+        s['lead'].fx('space', reverb(size=.4, mix=.2))
+        s.bar(0).automate('lead', 'gain_db', [(0, -6), (4, 0)])
+        s.duck('lead', 'kick', depth_db=6)
+        s.swap('snare', hit(300), bar=1, bars=1)
+        s.layer('snare', 'snare 2', hit(700))
+        for file in (s.listen(bar=0, bars=2), s.listen('lead'), s.listen('snare', sound=hit(150)),
+                     s.audition('snare', within={'low': hit(150)}, bar=0)):
+            self.assertIn('file', file)
+        self.assertIn('summary', s.scope(bar=0, bars=2))
+        self.assertEqual(s.export('take.wav', tail_beats=4)['starts_after_end'], 0)
+
+
 if __name__ == '__main__':
     unittest.main()

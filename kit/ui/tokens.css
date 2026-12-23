@@ -1,0 +1,122 @@
+/* Design tokens of LLM Music Arena. Keep both in step. */
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("InstrumentSerif-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --bg: #000;
+  --ink: #fff;
+  --surface: #111;
+  --motion-quick: 100ms;
+  --motion-flash: 180ms;
+  --motion-draw: 240ms;
+  --motion-cut: steps(4,end);
+  --line: #262626;
+  --border: #616161;
+  --like: #ff3864;
+  --danger: var(--like);
+  --accent: #0dc2c3;
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, var(--bg));
+  --accent-pale: color-mix(in srgb, var(--accent) 45%, var(--ink));
+  --accent-deep: color-mix(in srgb, var(--accent) 62%, var(--bg));
+  --display: "Instrument Serif", Georgia, serif;
+  --ui: "Helvetica Neue", Arial, sans-serif;
+  --type-hero: clamp(38px, 3.8vw, 60px);
+  --type-title: 32px;
+  --type-body: 16px;
+  --type-small: 14px;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --gap: 24px;
+  --section-gap: clamp(36px, 5.6vh, 60px);
+  --page-heading-gap: var(--section-gap);
+  --pad: var(--space-sm) var(--space-control);
+  --speed: .3s;
+  --measure: 1200px;
+}
+@media (max-width: 600px) {
+  :root { --page-heading-gap: var(--gap); }
+}
+@media (max-width: 767px) {
+  :root { --type-hero: clamp(28px, 8.6vw, 38px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --speed: 0s; }
+}
+
+/* The banner and the component sheet retain their black canvas in either theme. */
+:root {
+  --page: var(--bg);
+  --panel-bg: var(--surface);
+  --text: var(--ink);
+  --subtle: #fffc;
+  --muted: #ffffffa3;
+  --chip: #ffffff14;
+  --disabled-chip: #0b0b0b;
+  --disabled-label: #767676;
+  --chip-hover: #ffffff2e;
+  --rail-color: #383838;
+  --accent-fg: var(--accent);
+  --wave-rest: #000a;
+}
+:root[data-theme="light"] {
+  --danger: color-mix(in srgb,var(--like) 72%,var(--bg));
+  --page: var(--ink);
+  --panel-bg: var(--page);
+  --text: var(--bg);
+  --subtle: #292929;
+  --muted: #505050;
+  --chip: #e8e8e8;
+  --disabled-chip: #f5f5f5;
+  --disabled-label: #828282;
+  --chip-hover: #d6d6d6;
+  --rail-color: #909090;
+  --accent-fg: #006e70;
+  --wave-rest: #000d;
+}
+
+/* Shared scales for the application, component sheet and motion preview. */
+:root {
+  --mono: Menlo, monospace;
+  --type-meta: 11px;
+  --type-caption: 12px;
+  --type-compact: 13px;
+  --type-label: 20px;
+  --type-filter: clamp(var(--type-body), 1.8vw, 21px);
+  --type-swatch: var(--type-caption);
+  --space-2xs: 2px;
+  --wave-stroke: var(--space-2xs);
+  --space-tight: 6px;
+  --space-control: 10px;
+  --space-inset: 12px;
+  --space-row: 14px;
+  --space-lg: 20px;
+  --space-xl: 32px;
+  --space-2xl: 36px;
+  --space-3xl: 44px;
+  --icon-xs: 12px;
+  --icon-sm: 16px;
+  --icon-md: 18px;
+  --icon-lg: 24px;
+  --control-height: 36px;
+  --tab-height: 44px;
+  --row-height: 64px;
+  --overlay: #0009;
+  --raised: #222;
+  --on-dark-hover: #ffffff1f;
+  --on-dark-muted: #fffa;
+  --selected: color-mix(in srgb, var(--accent) 18%, var(--page));
+  --selected-soft: color-mix(in srgb, var(--accent) 10%, var(--page));
+  --selected-border: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+@media (max-width:820px) {
+  :root { --type-filter: clamp(var(--type-small),3.9vw,19px); }
+}
+@media (max-width:900px) {
+  :root { --type-swatch: clamp(8px,2.4vw,10px); }
+}
+

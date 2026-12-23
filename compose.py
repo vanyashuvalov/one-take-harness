@@ -61,7 +61,7 @@ Each argument is a dict mapping source URL or ID to actual intervals and a music
 Use at least three works and two independent lessons. Never fabricate missing evidence.
 Then create s=Session(bpm) and access box=s.box immediately. Use box.listen(id) for
 source cards and inspect screens, including every assigned sample before export.
-Run s.scope(*s.strips, bar=i) on the final rack before s.export in the same Session.
+Run s.scope() on the final rack before s.export in the same Session.
 Save the take, song.json and .soundbox with Versions().save. Call
 runcheck.submit("{token}", version_id) from the project root.
 Correct missing evidence only. If blocked, keep the draft and explain the blocker.

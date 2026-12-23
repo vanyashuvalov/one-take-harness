@@ -25,7 +25,7 @@ Pass each file to [hear](EAR.md#audio-input). `s.listen("lead")` and `s.listen(s
 p = Pattern.notes(note_rows, beats=span)
 p[0].gain *= .8
 s.place("lead", p, bar=i, repeats=count)
-with s.edit("lead", bar=i, bars=span/s.song.beats_per_bar) as take:
+with s.edit("lead", bar=i, bars=span/s.beats_per_bar) as take:
     take[-1].ms += 9
 ```
 
@@ -37,7 +37,7 @@ For a full instrument comparison use `takes = s.compare(part, patches=alternativ
 
 ## Continue a song
 
-The whole song lives in `song.json`: tempo, key, parts, sounds, notes, effects, automation and master. Recordings stay in `.soundbox`. Build it once, then change it with short scripts.
+The whole song lives in `song.json`: tempo, key, parts, sounds, notes, effects, automation, master, kept choices and variants. Recordings stay in `.soundbox`. Build it once, then change it with short scripts.
 
 ```python
 s = Session(124, key="A minor")   # first script
@@ -47,25 +47,40 @@ s.save()
 
 ```python
 s = Session.open()                # every later script
-print(s)                          # parts, notes per bar, mix, kept choices, recent changes, last take
-s.bar(8).automate("pad", "lowpass", [(0, 300), (16, 8000)])
+print(s)                          # parts, notes per bar, mix, kept choices, variants, recent changes, last take
+s.copy(0, bars=8)                 # play the first eight bars again
+s.bar(8).automate("pad", "lowpass", [(0, 8000), (16, 300)])
 ```
 
-- An opened song saves itself when the script ends. A script that fails saves nothing, so fix it and run all of it again. Do not repeat a script that succeeded, or its notes are written twice. Use `replace=True` or `s.edit` to rewrite notes.
-- Every save and export adds a revision. `Session.open(revision=n)` loads one. Its next save makes it current. `s.save("note")` adds a comment.
-- `s.branch()` is for trials and never saves itself. `branch.save()` makes it the song. An export from a branch keeps its own revision without changing the song.
+- An opened song saves itself when the script ends. A script that fails saves nothing, so fix it and run all of it again. A script that already succeeded would write its notes twice and stops with an error instead.
+- Every save and export adds a revision. `s.undo()` goes back one change per call, `s.undo("bass")` only for that part. `Session.open(revision=n)` loads any revision, its next save makes it current.
+- `s.swing` is a setting over straight notes, so it can be changed or removed at any time. `s.bpm` and `s.transpose` apply to everything written.
 - Custom Python players and effects cannot be stored. Opening names them, and they must be set again. Prefer picks, banks, `voice`, Surge patches, `effects` and `chain` with Pedalboard's own processors.
 - `Session(bpm)` rebuilds from a script. Its save or export replaces the current song, except for kept material. The replaced revision remains.
 
+### Variants
+
+```python
+a = s.branch("softer bass")       # a fork beside the song
+a["bass"].set(gain_db=-14)
+a.export("softer-bass.mp3")
+```
+
+The song itself stays as it was. `print(s)` lists every variant with its changes. Once the listener decides, `s.choose("softer bass")` puts it into the song, in any later script. Choosing another variant swaps them, `s.choose(None)` returns to the original, and edits made to the song meanwhile stay. An unnamed `s.branch()` is a private trial and is never stored.
+
 ### What the listener keeps
 
-`s.keep("snare", "sound")` protects one choice, `s.keep("snare")` protects sound, notes and mix. `s.release` lifts it. Use both only on the listener's word. Changing kept material raises an error, and rerunning an old build script puts the kept choice back and says so. A program that edits on the listener's behalf opens the song with `Session.open(by="listener")`. Its changes are kept automatically.
+`s.keep("snare", "sound", said="love that snare")` protects one choice, without a group it protects sound, notes and mix. `said` quotes the listener and later agents read it. `s.release("snare", "sound", said="try another snare")` needs their request in the same way. Changing kept material raises an error, and rerunning an old build script puts the kept choice back and says so. `s.copy`, `s.insert` and `s.cut` move kept notes along with their bars.
 
 If another session saved in the meantime, its changes merge into yours before the next render or save. When both changed the same thing, the saved one stays and yours becomes a separate revision named in the message.
 
+### The player
+
+`.venv/bin/python kit/ui.py` starts a small page for the song in this folder, prints its link and returns. Offer the link in chat, or open it in the host's own browser tool. The listener can loop bars, solo parts, switch between variants at the same moment, choose one, keep a part and undo. The page follows every save, and its choices appear in `print(s)`. It runs only on this computer. A cloud agent's link does not open on the listener's machine: send the exported files there.
+
 ### Draft or complete
 
-`s.status()` and every export report `draft` or `complete`. `missing` lists source cards that were never opened, a Scope pass that is absent or older than the last change, and effects that were not reloaded. Each entry has a `fix`. A draft is a valid file. `complete` means the technical evidence is current. It says nothing about the music, which the listener judges.
+`s.status()` and every export report `draft` or `complete`. `missing` lists source cards that were never opened, bars that Scope has not checked since the last change, a file shorter than the song, clipping and effects that were not reloaded. Each entry has a `fix`. A draft is a valid file. `complete` means the technical evidence is current. It says nothing about the music, which the listener judges.
 
 ## Free timing and generated parts
 
@@ -74,8 +89,8 @@ b = s.bar(i)                         # zero-based bar, beats relative to it
 b.note("lead", onset, degree, duration, gain, pan)
 b.hit("hit", onset, gain, rate, pan)
 b.phrase("lead", note_rows, octave=3)
-b.hits("hit", positions, gain=level)
-report = s.scope("lead", "hit", bar=i)
+b.hits("hit", [0, 2, (3.5, .6)])   # beats or (beat, gain) rows
+report = s.scope("lead", "hit", bar=i, bars=1)
 print(report["summary"], report["plots"])
 ```
 
@@ -89,9 +104,9 @@ Both `s.export` and `deliver` credit One Take Harness in MP3 (ID3 encoded by) an
 
 - `candidates` and `motifs` are dictionaries of label to source or pattern. A source is a path or array for a hit and a playable callback for a pitched lane. `bar=0, bars=1` selects the comparison window by default. A local key can be supplied for new patterns. Source changes include incoming tails, pattern changes replace direct onsets and whole placements starting in that range. Use short windows and small shortlists. Other lanes render once. Use deterministic voices and effects that reset between renders.
 - Each call returns the listening file and labelled start times in seconds. Open that file with [hear](EAR.md#audio-input) to get Scope images, complete cards, the sampled originals and the phrase. Custom players with no sample ID and patch or pattern comparisons show the rendered lanes. `match=True` matches only comparison copies. The original session stays unchanged. The tool does not rank the music.
-- Use [Sound Box](SOUND_BOX.md) to find and hear different sources. After listening, set the chosen path or player in the sketch. Check `s.arrangement()` and [layer an existing phrase](RACK.md) where useful. Keep a motif with `s.scene({"lead": motifs[label]}, bar=0, bars=1, replace=True)`. A different range needs the corresponding bar arguments. `s.branch()` copies the decisions for larger experiments. Shared audio and plug-ins should be treated as immutable.
+- Use [Sound Box](SOUND_BOX.md) to find and hear different sources. After listening, set the chosen path or player in the sketch. Check `s.arrangement()` and [layer an existing phrase](RACK.md) where useful. Keep a motif with `s.scene({"lead": motifs[label]}, bar=0, bars=1, replace=True)`. A different range needs the corresponding bar arguments. [Variants](#variants) hold larger experiments. Shared audio and plug-ins should be treated as immutable.
 - `s.view()` lists instruments. `s.song.view(0)` shows event starts. `s.score().check(mono=["bass"])` reports gate overlaps. [Rack](RACK.md) controls voice modes, inserts and the master bus. `s.preview(bar=0, bars=2)` makes a fresh listening file including the inserts.
-- `print(s.export("take.mp3", bars=length, tail_beats=tail, mono=["bass"]))` renders the current rack, checks the decoded file and reports level, ending and timing warnings. WAV is float, MP3 is 320 kbps. No gain changes or automatic fixes. Use a new filename each time. `deliver(path, stereo_audio)` also accepts your own finished 44.1 kHz stereo mix.
+- `print(s.export("take.mp3", tail_beats=tail, mono=["bass"]))` renders the whole song, or its first `bars=n`, checks the decoded file and reports level, ending and timing warnings. WAV is float, MP3 is 320 kbps. No gain changes or automatic fixes. Use a new filename each time. `deliver(path, stereo_audio)` also accepts your own finished 44.1 kHz stereo mix.
 
 ## Project versions
 
@@ -108,4 +123,4 @@ b = v.save(new_label, source="revision", parent=a, take=new_output, files=update
 print(v.diff(a, b))
 ```
 
-Each save captures a full file selection. Include unchanged dependencies again. Identical bytes occupy one object in `.takes/versions`. Restoring requires a fresh project subfolder. It returns the path of the original audio and never runs code. Use a new destination for each export. Check the restored script for absolute paths and external dependencies. The saved take is exact. Rebuilding custom code, external plug-ins or random sources can sound different. Freeze irreplaceable parts as audio. In-memory `s.branch()` shares DSP callbacks and recordings.
+Each save captures a full file selection. Include unchanged dependencies again. Identical bytes occupy one object in `.takes/versions`. Restoring requires a fresh project subfolder. It returns the path of the original audio and never runs code. Use a new destination for each export. Check the restored script for absolute paths and external dependencies. The saved take is exact. Rebuilding custom code, external plug-ins or random sources can sound different. Freeze irreplaceable parts as audio.

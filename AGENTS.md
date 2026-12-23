@@ -42,19 +42,38 @@ Before choosing, bring full cards and legible plots into context. For comparison
 
 ### Write and arrange
 
-- [Bar](kit/SESSION.md) · `b = s.bar(i)`. Play `b.note(part, beat, pitch, duration)`, `b.hit(part, beat)`, `b.phrase(part, rows)` or `b.hits(part, beats)`. Use MIDI numbers, named notes, degree strings, accidentals, chords or a local `key=`.
-- [Pattern](kit/PATTERNS.md) · start from a grid, `Pattern.notes(rows, beats=n)`, `Pattern.hits(rows, beats=n)` or capture `p = s.pattern(part, bar=i, bars=n)`. `p.vary` changes pitch, timing, dynamics or speed on a copy. `p.rewrite` replaces a passage or leaves a gap. Index, select with `at/between`, append notes or hits, `copy`, `velocity`, `shift`, `roll`. Use `with s.edit(part, bar=i, bars=n) as p:` for live edits.
-- `b.place(part, p, repeats=n)` repeats one phrase. `b.scene(parts, bars=n)` plays a mapping together. `b.sequence(*blocks)` plays mappings in order. `b.copy/move/remove` act on whole placements or direct onsets. `s.branch()` forks the arrangement. [Desk](kit/DESK.md) fits loops, changes keys and plays plug-ins. [Events](kit/API.md) expose the timeline.
+One main call per task. Bars and beats count from 0. A listener may count from 1, so name the bars you changed. A wrong call answers with the likely right one: read it and correct the line.
+
+| Task | Call |
+|---|---|
+| Notes | `s.bar(i).phrase(part, [(beat, pitch, length[, gain])])`. A pitch is `"A3"`, MIDI `57`, a degree `"5"` of the key, a list or `chord("Am7")` |
+| Hits, accents | `s.bar(i).hits(part, [0, 2, (3.5, .6)])`, a row is (beat, gain) |
+| Reusable phrase | `p = Pattern.notes(rows, beats=4)` or `Pattern("x...x...")`, then `s.bar(i).place(part, p, repeats=n)`. [Patterns](kit/PATTERNS.md) vary, rewrite and roll |
+| Several parts at once | `s.bar(i).scene({part: p, ...}, bars=n)` |
+| Edit written notes | `with s.edit(part, bar=i, bars=n) as p:` change `p[j].beat/pitch/duration/gain/ms`, or `s.bar(i).remove(part, bars=n)` and write again |
+| Repeat bars | `s.copy(bar, bars=n, to=bar, repeats=n, parts=None)` with their notes, sounds and automation |
+| Add or delete bars | `s.insert(bar, bars=n)`, `s.cut(bar, bars=n)` |
+| Tempo, feel, key | `s.bpm = 92`, `s.swing(.58, *parts)`, `s.transpose(semitones, *parts)` |
+| Level, place | `s[part].set(gain_db=-3, pan=.2, mute=False)`, 0 dB is unchanged |
+| Effects | `s[part].fx("space", reverb(size=.4, mix=.2))` from `effects`: `reverb`, `delay`, `lowpass`, `highpass`, `saturate`, or `desk.chain(plugins)`. `s.master.fx` for the mix |
+| Movement | `s.bar(i).automate(part, control, [(beat, value), ...])`, control is `gain_db`, `pan`, `lowpass` or `highpass`. The last value holds. A lowpass can only darken, so open a sound from a bright one |
+| Room for the kick | `s.duck(part, by, depth_db=6)` |
+| Change a sound | `s.swap(part, sound)`, with `bar=i, bars=n` only there. On Surge parts call `s.isolate(part, bar=i, bars=n)` before editing notes to keep [the other bars](kit/RACK.md#change-only-some-bars) identical |
+| Double a part | `s.layer(part, new_name, sound)` |
 
 ### Compare and finish
 
-- `s.listen()` prepares the mix, `s.listen(part)` a solo, `s.listen(part, sound=source)` a temporary replacement in context. Pass the returned `file` to `hear` for source cards.
-- `s.audition(part, within=options, bar=i)` keeps the backing. Blind trials hide labels. `s.compare` switches sources, patches or patterns. `s.preview` and `desk.previews` render alternatives.
-- `s[part].settings()`, `patch`, `tweak`, `set(gain_db=db, pan=position)` control tone, mute and poly/mono/retrigger/legato modes. Use `fx` on strips or master for filters, saturation, delay, reverb, plug-ins or custom chains. Bypass inserts or fade the master.
-- [Selected bars](kit/RACK.md#change-only-some-bars) · `s.swap(part, sound, bar=i, bars=n)` changes the sound there only, `s.undo_swap(part, bar=i)` restores it. On Surge parts call `s.isolate(part, bar=i, bars=n)` before editing notes to keep the other bars identical.
-- [Automation](kit/RACK.md#automation-and-ducking) · `s.bar(i).automate(part, control, [(beat, value), ...])` moves `gain_db`, `pan`, `lowpass` or `highpass`. The last value holds. `s.duck(part, by, depth_db=n)` dips a part on each hit of another.
-- `s.view()`, `s.arrangement()`, `s.song.view(i)`, `s.score().check(mono=parts)` show roles, starts and overlaps. `s.scope(*s.strips, bar=i)` checks the whole rack in one pass. Use `*parts` for a selection. Read `summary`, `plots`, `mix` and `stems`. `s.render(end, solo=parts)` renders beats. `s.export(path, bars=n)` verifies MP3/WAV. `session.deliver` accepts a finished stereo mix.
-- [The song](kit/SESSION.md#continue-a-song) · `s.save()` writes `song.json`. In every later script start with `s = Session.open()` and `print(s)`, then write only the change. It saves itself when the script succeeds. `Session.open(revision=n)` returns to an earlier state.
-- When the listener likes something or says not to touch it, first call `s.keep(part, "sound")` (also `"notes"`, `"mix"` or nothing for all). Kept material stays fixed until they ask, then `s.release(part, ...)`. Try alternatives on `s.branch()`.
-- `s.export` returns `status`. A `draft` lists what is `missing` with the call that supplies it. Run those calls or tell the listener what stays open. `s.status()` shows the same at any time.
-- [Versions](kit/SESSION.md#project-versions) · copies of a finished project. `from versions import Versions`. Use `v=Versions()`, `v.save(label, take=path, files=inputs)`, `v.log()`, `v.diff(a,b)`, `v.restore(a, new_folder)`. Save edits with `source=new_folder, parent=a`.
+| Task | Call |
+|---|---|
+| Hear | `s.listen(bar=i, bars=n)` the mix, `s.listen(part)` a solo, `s.listen(part, sound=x)` a trial in context. Pass `["file"]` to hear |
+| Choose a sound | `s.audition(part, within={"name": sound}, bar=i)` keeps the backing. `s.compare` also takes patterns and patches |
+| Offer a choice | `a = s.branch("softer bass")`, change and `a.export("a.mp3")`. It is stored with the song. When the listener decides: `s.choose("softer bass")` |
+| Show the listener | `.venv/bin/python kit/ui.py` prints a link to a [local player](kit/SESSION.md#the-player): loop bars, compare variants, choose, keep, undo. Give them the link |
+| Take back | `s.undo()` the last change, `s.undo(part)` only that part's |
+| Look | `print(s)` parts, bars, mix, variants, history. `s.score().check(mono=parts)` overlaps |
+| Check | `s.scope()` measures every part and bar. Read `summary` and open `plots`. For a long song go piece by piece with `bar=`, `bars=` |
+| Deliver | `s.export("take.mp3", tail_beats=4)`. `draft` lists what is `missing` with the call that supplies it. Run those calls or tell the listener what stays open |
+
+- [The song](kit/SESSION.md#continue-a-song) · end the first script with `s.save()`. Start every later one with `s = Session.open()` and `print(s)`, then write only the change. It saves itself when the script succeeds. A failed script saves nothing.
+- **The listener's choices.** When they like something or say not to touch it, call `s.keep(part, "sound", said="their words")` first (also `"notes"`, `"mix"` or nothing for all). It stays fixed until they ask: `s.release(part, "sound", said="their request")`. Your own favorites need no keep. Try alternatives on a branch.
+- More: [Rack](kit/RACK.md) modes, patches and layers, [Desk](kit/DESK.md) loops and plug-ins, [Events](kit/API.md), [Versions](kit/SESSION.md#project-versions) for copies of a finished project.

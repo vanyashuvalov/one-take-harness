@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>One Take</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1 class="title" id="song-title"></h1>
+  <p class="meta" id="facts"></p>
+  <div class="utilities">
+    <button class="tab" id="undo" disabled>Undo</button>
+    <button class="icon" id="theme" aria-label="Switch theme"></button>
+  </div>
+</header>
+<main>
+  <p id="notice" role="alert" hidden></p>
+  <section id="timeline" aria-label="Song">
+    <div class="line">
+      <h2 class="display" id="now-name"></h2>
+      <p class="hint" id="loop-text"></p>
+    </div>
+    <div id="stage">
+      <svg class="wave" aria-hidden="true"><path stroke="currentColor"/></svg>
+      <div id="region" hidden></div>
+      <div id="playhead" hidden></div>
+    </div>
+    <div id="ruler" aria-hidden="true"></div>
+  </section>
+  <section id="compare" aria-labelledby="compare-title" hidden>
+    <h2 class="title" id="compare-title">Compare</h2>
+    <div class="takes" id="takes"></div>
+  </section>
+  <section aria-labelledby="parts-title">
+    <h2 class="title" id="parts-title">Parts</h2>
+    <div id="parts"></div>
+  </section>
+  <section aria-labelledby="history-title">
+    <h2 class="title" id="history-title">History</h2>
+    <ol id="history"></ol>
+  </section>
+</main>
+<footer>
+  <button class="icon" id="back" aria-label="Back to the start"></button>
+  <button class="icon" id="play" aria-label="Play" disabled></button>
+  <button class="icon" id="loop" aria-label="Loop" aria-pressed="false"></button>
+  <div id="current"><strong id="playing"></strong><span class="hint" id="position"></span></div>
+  <output id="clock">0:00</output>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
