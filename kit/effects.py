@@ -63,7 +63,10 @@ class Master:
         out.bypass = self.bypass.copy()
         return out
 
-    def fx(self, name, effect=None, *, bypass=False):
+    def fx(self, name, effect=None, *, bypass=False, **options):
+        if options or (effect is None and not callable(name) and name not in self.effects):
+            import hints
+            raise hints.effect(name, options, 's.master', self.effects)
         if callable(name) and effect is None:
             effect, name = name, f'insert-{len(self.effects)+1}'
             while name in self.effects:
@@ -98,3 +101,7 @@ class Master:
             y = y.copy()
             y[-n:] *= np.linspace(1.,0.,n)[:,None] if n>1 else 0.
         return y
+
+
+import hints
+hints.guard(Master, settable={'effects', 'bypass', 'fade_seconds'})

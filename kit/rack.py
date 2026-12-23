@@ -9,6 +9,10 @@ from music import accepts
 from score import ownership
 import automation
 from multisample import Bank
+import hints
+from structure import swung
+
+_SETTINGS = 'source','gain_db','pan','mute','align','mode','glide_ms','follow'
 
 
 @dataclass(frozen=True, eq=False)
@@ -28,7 +32,7 @@ class Range:
         return f'bars {a:g}..{b-1:g}' if a==int(a) and b==int(b) else f'bars {a:g} to {b:g}'
 
 
-@dataclass
+@dataclass(repr=False)
 class Strip:
     name: str
     source: object
@@ -45,12 +49,29 @@ class Strip:
     ranges: tuple = ()
     automation: dict = field(default_factory=dict)
     ducks: dict = field(default_factory=dict)
+    swing: tuple = (.5, .5)
     _kept = frozenset()  # What the listener kept, see project.py
+
+    def __post_init__(self):
+        self._ready = True
+
+    def __repr__(self):
+        state = 'mute' if self.mute else f'{self.gain_db:+g} dB, pan {self.pan:+g}'
+        return f'Strip({self.name!r}, {_label(self)}, {state}). s[{self.name!r}].settings() shows everything'
+
+    def __setattr__(self, name, value):
+        # strip.gain_db = -3 is the same as set(gain_db=-3), with the same checks.
+        if name in _SETTINGS and '_ready' in self.__dict__:
+            self.set(**{name: value})
+        elif name.startswith('_') or name in self.__dataclass_fields__:
+            object.__setattr__(self, name, value)
+        else:
+            raise AttributeError(hints.unknown(Strip, name))
 
     def _hold(self, group):
         if group in self._kept:
             raise ValueError(f'{self.name}: the listener kept its {group}. Leave it, try ideas on s.branch(), or call '
-                             f's.release({self.name!r}, {group!r}) if they ask for a change')
+                             f"s.release({self.name!r}, {group!r}, said='their words') if they ask for a change")
 
     def range(self, event):
         at = ownership(event)
@@ -66,8 +87,8 @@ class Strip:
 
     def set(self, **changes):
         """Replace a source or set mix controls without rewriting the notes."""
-        if changes.keys() - {'source','gain_db','pan','mute','align','mode','glide_ms','follow'}:
-            raise ValueError('Use source, gain_db, pan, mute, align, follow, mode or glide_ms')
+        if changes.keys() - set(_SETTINGS):
+            raise hints.setting(changes, _SETTINGS, f's[{self.name!r}]')
         for name,value in changes.items():
             old = getattr(self,name)
             if self._kept and old is not value and (name=='source' or old!=value) and name!='follow':
@@ -75,8 +96,13 @@ class Strip:
         updated = replace(self, **changes)
         if updated.source is None or callable(updated.source)!=callable(self.source):
             raise ValueError('Keep the same source type: playable instrument or sample')
-        if not -1<=updated.pan<=1 or not np.isfinite(updated.gain_db):
-            raise ValueError('Use pan in [-1,1] and finite gain_db')
+        if not -1<=updated.pan<=1:
+            raise ValueError(f'{self.name}: pan goes from -1 (left) to 1 (right), got {updated.pan!r}')
+        if not -120<=updated.gain_db<=24:
+            raise ValueError(f'{self.name}: gain_db is in decibels, 0 is unchanged and -6 is half. '
+                             f'Use -120 to 24, got {updated.gain_db!r}')
+        if type(updated.mute) is not bool:
+            raise ValueError(f'{self.name}: mute is True or False')
         if updated.mode not in ('poly','mono','retrigger','legato') or (
                 updated.mode!='poly' and not callable(updated.source)):
             raise ValueError('Use poly, mono/retrigger or legato on a pitched strip')
@@ -96,7 +122,12 @@ class Strip:
             source = updated.source
             uid = None
             if isinstance(source, (str, Path)):
-                changes['source'] = box.path(source)
+                try:
+                    changes['source'] = box.path(source)
+                except (FileNotFoundError, KeyError):
+                    if isinstance(source, Path) or '/' in source or not source.strip():
+                        raise
+                    raise hints.sound(source, f's.swap({self.name!r}, sound)') from None
                 uid = changes['source'].stem
             elif isinstance(source, np.ndarray):
                 # Keep the live array editable. Its revision describes the assignment instant.
@@ -137,8 +168,10 @@ class Strip:
         factory,params = self._patch
         return self.patch(factory, **{**params,**changes})
 
-    def fx(self, name, effect=None, *, bypass=False):
+    def fx(self, name, effect=None, *, bypass=False, **options):
         """Named stereo array functions run in insertion order. None removes a slot."""
+        if options or (effect is None and not callable(name) and name not in self.effects):
+            raise hints.effect(name, options, f's[{self.name!r}]', self.effects)
         if callable(name) and effect is None:
             effect, name = name, f'insert-{len(self.effects)+1}'
             while name in self.effects:
@@ -178,6 +211,8 @@ class Strip:
         """Short text for views."""
         out = [f'{k} beat {m[0][0]:g}-{m[-1][0]:g}: {m[0][1]:g}>{m[-1][1]:g}'
                for k,moves in self.automation.items() for m in moves]
+        if self.swing[0]!=.5:
+            out.append(f'swing {self.swing[0]:g}'+(' on sixteenths' if self.swing[1]==.25 else ''))
         return out+[f'duck {by} -{d.depth_db:g}dB' for by,d in self.ducks.items()]
 
     def settings(self):
@@ -199,7 +234,7 @@ class Strip:
                     **extra,
                     mute=self.mute, align=self.align, mode=self.mode, glide_ms=self.glide_ms, follow=self.follow,
                     ranges=[(r.start,r.end,_label(r.strip or self)) for r in self.ranges],
-                    automation=dict(self.automation), ducks=dict(self.ducks),
+                    automation=dict(self.automation), ducks=dict(self.ducks), swing=self.swing,
                     effects=[(k,'off' if k in self.bypass else 'on') for k in self.effects])
 
     def process(self, audio, song=None):
@@ -249,7 +284,10 @@ class Rack:
         self._dry = playing.DryCache()
 
     def __getitem__(self, name):
-        return self.strips[name]
+        try:
+            return self.strips[name]
+        except (KeyError, TypeError):
+            raise hints.part(name, self.strips) from None
 
     def add(self, name, source, **settings):
         if name in self.strips:
@@ -272,7 +310,8 @@ class Rack:
             raise ValueError(f'{name} still ducks {", ".join(users)}. Mute it, or first call '
                              f'duck(part, {name!r}, depth_db=0)')
         # Keep a tombstone so a removed part cannot reappear as a dry passthrough.
-        strip = self.strips.pop(name)
+        strip = self[name]
+        del self.strips[name]
         self.removed.add(name)
         return strip
 
@@ -313,9 +352,15 @@ class Rack:
                 offset = offsets[id(player)]
                 return replace(e, source=player.source, offset=e.offset if offset is None else offset)
             current.edit(selected, resolve)
+            if strip.swing[0]!=.5:
+                chosen = iter(swung([e for e in current.events if e.part==name], strip, current.beats_per_bar))
+                current.events = [next(chosen) if e.part==name else e for e in current.events]
         return current
 
     def render(self, end, start=0, *, solo=(), mute=(), master=True, final=False, _stems=None):
         solo = (solo,) if isinstance(solo,str) else tuple(solo)
         mute = (mute,) if isinstance(mute,str) else tuple(mute)
         return playing.render(self,end,start,solo,mute,stems=_stems,master=master,final=final)
+
+
+hints.guard(Strip)

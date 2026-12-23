@@ -127,7 +127,7 @@ class Scripts(Case):
 class Listener(Case):
     def test_choice_survives_a_rerun_of_the_original_script(self):
         self.song()
-        ui = Session.open(by='listener')
+        ui = Session._open(by='listener')
         ui.swap('snare', hit(300))
         chosen = self.sound(ui)
         ui.save()
@@ -142,7 +142,8 @@ class Listener(Case):
 
     def test_agent_gets_a_clear_error_and_can_try_a_branch(self):
         s = self.song()
-        s.keep('snare')
+        s.keep('snare', said='leave it')
+        s.save()
         s = Session.open()
         for change in (lambda: s.swap('snare', hit(90)), lambda: s.swap('snare', hit(90), bar=1, bars=1),
                        lambda: s['snare'].set(gain_db=1), lambda: s['snare'].fx('x', lowpass(500)),
@@ -163,14 +164,14 @@ class Listener(Case):
         s.song.edit([e for e in s.song.events if e.part == 'snare'], lambda e: None)
         s.render(4)
         self.assertTrue(said and any(e.part == 'snare' for e in s.song.events))
-        s.release('snare', 'sound')
+        s.release('snare', 'sound', said='leave it')
         s.swap('snare', hit(90))
         with self.assertRaisesRegex(ValueError, 'kept its notes'):
             s.bar(0).hit('snare', 0)
 
     def test_choosing_a_branch_does_not_replace_kept_parts(self):
         s = self.song()
-        s.keep('snare', 'sound')
+        s.keep('snare', 'sound', said='leave it')
         kept = self.sound(s)
         b = s.branch()
         b.swap('snare', hit(90))
@@ -182,7 +183,7 @@ class Listener(Case):
     def test_stale_agent_merges_and_loses_nothing(self):
         self.song()
         said = self.notes()
-        agent, ui = Session.open(), Session.open(by='listener')
+        agent, ui = Session.open(), Session._open(by='listener')
         agent['lead'].set(gain_db=-5)
         agent['snare'].set(source=hit(100))
         ui.swap('snare', hit(300))
@@ -199,7 +200,7 @@ class Listener(Case):
 
     def test_live_agent_hears_the_choice_in_its_next_render(self):
         self.song()
-        agent, ui = Session.open(), Session.open(by='listener')
+        agent, ui = Session.open(), Session._open(by='listener')
         agent.render(4)
         ui.swap('snare', hit(300))
         ui.save()
@@ -220,7 +221,7 @@ class Status(Case):
         self.assertEqual(s.export('b.wav', bars=4)['status'], 'complete')
         self.assertIn('last take | b.wav', str(s))
         s['kick'].set(gain_db=-1)
-        self.assertEqual([m['what'] for m in s.status()['missing']], ['The song or rack changed after Scope'])
+        self.assertEqual([m['what'] for m in s.status()['missing']], ['Scope has not checked bars 0..3 of the current song'])
 
     def test_clipped_file_is_a_draft_and_names_are_never_reused(self):
         s = self.song()
@@ -233,8 +234,8 @@ class Status(Case):
 
     def test_overview_suggests_keeping_until_something_is_kept(self):
         s = self.song()
-        self.assertIn("first call s.keep('kick')", str(s))
-        s.keep('snare')
+        self.assertIn("first call s.keep('kick'", str(s))
+        s.keep('snare', said='leave it')
         self.assertNotIn('first call s.keep', str(s))
 
     def test_branch_take_is_recoverable_without_becoming_the_song(self):

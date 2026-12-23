@@ -620,5 +620,9 @@ def main():
     print(json.dumps(result, indent=2, allow_nan=False))
 
 
+import hints
+hints.guard(SoundBox)
+
+
 if __name__ == '__main__':
     main()

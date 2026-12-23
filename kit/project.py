@@ -12,13 +12,14 @@ import sys
 import numpy as np
 
 from automation import Duck
+import hints
 from music import Event
 from multisample import Bank
 from pattern import PlacedEvent
 
 FILE = 'song.json'
 # What a listener can keep, and the saved fields behind each word.
-GROUPS = dict(sound=('sound', 'align', 'mode', 'glide_ms', 'ranges'), notes=('notes',),
+GROUPS = dict(sound=('sound', 'align', 'mode', 'glide_ms', 'ranges'), notes=('notes', 'swing'),
               mix=('gain_db', 'pan', 'mute', 'effects', 'automation', 'ducks'))
 _GROUP = {field: group for group, fields in GROUPS.items() for field in fields}
 _REST = (None, None, 1., 0., 1., 0., None, 0., '', [])  # Defaults after the beat of a note row
@@ -206,6 +207,7 @@ def part_state(s, name):
                             for k, moves in strip.automation.items()},
                 ducks={k: [_num(v) for v in (d.depth_db, d.attack_ms, d.hold_ms, d.release_ms)]
                        for k, d in strip.ducks.items()},
+                swing=[_num(v) for v in strip.swing],
                 notes=rows(e for e in s.song.events if e.part == name))
 
 
@@ -248,7 +250,7 @@ def put(s, name, field, value):
     try:
         if field == 'sound':
             source = load_source(s.box, value)
-            strip.source = source
+            strip.__dict__['source'] = source
             strip.set(source=source)
             s._swaps.pop(name, None)
         elif field == 'ranges':
@@ -264,8 +266,10 @@ def put(s, name, field, value):
             at = next((i for i, e in enumerate(old) if e.part == name), len(old))
             new = list(events(name, strip.source, value))
             s.song.events = [e for e in old[:at] if e.part != name]+new+[e for e in old[at:] if e.part != name]
+        elif field == 'swing':
+            strip.swing = tuple(map(float, value))
         else:
-            setattr(strip, field, value)
+            strip.__dict__[field] = value  # Saved together, so check nothing halfway through.
     finally:
         strip._kept = held
 
@@ -278,7 +282,7 @@ def create(s, name, data):
     s.removed.discard(name)
     s.song.events = [e for e in s.song.events if e.part != name]
     for field in ('sound', 'align', 'mode', 'glide_ms', 'gain_db', 'pan', 'mute', 'effects', 'automation',
-                  'ducks', 'notes', 'ranges'):
+                  'ducks', 'swing', 'notes', 'ranges'):
         put(s, name, field, data[field])
 
 
@@ -301,7 +305,7 @@ def load(s, data):
     s.song.events = []
     for name, part in data['parts'].items():
         create(s, name, part)
-    for field in ('master', 'loose'):
+    for field in ('bpm', 'key', 'beats_per_bar', 'master', 'loose'):
         _put_shared(s, field, data[field])
     # The mix adds parts in the order of their first notes. Keep that order to the last bit.
     place = {name: i for i, name in enumerate(data['order'])}
@@ -332,7 +336,18 @@ class Store:
                                     f'No {FILE} in {self.root}. Start with s = Session(bpm, key=...) and s.save()') from None
         if data.get('format') != 1:
             raise ValueError(f'{path.name} was saved by a newer One Take Harness. Update it first.')
+        for part in data['parts'].values():
+            part.setdefault('swing', [.5, .5])  # Songs from before s.swing()
         return data
+
+    def fork(self, data, head):
+        """The revision holding this state, usually the current one."""
+        for doc in (head, *(self.read(n) for n, _, _ in reversed(head['log'][:-1]) if (self.history/f'{n:06}.json').exists())):
+            if {k: doc[k] for k in data} == data:
+                return doc['revision']
+        doc = dict(head, revision=self.next(), change='start of a variant', **data)
+        self.write(doc, head=False)
+        return doc['revision']
 
     @contextmanager
     def lock(self):
@@ -401,17 +416,26 @@ class Project:
     _by = 'agent'
     _base = _revision = _stamp = None
     _settling = False
+    _variant = _parent = _fork = _take = None
 
     def _start_project(self):
-        self._keeps = {}
+        self._keeps, self._kept_values = {}, {}
+        self._pending = []  # keep, release and choose wait here until the script succeeds
+        self._reshaped = {}  # Kept notes that moved with their bars: {part: (before, after)}
+        self._changes = {}  # Other fields for the next song.json
 
     @property
     def _store(self):
         return Store(self._box.root if self._box is not None else Path.cwd())
 
     @classmethod
-    def open(cls, folder='.', *, revision=None, by='agent'):
+    def open(cls, folder='.', *, revision=None):
         """Continue the song in this folder. It saves itself when the script ends without an error."""
+        return cls._open(folder, revision, 'agent')
+
+    @classmethod
+    def _open(cls, folder='.', revision=None, by='agent'):
+        # Only the listener's own controls open the song as 'listener'.
         from soundbox import SoundBox, active
         box = active() if folder == '.' else None
         box = box or SoundBox(folder)
@@ -442,16 +466,34 @@ class Project:
             _open.append(self)
 
     def _hold_parts(self, doc):
-        self._keeps = doc['kept']
-        self._kept_values = {n: doc['parts'][n] for n in doc['kept'] if n in doc['parts']}
+        self._keeps = {k: dict(v) for k, v in doc['kept'].items()}
+        for change in self._pending:
+            self._mark(*change)
+        self._kept_values = {n: doc['parts'][n] for n in self._keeps if n in doc['parts']}
+        for name, (before, after) in self._reshaped.items():
+            if self._kept_values.get(name) == before:  # Otherwise the listener has changed it since.
+                self._kept_values[name] = after
+        self._arm()
+
+    def _arm(self):
         for name, strip in self.strips.items():
             groups = self._keeps.get(name, {}).get('what', ())
-            strip._kept = frozenset(groups if self._linked and self._by != 'listener' else ())
+            strip._kept = frozenset(groups if not self._branched and self._by != 'listener' else ())
 
     def _hold(self, part, group):
         strip = self.strips.get(part)
         if strip is not None:
             strip._hold(group)
+
+    def _rekeep(self, parts):
+        """Copying or cutting bars moves kept notes along. What the listener chose is still the same."""
+        for name in parts:
+            old = self._kept_values.get(name)
+            if old is not None and name in self.strips:
+                new = part_state(self, name)
+                fields = {f for g in self._keeps[name]['what'] for f in GROUPS[g]}
+                self._kept_values[name] = {**old, **{f: new[f] for f in fields}}
+                self._reshaped[name] = self._reshaped.get(name, (old,))[0], self._kept_values[name]
 
     def _settle(self):
         """Take in newer saves and put back whatever the listener kept."""
@@ -492,11 +534,11 @@ class Project:
                     put(self, name, field, value[field])
                 if fields:
                     say(f"{name} keeps the listener's {group}. "
-                        f"Only if they ask for a change: s.release({name!r}, {group!r})")
+                        f"Only if they ask for a change: s.release({name!r}, {group!r}, said='their words')")
 
-    def _merge(self, doc):
-        """Another session saved first. Take its changes, keep ours elsewhere, lose neither."""
-        mine, base = state(self), self._base
+    def _take_over(self, base, doc):
+        """Bring the changes between two saved states into this song. Returns what both sides changed."""
+        mine = state(self)
         lost = {}
         for name in dict.fromkeys([*doc['parts'], *base['parts'], *mine['parts']]):
             theirs, old, own = (x['parts'].get(name) for x in (doc, base, mine))
@@ -525,6 +567,12 @@ class Project:
                 if mine[field] != base[field]:
                     lost.setdefault('song', set()).add(field)
                 _put_shared(self, field, doc[field])
+        return lost
+
+    def _merge(self, doc):
+        """Another session saved first. Take its changes, keep ours elsewhere, lose neither."""
+        mine = state(self)
+        lost = self._take_over(self._base, doc)
         text = f"Revision {doc['revision']} by {doc['by']} is newer ({doc['change']}). Merged."
         if lost:
             with self._store.lock():
@@ -537,15 +585,21 @@ class Project:
 
     def _document(self, data, change, head, revision, take=None):
         log = [*(head['log'] if head else []), [revision, self._by, change]][-12:]
+        carried = {k: head[k] for k in ('variants', 'chosen') if head and k in head}
         return dict(format=1, revision=revision, by=self._by, saved=datetime.now(timezone.utc).isoformat(timespec='seconds'),
-                    change=change, log=log, kept=head['kept'] if head else {},
-                    take=take or (head['take'] if head else None), **data)
+                    change=change, previous=head['revision'] if head else None, log=log, kept=head['kept'] if head else {},
+                    **{**carried, **self._changes}, take=take or (head['take'] if head else None), **data)
 
-    def save(self, note=None, *, _take=None, _keep=None, _head=True):
+    def save(self, note=None):
         """Write song.json now. On a branch this makes the branch the song. Earlier revisions stay available."""
+        return self._save(note)
+
+    def _save(self, note=None, take=None):
         self.box
-        if _head and self._branched:
+        if self._branched:
             self._branched = False
+            if self._variant is not None:
+                self._changes['chosen'] = self._variant
             if self._store.file.exists():
                 self._link(self._store.read())
                 self._base = None  # Every difference is intended.
@@ -554,62 +608,199 @@ class Project:
         data = state(self)
         with store.lock():
             head = store.read() if store.file.exists() else None
-            if _head and self._linked and head and head['revision'] != self._revision:
-                stale = True
-            else:
-                stale = False
+            stale = bool(self._linked and head and head['revision'] != self._revision)
+            if not stale:
                 diff = changes(head, data) if head else {'song': {'created'}}
-                if _head and head and data == {k: head[k] for k in data} and not (note or _take or _keep is not None):
+                if head and data == {k: head[k] for k in data} and not (note or take or self._pending or self._changes):
+                    self._reshaped = {}
                     self._link(head)
                     return dict(revision=head['revision'], changed='')
-                words = _words(diff)
-                doc = self._document(data, ' | '.join(filter(None, (note, words, _take and 'export '+_take['file']))), head, store.next(), _take)
-                if _keep is not None:
-                    doc['kept'] = _keep
+                notes = [self._changes.pop('note', None)]+[f"{part}: {'keep' if on else 'release'} {', '.join(g for g in GROUPS if g in what)} ({said!r})"
+                         for part, what, on, said in self._pending]
+                doc = self._document(data, ' | '.join(filter(None, (note, *notes, _words(diff),
+                                                                    take and 'export '+take['file']))), head, store.next(), take)
+                self._keeps = {k: dict(v) for k, v in doc['kept'].items()}
+                for change in self._pending:
+                    self._mark(*change)
                 if self._by == 'listener':
                     # A direct edit is a choice. Agents leave it alone from now on.
-                    doc['kept'] = {k: dict(v) for k, v in doc['kept'].items()}
                     for name, what in diff.items():
                         what = set(GROUPS) if 'added' in what else what & set(GROUPS)
                         if name in data['parts'] and what:
-                            what |= set(doc['kept'].get(name, {}).get('what', ()))
-                            doc['kept'][name] = dict(what=[g for g in GROUPS if g in what])
-                doc['kept'] = {k: v for k, v in doc['kept'].items() if k in data['parts']}
-                if _take:
-                    _take['revision'] = doc['revision']
-                store.write(doc, head=_head)
+                            self._mark(name, what, True, 'changed by hand')
+                doc['kept'] = {k: v for k, v in self._keeps.items() if k in data['parts']}
+                if take:
+                    take['revision'] = doc['revision']
+                store.write(doc)
         if stale:  # Someone saved between the merge and the lock.
-            return self.save(note, _take=_take, _keep=_keep)
-        if _head:
-            if head and not self._linked:
-                say(f"Replaced revision {head['revision']}. Session.open(revision={head['revision']}) has it.")
-            self._link(doc)
-        self._box.event('song.save', session=self._session, revision=doc['revision'], by=self._by, head=_head)
+            return self._save(note, take)
+        if head and not self._linked:
+            say(f"Replaced revision {head['revision']}. Session.open(revision={head['revision']}) has it.")
+        self._pending, self._changes, self._reshaped = [], {}, {}
+        self._link(doc)
+        self._box.event('song.save', session=self._session, revision=doc['revision'], by=self._by, head=True)
         return dict(revision=doc['revision'], changed=doc['change'])
 
-    def keep(self, part, *what):
-        """Protect what the listener likes: 'sound', 'notes', 'mix', or all three. Later agents cannot change it."""
-        return self._keep(part, what, True)
+    # Variants: one idea beside the song
 
-    def release(self, part, *what):
-        """Allow changes again, once the listener asks for them."""
-        return self._keep(part, what, False)
+    def _start_variant(self, parent):
+        if parent._branched:
+            raise ValueError('Fork the song itself, not another variant. Each variant is compared with the song')
+        if not isinstance(self._variant, str) or not self._variant.strip():
+            raise ValueError("Name the variant for the listener, for example s.branch('softer bass')")
+        self._fork = state(parent)
+        self._pending, self._changes, self._reshaped = [], {}, {}
+        _open.append(self)
 
-    def _keep(self, part, what, on):
-        self[part]
-        what = set(what or GROUPS)
-        if what-set(GROUPS):
-            raise ValueError("Use 'sound', 'notes' or 'mix'")
+    def _save_variant(self, take=None):
+        """Store the variant as its own revision and list it in song.json."""
+        store = self._store
+        data = state(self)
+        if self._variant is not None and (not store.file.exists() or state(self._parent) != self._parent._base):
+            self._parent._save()  # A variant needs the song it differs from.
+        with store.lock():
+            head = store.read() if store.file.exists() else None
+            known = (head or {}).get('variants', {}).get(self._variant or '', {})
+            words = _words(changes(self._fork, data)) if self._fork else 'branch'
+            doc = self._document(data, ' | '.join(filter(None, (f'variant {self._variant!r}' if self._variant else '',
+                                                               words, take and 'export '+take['file']))), head, store.next(), take)
+            if take:
+                take['revision'] = doc['revision']
+            store.write(doc, head=False)
+            if self._variant is not None:
+                fork = store.fork(self._fork, head)
+                head.setdefault('variants', {}).pop(self._variant, None)
+                head['variants'][self._variant] = dict(revision=doc['revision'], fork=fork, change=words,
+                                                       take=take['file'] if take else known.get('take'))
+                if head.get('chosen') == self._variant:
+                    head['chosen'] = None
+                store.write(head)
+        self._saved = data
+        self._box.event('song.save', session=self._session, revision=doc['revision'], by=self._by, head=False)
+        return dict(revision=doc['revision'], changed=doc['change'])
+
+    def choose(self, name):
+        """Make a named variant the song. Choosing another one later swaps them. Other edits stay."""
         if self._branched:
-            raise ValueError('Choose the branch first with its save(), then keep or release parts')
-        self.save()
-        kept = {k: dict(v) for k, v in self._keeps.items()}
-        now = set(kept.get(part, {}).get('what', ()))
+            raise ValueError(f's.choose({name!r}) belongs to the song, not to a variant')
+        if not self._store.file.exists():
+            raise ValueError("No variants yet. Start one with a = s.branch('softer bass')")
+        self._flush_variants()
+        self._settle()
+        head = self._store.read()
+        found = head.get('variants', {})
+        if name not in found:
+            near = hints.closest(name, found)
+            raise ValueError(f'No variant {name!r}. '+(f'Did you mean {near!r}? ' if near else '') +
+                             f"Variants: {', '.join(map(repr, found)) or 'none yet, start one with s.branch(name)'}")
+        current = self._changes.get('chosen', head.get('chosen'))
+        if current == name:
+            return self
+        if current in found:  # Take the other choice back first.
+            self._take_over(self._store.read(found[current]['revision']), self._store.read(found[current]['fork']))
+        lost = self._take_over(self._store.read(found[name]['fork']), self._store.read(found[name]['revision']))
+        if lost:
+            say(f'{name!r} replaced later changes to {_words(lost)}. s.undo() takes the choice back')
+        self._changes['chosen'] = name
+        self._changes['note'] = f'choose {name!r}'
+        return self
+
+    def _flush_variants(self):
+        for s in _open:
+            if s._branched and s._parent is self and s._variant is not None and state(s) != getattr(s, '_saved', None):
+                s._save_variant()
+
+    def undo(self, *parts):
+        """Take back the last change: unsaved edits first, then one saved step per call.
+
+        With names only those parts go back to how they were before their latest change."""
+        if self._branched:
+            raise ValueError('Undo belongs to the song. Drop a variant by not choosing it')
+        for name in parts:
+            if name not in self._base['parts'] if self._base else True:
+                self[name]
+        if not self._linked:
+            raise ValueError('Nothing is saved yet. Edit the script instead')
+        self._settle()
+        now, store = state(self), self._store
+        head = store.read()
+        def pick(doc, name):
+            return doc['parts'].get(name) if name else {k: v for k, v in doc.items() if k in now}
+        targets = {}
+        for name in parts or (None,):
+            mine = now['parts'].get(name) if name else now
+            doc = head
+            while pick(doc, name) == mine:
+                back = doc.get('undone', {})
+                number = back.get(name or '*', back.get('*', doc.get('previous')))
+                if number is None:
+                    raise ValueError(f"No earlier version of {name or 'the song'} is saved")
+                doc = store.read(number)
+            targets[name] = doc
+        for name, doc in targets.items():
+            if name is None:
+                load(self, doc)
+                self._hold_parts(head)
+            elif doc['parts'].get(name) is None:
+                self.remove(name)
+            elif name not in self.strips:
+                create(self, name, doc['parts'][name])
+            else:
+                for group in {_GROUP[f] for f, v in doc['parts'][name].items() if v != now['parts'][name][f]}:
+                    self._hold(name, group)
+                for field, value in doc['parts'][name].items():
+                    if value != now['parts'][name][field]:
+                        put(self, name, field, value)
+            self._changes.setdefault('undone', {})[name or '*'] = doc['revision']
+        self._changes['note'] = 'undo '+(', '.join(parts) or 'the last change')
+        if not parts and head.get('chosen') and targets[None].get('chosen') != head['chosen']:
+            self._changes['chosen'] = targets[None].get('chosen')
+        return self
+
+    # What the listener decided
+
+    def keep(self, part, *what, said=None):
+        """The listener likes a part: protect its 'sound', 'notes', 'mix' or all three from every later edit.
+
+        said quotes the listener. Your own taste needs no protection."""
+        return self._keep(part, what, True, said)
+
+    def release(self, part, *what, said=None):
+        """The listener asks to change something they kept. said quotes that request."""
+        return self._keep(part, what, False, said)
+
+    def _keep(self, part, what, on, said):
+        self[part]
+        word = 'keep' if on else 'release'
+        for x in what:
+            if x not in GROUPS:
+                near = hints.closest(x, GROUPS)
+                raise ValueError(f"No {x!r} to {word}. "+(f'Did you mean {near!r}? ' if near else '')+"Use 'sound', 'notes' or 'mix'")
+        if not isinstance(said, str) or not said.strip():
+            args = ', '.join(map(repr, (part, *what)))
+            raise ValueError(f"Quote the listener: s.{word}({args}, said='their words'). " +
+                             ('It protects their choice, not yours.' if on else
+                              'If they did not ask for this, leave the part and offer the idea as s.branch(name).'))
+        if self._branched:
+            raise ValueError(f'Choose the variant first, then {word} parts of the song')
+        change = part, set(what or GROUPS), on, ' '.join(said.split())[:160]
+        self._pending.append(change)
+        self._mark(*change)
+        if on:
+            now = part_state(self, part)
+            self._kept_values[part] = {**now, **{f: v for f, v in self._kept_values.get(part, {}).items()
+                                                 if _GROUP[f] not in change[1]}}
+        self._arm()
+        if self not in _open:
+            _open.append(self)
+        return self
+
+    def _mark(self, part, what, on, said):
+        old = self._keeps.pop(part, {})
+        now = set(old.get('what', ()))
         now = now | what if on else now-what
-        kept.pop(part, None)
         if now:
-            kept[part] = dict(what=[g for g in GROUPS if g in now])
-        return self.save(f"{part}: {'keep' if on else 'release'} {', '.join(sorted(what))}", _keep=kept)
+            self._keeps[part] = dict(what=[g for g in GROUPS if g in now], said=said if on else old.get('said', ''))
 
     def status(self):
         """What a finished take still lacks, each with the call that supplies it."""
@@ -623,7 +814,7 @@ class Project:
                                                           for r in part['ranges'])]:
                 assigned[label] = (sound or {}).get('sound')
         parts = set(self._assigned(self.strips))
-        seen, scoped, run = set(), None, None
+        seen, scoped, spans, run = set(), False, [], None
         with self._box._db() as db:
             for op, text in db.execute("""SELECT op,details FROM log WHERE status='ok' AND op IN
                     ('scope.page','song.scope','managed.begin','managed.research') ORDER BY seq"""):
@@ -631,8 +822,9 @@ class Project:
                 if op == 'scope.page':
                     seen.update(row['ids'])
                 elif op == 'song.scope':
-                    scoped = 'current' if row['state'] == mark and parts <= set(row['parts']) else scoped and 'old'
-                    scoped = scoped or 'old'
+                    scoped = True
+                    if row['state'] == mark and parts <= set(row['parts']) and 'end' in row:
+                        spans.append((row['start'], row['end']))
                 elif op == 'managed.begin':
                     run = row['token']
                 elif row['token'] == run:
@@ -645,9 +837,13 @@ class Project:
         for name, uid in assigned.items():
             if uid and uid not in seen:
                 need(f'{name}: source card not inspected', f's.box.listen({uid[:12]!r})')
-        if scoped != 'current':
-            need('Scope has not covered the whole rack' if scoped is None else 'The song or rack changed after Scope',
-                 's.scope(*s.strips, bar=i)')
+        unit, at = self.song.beats_per_bar, 0.
+        for start, end in sorted(spans):  # Several passes can cover a long song piece by piece.
+            at = max(at, end) if start <= at+1e-6 else at
+        if at < self.bars*unit-1e-6:
+            first = int(at//unit)
+            need(f'Scope has not checked bars {first}..{self.bars-1}'+(' of the current song' if scoped and not spans else ''),
+                 's.scope()' if not first else f's.scope(bar={first}, bars={self.bars-first})')
         notes = []
         for name, part in [*data['parts'].items(), ('master', data['master'])]:
             live = self.master if name == 'master' else self[name]
@@ -662,11 +858,10 @@ class Project:
 
     def __str__(self):
         self._settle()
-        end = max((e.beat+(e.duration or 0) for e in self.song.events), default=0)
-        bars = max(1, int(np.ceil(end/self.song.beats_per_bar-1e-9)))
+        bars = self.bars
         doc = self._store.read() if self._linked else None
         lines = [f"{'song.json revision '+str(self._revision) if doc else 'not saved yet, use s.save()'} | "
-                 f'{self.song.bpm:g} BPM | {self.song.key or "no key"} | {bars} bars, {self.song.beats_per_bar:g} beats each',
+                 f'{self.song.bpm:g} BPM | {self.song.key or "no key"} | {bars} bars (0..{bars-1}, the first is bar 0), {self.song.beats_per_bar:g} beats each',
                  self.arrangement(bar=0, bars=bars)]
         for name, strip in self.strips.items():
             more = [f'{strip.gain_db:+g} dB'] if strip.gain_db else []
@@ -674,11 +869,16 @@ class Project:
             more += [k+(' (off)' if k in strip.bypass else '') for k in strip.effects]+strip._moves()
             if more:
                 lines.append(f"mix | {name}: {', '.join(more)}")
-        lines += [f"kept by the listener | {name}: {', '.join(v['what'])}" for name, v in self._keeps.items()]
+        lines += [f"kept by the listener | {name}: {', '.join(v['what'])}"+(f" ({v['said']!r})" if v.get('said') else '')
+                  for name, v in self._keeps.items()]
+        chosen = self._changes.get('chosen', (doc or {}).get('chosen'))
+        for name, v in list((doc or {}).get('variants', {}).items())[-6:]:
+            lines.append(f"variant | {name!r}: {v['change']}"+(f" | {v['take']}" if v['take'] else '') +
+                         (' | chosen' if name == chosen else f' | s.choose({name!r}) makes it the song'))
         if doc and self._branched is False and not self._keeps:
             name = next(iter(self.strips), 'part')
-            lines.append(f'kept | nothing. If the listener likes a part or says not to touch it, first call s.keep({name!r}) '
-                         "or only its 'sound', 'notes' or 'mix'")
+            lines.append(f'kept | nothing. If the listener likes a part or says not to touch it, first call '
+                         f"s.keep({name!r}, said='their words'), or only its 'sound', 'notes' or 'mix'")
         if doc:
             lines += [f'revision {n} by {by} | {change[:200]}' for n, by, change in doc['log'][-5:]]
             if doc['take']:
@@ -687,15 +887,19 @@ class Project:
                              + ''.join(f"\n  missing: {m['what']} > {m['fix']}" for m in take['missing']))
         return '\n'.join(lines)
 
-    def _delivered(self, report):
+    def _delivered(self, report, bars):
         """Every export keeps the exact arrangement that made it."""
         result = self.status()
         if report['over_full_scale']:
             result['missing'].append(dict(what=f"The file clips at {report['peak_dbfs']:+g} dBFS",
                                           fix='lower the loud parts with s[part].set(gain_db=...), then export again'))
             result['status'] = 'draft'
+        if bars < self.bars:
+            result['missing'].append(dict(what=f'The file holds {bars:g} of {self.bars} bars',
+                                          fix=f's.export(new_name) without bars= for the whole song'))
+            result['status'] = 'draft'
         take = dict(file=str(report['path']), **result)
-        saved = self.save(_take=take, _head=not self._branched)
+        saved = self._save_variant(take) if self._branched else self._save(take=take)
         report.update(revision=saved['revision'], **result)
         return report
 
@@ -711,14 +915,18 @@ def fingerprint(data):
 @atexit.register
 def _finish():
     failed = getattr(sys, 'last_exc', None) is not None
-    for s in _open:
+    for s in [*_open]:
         try:
-            if not s._store.file.exists() or state(s) == s._base:
+            if s._branched:
+                if s._parent._branched or state(s) in (getattr(s, '_saved', None), s._fork):
+                    continue
+            elif not (s._pending or s._changes) and (not s._store.file.exists() or state(s) == s._base):
                 continue
             if failed:
                 say('Nothing saved because the script failed. Fix it and run the whole script again.')
-            else:
-                row = s.save()
+                break
+            row = s._save_variant() if s._branched else s._save()
+            if row['changed']:
                 say(f"Saved revision {row['revision']}: {row['changed']}")
         except Exception as exc:
             say(f'Not saved. {type(exc).__name__}: {exc}')

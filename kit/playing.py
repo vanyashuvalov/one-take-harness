@@ -1,5 +1,7 @@
 """Sample-clock voice allocation and render reuse for Session."""
 from collections import OrderedDict
+from copy import copy
+from dataclasses import replace
 from hashlib import blake2b
 import os
 from pathlib import Path
@@ -8,6 +10,7 @@ import numpy as np
 from music import SR, playback, playback_cache, stereo
 from multisample import Bank
 from score import ownership
+from structure import swung
 
 _SPLICE = round(.005*SR)
 _TAIL = 10*SR
@@ -53,6 +56,10 @@ class DryCache:
     def get(self, song, name, strip, end):
         events = [e for e in song.events if e.part==name]
         frames = song.frames(end)
+        if strip and strip.ranges and strip.swing[0]!=.5:
+            # The remembered notes swing like the live ones.
+            strip = copy(strip)
+            strip.ranges = tuple(replace(r,before=tuple(swung(r.before,strip,song.beats_per_bar))) for r in strip.ranges)
         if strip and strip.ranges:
             return self._ranged(song,events,strip,frames)
         if strip and hosted(strip.source):

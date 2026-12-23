@@ -8,6 +8,7 @@ import numpy as np
 import soundfile as sf
 from scipy.signal import firwin, resample_poly
 from math import gcd, ceil
+import hints
 from fractions import Fraction
 
 SR = 44100
@@ -133,11 +134,13 @@ class Song:
         return round(beats*60*SR/self.bpm)
 
     def sample(self, part, beat, source, gain=1., pan=0., duration=None, offset=0., rate=1.):
+        hints.gain(gain, f'{part} at beat {beat:g}')
         e = Event(part, beat, source, gain, pan, duration, offset, rate)
         self.events.append(e)
         return e
 
     def note(self, part, beat, key, duration, synth, gain=1., pan=0.):
+        hints.gain(gain, f'{part} at beat {beat:g}')
         accepts(synth, part, beat, key, gain)
         e = Event(part, beat, synth, gain, pan, duration, 0., 1., key)
         self.events.append(e)

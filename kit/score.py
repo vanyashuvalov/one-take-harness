@@ -5,6 +5,7 @@ import re
 
 import numpy as np
 from scipy.signal import resample
+import hints
 from music import Song as Timeline, SR, accepts, load, stereo
 
 
@@ -25,13 +26,41 @@ def _spelling(text):
     return text.strip().replace('♭', 'b').replace('♯', '#')
 
 
+_CHORDS = {'': '0 4 7', 'maj': '0 4 7', 'm': '0 3 7', 'min': '0 3 7', '5': '0 7', '6': '0 4 7 9', 'm6': '0 3 7 9',
+           '7': '0 4 7 10', 'maj7': '0 4 7 11', 'm7': '0 3 7 10', 'min7': '0 3 7 10', 'mmaj7': '0 3 7 11',
+           'dim': '0 3 6', 'dim7': '0 3 6 9', 'm7b5': '0 3 6 10', 'aug': '0 4 8', 'sus2': '0 2 7', 'sus4': '0 5 7',
+           '7sus4': '0 5 7 10', 'add9': '0 4 7 14', 'madd9': '0 3 7 14', '9': '0 4 7 10 14', 'maj9': '0 4 7 11 14',
+           'm9': '0 3 7 10 14', '11': '0 4 7 10 14 17', 'm11': '0 3 7 10 14 17', '13': '0 4 7 10 14 21'}
+_CHORD = r'([A-Ga-g][#b]?)('+'|'.join(sorted(_CHORDS, key=len, reverse=True))+r')(?:/([A-Ga-g][#b]?))?'
+
+
+def chord(name, octave=3, *, inversion=0):
+    """Notes of a named chord as MIDI numbers: chord('Am7'), chord('C/E'). Voice them further by hand."""
+    match = re.fullmatch(_CHORD, _spelling(name))
+    if not match:
+        raise ValueError(f'Unknown chord {name!r}. Qualities: '+', '.join(filter(None, _CHORDS))+'. Or list the notes yourself')
+    root, quality, bass = match.groups()
+    tones = [int(key(f'{root}{octave}'))+int(n) for n in _CHORDS[quality].split()]
+    for _ in range(inversion):
+        tones = [*tones[1:], tones[0]+12]
+    if bass:
+        low = int(key(f'{bass}{octave}'))
+        tones.insert(0, low-12 if low >= tones[0] else low)
+    return tones
+
+
 def key(value):
     """Absolute scientific pitch or numeric MIDI, including fractional MIDI."""
     if not isinstance(value, str):
         return float(value)
     match = re.fullmatch(r'([A-Ga-g])([#b]?)(-?\d+)', _spelling(value))
     if not match:
-        raise ValueError(f'Expected an absolute note like Eb4, got {value!r}')
+        if re.fullmatch('[A-Ga-g][#b]?', _spelling(value)):
+            raise ValueError(f'{value!r} needs an octave, for example {value}3. For the triad write chord({value!r})')
+        if re.fullmatch(_CHORD, _spelling(value)):
+            raise ValueError(f'{value!r} is a chord. Write chord({value!r}), it returns its notes: '
+                             f'from session import chord')
+        raise ValueError(f"Expected a note like 'Eb4', a MIDI number or a scale degree like '5', got {value!r}")
     name, accidental, octave = match.groups()
     return 12*(int(octave)+1) + 'C D EF G A B'.index(name.upper()) + {'#':1, 'b':-1, '':0}[accidental]
 
@@ -92,7 +121,14 @@ def phrase(song, part, synth, notes, *, at=0, transpose=0, key=None, octave=4, *
     pending = []
     if key is not None:
         _scale(key, octave)
-    for beat, pitches, length, *level in notes:
+    for row in notes:
+        if isinstance(row, dict):
+            get = lambda *names: next((row[n] for n in names if n in row), '?')
+            raise ValueError('Rows are (beat, pitch, length[, gain]), not dictionaries. This one is '
+                             f"({get('beat','time','start')!r}, {get('pitch','note','key','value')!r}, {get('duration','length')!r})")
+        if not isinstance(row, (tuple, list)) or len(row) < 3:
+            raise ValueError(f'Rows are (beat, pitch, length[, gain]), got {row!r}')
+        beat, pitches, length, *level = row
         if not np.isfinite([beat, length, at]).all() or length<=0 or len(level)>1:
             raise ValueError('Expected positive beat length and at most one gain')
         for value in pitches if isinstance(pitches, (tuple, list)) else [pitches]:

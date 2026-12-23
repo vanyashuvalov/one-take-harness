@@ -5,6 +5,7 @@ from math import isclose, isfinite
 from numbers import Real
 from uuid import uuid4
 
+import hints
 from music import Event, accepts
 from phrase_tools import Variations
 from phrase_edits import edit as edit_performance
@@ -137,10 +138,13 @@ class Pattern(Variations):
     def compile(self, part, source, start, bpm, key):
         # Compile before touching the score so one invalid chord tone cannot half-apply an edit.
         for e in self:
+            if isinstance(e.gain,(list,tuple)):
+                raise ValueError(f'{part} at beat {e.beat:g}: one gain per note. p.velocity([1, .7]) cycles accents')
             if (not all(map(isfinite,(e.beat,e.gain,e.pan,e.rate,e.offset,e.ms))) or
                     e.rate<=0 or not -1<=e.pan<=1 or e.offset<0 or
                     (e.duration is not None and (not isfinite(e.duration) or e.duration<=0))):
                 raise ValueError(f'Invalid event on {part} at {e.beat}')
+            hints.gain(e.gain, f'{part} at beat {e.beat:g} of the pattern')
             if (e.pitch is not None) != callable(source):
                 raise ValueError(f'Use only notes on a pitched strip or only hits on a sample: {part}')
             k = None if e.pitch is None else pitch(e.pitch,key)
@@ -170,3 +174,7 @@ class PatternEditor:
                           replace=replace, key=key)
 
     edit = edit_performance
+
+
+hints.guard(Point, settable=set(Point.__dataclass_fields__))
+hints.guard(Pattern, settable={'events', 'beats', 'family'})

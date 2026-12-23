@@ -23,7 +23,9 @@ from studio import audition
 from pattern import Pattern, PatternEditor
 from arranger import Arranger
 from phrase_tools import usage
-from score import ownership
+import hints
+from score import chord, ownership
+from structure import Structure
 from soundbox import SoundBox, active
 from project import Project, fingerprint, state
 
@@ -129,6 +131,9 @@ class Bar(Arranger):
         self.at = session.song.bar(index)
         self.key = key
 
+    def __repr__(self):
+        return f'Bar({self.index:g}), from beat {self.at:g} of the song'
+
     def note(self, part, beat, value, duration, gain=1., pan=0., *, octave=4, transpose=0):
         return self.phrase(part, [(beat, value, duration)], gain=gain, pan=pan,
                            octave=octave, transpose=transpose)
@@ -143,6 +148,7 @@ class Bar(Arranger):
         song.phrase(part, source, notes, at=self.at, key=self.key, **options)
         try:
             self.session._fits(song.events[count:])
+            self.session._fresh(song.events[count:], song.events[:count])
         except ValueError:
             del song.events[count:]
             raise
@@ -161,11 +167,24 @@ class Bar(Arranger):
         if callable(source):
             raise ValueError(f'{part} is pitched. Use note or phrase.')
         self.session._hold(part, 'notes')
-        self.session.song.hits(part, source, beats, at=self.at, **options)
+        beats = [beats] if isinstance(beats, (int, float)) else list(beats)
+        if isinstance(options.get('gain'), (list, tuple)):
+            raise hints.rows(beats, options['gain'])
+        song = self.session.song
+        count = len(song.events)
+        try:
+            # A plain beat, or a row of (beat, gain[, rate[, pan]]) for accents.
+            for beat in beats:
+                beat, *own = beat if isinstance(beat, (list, tuple)) else [beat]
+                song.hits(part, source, [beat], at=self.at, **{**options, **dict(zip(('gain', 'rate', 'pan'), own))})
+            self.session._fresh(song.events[count:], song.events[:count])
+        except Exception:
+            del song.events[count:]
+            raise
         return self
 
 
-class Session(Project, PatternEditor, Rack):
+class Session(Project, Structure, PatternEditor, Rack):
     def __init__(self,bpm,*,key=None,beats_per_bar=4,box=None):
         from uuid import uuid4
         super().__init__(Song(bpm,key=key,beats_per_bar=beats_per_bar))
@@ -208,6 +227,22 @@ class Session(Project, PatternEditor, Rack):
             strip = self.strips.get(e.part)
             if strip and strip.ranges and e.key is not None:
                 accepts(strip.player(e).source, e.part, e.beat, e.key, e.gain)
+
+    def _fresh(self, new, old):
+        """The same note twice only gets louder. It is nearly always a line that ran twice."""
+        seen = {(e.part, round(e.beat, 6), e.key) for e in old}
+        for e in new:
+            mark = e.part, round(e.beat, 6), e.key
+            if mark in seen:
+                bar, beat = divmod(mark[1], self.song.beats_per_bar)
+                raise ValueError(f'{e.part} already plays {"this hit" if e.key is None else f"note {e.key:g}"} at beat {beat:g} '
+                                 f'of bar {bar:g}. Writing it twice only makes it louder. To rewrite the bar call '
+                                 f's.bar({bar:g}).remove({e.part!r}) first, or place a pattern with replace=True')
+            seen.add(mark)
+
+    def __repr__(self):
+        return (f"Session({self.bpm:g} BPM, {self.key or 'no key'}, {self.bars} bars, parts: "
+                f"{', '.join(self.strips) or 'none'}). print(s) shows the song")
 
     @_track
     def add(self, name, source, **settings):
@@ -588,16 +623,16 @@ class Session(Project, PatternEditor, Rack):
         return Bar(self, index, key)
 
     @_track
-    def scope(self, *parts, bar=0, bars=1, folder='.takes', final=False):
-        """Inspect the mix and any selected stems. Use *s.strips for the entire rack."""
+    def scope(self, *parts, bar=0, bars=None, folder='.takes', final=False):
+        """Inspect the mix and stems: every part and the whole song unless you name parts or bars."""
         self.box  # Record what was inspected, for s.status().
         from scope import inspect_audio, brief
-        start,end = self._span(bar,bars)
+        parts = parts or tuple(self.strips)
+        start,end = self._span(bar,max(1,self.bars-bar) if bars is None else bars)
         if len(set(parts))!=len(parts):
             raise ValueError('Name each instrument once')
         for name in parts:
-            if name not in self.strips:
-                raise KeyError(name)
+            self[name]
         root = Path(folder)
         root.mkdir(parents=True,exist_ok=True)
         dest = Path(mkdtemp(prefix='scope-',dir=root))
@@ -632,17 +667,21 @@ class Session(Project, PatternEditor, Rack):
             if d['short_gates']:
                 summary += f"\n{name}: {d['short_gates']} gates exceed available audio across the score. First: {d['first_short'][0]}"
         self._box.event('song.scope', session=self._session, state=fingerprint(state(self)),
-                        parts=list(self._assigned(parts)))
+                        parts=list(self._assigned(parts)), start=float(start), end=float(end))
         return dict(folder=str(dest), summary=summary, coverage=spans,
                     stems={name:str(path) for name,path in stems.items()},
                     mix=str(mix_path), plot=plots[0], plots=plots, data=str(dest/'scope.json'))
 
-    def branch(self):
-        """Copy musical decisions. Large recordings and DSP callbacks stay shared.
+    def branch(self, name=None):
+        """Try an idea beside the song: a = s.branch('softer bass'), then change and export a.
 
-        Kept parts can be changed here. Call save() on the branch to make it the song."""
+        A named variant is saved with the song and s.choose(name) makes it the song, also in a later script.
+        Kept parts can be changed here. Without a name nothing is stored until save() makes it the song."""
         self._settle()
         other = copy(self)
+        other._variant, other._parent = name, self
+        if name is not None:
+            other._start_variant(self)
         other.master = self.master.branch()
         other._linked, other._branched = False, True
         other._swaps = {name: history.copy() for name, history in self._swaps.items()}
@@ -689,7 +728,9 @@ class Session(Project, PatternEditor, Rack):
             staged.scene(*clips,at=start,bars=bars,key=key)
         staged.events.extend(events)
         old = set(self.song.events)
-        self._fits(e for e in staged.events if e not in old)
+        new = [e for e in staged.events if e not in old]
+        self._fits(new)
+        self._fresh(new,[e for e in staged.events if e in old])
         self.song.events = staged.events
         return self
 
@@ -794,14 +835,15 @@ class Session(Project, PatternEditor, Rack):
         return reel
 
     @_track
-    def export(self,path,*,bars,tail_beats=0,mono=()):
-        """Render the active rack including the specified number of release beats.
+    def export(self,path,*,bars=None,tail_beats=0,mono=()):
+        """Render the whole song, or its first bars, plus tail_beats for releases to ring out.
 
         The report says draft or complete, lists missing checks and names the saved revision."""
         self.box
         _free(path)  # Say so before a long render
         if tail_beats<0:
             raise ValueError('Tail must be nonnegative')
+        bars = self.bars if bars is None else bars
         _,end = self._span(0,bars)
         score = self.score()
         issues = score.check(mono=mono)
@@ -809,7 +851,7 @@ class Session(Project, PatternEditor, Rack):
                          assigned=self._assigned(self.strips))
         report.update(issues=len(issues),first_issues=issues[:5],
                       starts_after_end=sum(e.beat>=end+tail_beats for e in score.events))
-        return self._delivered(report)
+        return self._delivered(report, bars)
 
 
 def _reel(renders,folder,match):
@@ -828,3 +870,7 @@ def _reel(renders,folder,match):
             cues[name] = round(f.tell()/SR,4)
             f.write(track)
     return dict(file=str(out),starts_s=cues,seconds=round(sf.info(out).duration,4))
+
+
+hints.guard(Bar, settable={'session', 'index', 'at', 'key'})
+hints.guard(Session, settable={'song', 'strips', 'removed', 'master'})

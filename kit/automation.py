@@ -15,7 +15,8 @@ _BLOCK = 64
 def line(control, points):
     """Check one move, a list of (beat, value) with rising beats."""
     if control not in CONTROLS:
-        raise ValueError('Automate '+', '.join(CONTROLS))
+        import hints
+        raise hints.control(control, CONTROLS)
     low, high, _ = CONTROLS[control]
     points = tuple((float(beat), float(value)) for beat,value in points)
     if not points or not np.isfinite(points).all() or points[0][0]<0:
