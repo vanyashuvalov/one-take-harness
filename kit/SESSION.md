@@ -53,7 +53,7 @@ s.bar(8).automate("pad", "lowpass", [(0, 8000), (16, 300)])
 ```
 
 - An opened song saves itself when the script ends. A script that fails saves nothing, so fix it and run all of it again. A script that already succeeded would write its notes twice and stops with an error instead.
-- Every save and export adds a revision. `s.undo()` goes back one change per call, `s.undo("bass")` only for that part. `Session.open(revision=n)` loads any revision, its next save makes it current.
+- Every save and export adds a revision. `s.undo()` goes back one change per call, `s.undo("bass")` only for that part. `Session.open(revision=n)` shows any revision and saves nothing until you change it or call `s.save()`, which makes it current.
 - `s.swing` is a setting over straight notes, so it can be changed or removed at any time. `s.bpm` and `s.transpose` apply to everything written.
 - Custom Python players and effects cannot be stored. Opening names them, and they must be set again. Prefer picks, banks, `voice`, Surge patches, `effects` and `chain` with Pedalboard's own processors.
 - `Session(bpm)` rebuilds from a script. Its save or export replaces the current song, except for kept material. The replaced revision remains.
@@ -80,7 +80,7 @@ If another session saved in the meantime, its changes merge into yours before th
 
 ### Draft or complete
 
-`s.status()` and every export report `draft` or `complete`. `missing` lists source cards that were never opened, bars that Scope has not checked since the last change, a file shorter than the song, clipping and effects that were not reloaded. Each entry has a `fix`. A draft is a valid file. `complete` means the technical evidence is current. It says nothing about the music, which the listener judges.
+`s.status()` and every export report `draft` or `complete`. `missing` lists source cards that were never opened, bars that Scope has not checked since the last change, a file shorter than the song, clipping and effects that were not reloaded. Each entry has a `fix`. A draft is a valid file. Exporting again under its name moves it to `.takes/drafts`. Finished takes are never replaced. `complete` means the technical evidence is current. It says nothing about the music, which the listener judges.
 
 ## Free timing and generated parts
 

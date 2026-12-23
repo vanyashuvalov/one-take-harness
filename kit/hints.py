@@ -66,7 +66,7 @@ _NAMES = dict(
                timing='ms', start='beat'),
     SoundBox=dict(search='box.find(text)', load='box.pick(id)', get='box.pick(id)', open='box.pick(id)',
                   play='box.listen(id)', hear='box.listen(id)', download='box.pick(id)', card='box.listen(id)'),
-    Master=dict(volume="fx('level', lambda x: x*.8), or lower the parts", gain_db='s[part].set(gain_db=...)',
+    Master=dict(volume='gain_db', gain='gain_db', level='gain_db', volume_db='gain_db',
                 fade='fade_out(seconds)', limiter="fx('limit', chain(Limiter(...)))"))
 _LETTER = dict(Session='s.', Strip='s[part].', Bar='b.', Pattern='p.', Point='p[i].', SoundBox='box.', Master='s.master.')
 

@@ -130,8 +130,10 @@ class Projects(ProjectCase):
             report = s.export(name, bars=6)
             self.assertAlmostEqual(report['seconds'], 12, delta=.06)
             self.assertFalse(report['over_full_scale'])
-        with self.assertRaises(FileExistsError):
-            s.export('take.wav', bars=6)
+        first = (self.root/'take.wav').read_bytes()
+        s.export('take.wav', bars=5)
+        # An earlier draft moves aside and keeps its bytes.
+        self.assertIn(first, [p.read_bytes() for p in (self.root/'.takes/drafts').iterdir()])
 
     def test_saved_version_reopens(self):
         self.song().export('take.wav', bars=6)

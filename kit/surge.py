@@ -89,7 +89,8 @@ def _bank(folder):
 
 
 def categories():
-    return dict(Counter(row['category'] for row in _bank(location())[1]))
+    """Category names, the largest first. Each is a search term for find()."""
+    return [name for name, _ in Counter(row['category'] for row in _bank(location())[1]).most_common()]
 
 
 def find(*terms):

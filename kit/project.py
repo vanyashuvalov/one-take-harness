@@ -233,7 +233,8 @@ def state(s):
         lanes[name] = dict(sounds=found, index=index, notes=rows(group))
     data = dict(bpm=_num(s.song.bpm), key=s.song.key, beats_per_bar=_num(s.song.beats_per_bar),
                 order=[n for n in dict.fromkeys(e.part for e in s.song.events) if n not in s.removed],
-                master=dict(effects=_effects(s.master), fade_seconds=_num(s.master.fade_seconds)),
+                master=dict(effects=_effects(s.master), fade_seconds=_num(s.master.fade_seconds),
+                            **({'gain_db': _num(s.master.gain_db)} if s.master.gain_db else {})),
                 parts={name: part_state(s, name) for name in s.strips}, loose=lanes)
     return json.loads(json.dumps(data, allow_nan=False))
 
@@ -290,6 +291,7 @@ def _put_shared(s, field, value):
     if field == 'master':
         _set_effects(s.master, value['effects'])
         s.master.fade_seconds = value['fade_seconds']
+        s.master.gain_db = value.get('gain_db', 0)
     elif field == 'loose':
         s.song.events = [e for e in s.song.events if e.part in s.strips or e.part in s.removed]
         for name, lane in value.items():
@@ -390,6 +392,11 @@ def _same(field, a, b):
     return a == b
 
 
+def _heard(ranges):
+    """Ranges with their own sound. An isolated range only protects its neighbors."""
+    return [r for r in ranges if r['sound']]
+
+
 def changes(old, new):
     """Names of the parts and groups that differ: {'snare': {'sound'}, 'song': {'bpm'}}."""
     out = {}
@@ -398,7 +405,9 @@ def changes(old, new):
         if a is None or b is None:
             out[name] = {'added' if a is None else 'removed'}
         else:
-            found = {_GROUP[f] for f in b if a.get(f) != b[f]}
+            found = {_GROUP[f] for f in b if a.get(f) != b[f] and not (f == 'ranges' and _heard(a[f]) == _heard(b[f]))}
+            if not found and a['ranges'] != b['ranges']:
+                found = {'isolated bars'}
             if found:
                 out[name] = found
     shared = {f for f in ('bpm', 'key', 'beats_per_bar', 'master', 'loose') if old[f] != new[f]}
@@ -417,7 +426,7 @@ class Project:
     _by = 'agent'
     _base = _revision = _stamp = None
     _settling = False
-    _variant = _parent = _fork = _take = None
+    _variant = _parent = _fork = _take = _viewed = None
 
     def _start_project(self):
         self._keeps, self._kept_values = {}, {}
@@ -431,7 +440,9 @@ class Project:
 
     @classmethod
     def open(cls, folder='.', *, revision=None):
-        """Continue the song in this folder. It saves itself when the script ends without an error."""
+        """Continue the song in this folder. It saves itself when the script ends without an error.
+
+        An earlier revision opens for reading. Change it or call s.save() to make it the current song."""
         return cls._open(folder, revision, 'agent')
 
     @classmethod
@@ -449,6 +460,8 @@ class Project:
         with incoming.silent():  # The sounds were measured when they first came in.
             load(s, data)
         s._link(head)
+        if data['revision'] != head['revision']:
+            s._viewed = data['revision'], state(s)
         lost = [f'{n}: {x.source.why}' for n, x in s.strips.items() if isinstance(x.source, Missing)]
         lost += [f'{n}: effect {k!r} was custom code. Add it again with s[{n!r}].fx({k!r}, effect)'
                  for n, x in s.strips.items() for k, fx in x.effects.items() if isinstance(fx, MissingEffect)]
@@ -613,7 +626,7 @@ class Project:
             if not stale:
                 diff = changes(head, data) if head else {'song': {'created'}}
                 if head and data == {k: head[k] for k in data} and not (note or take or self._pending or self._changes):
-                    self._reshaped = {}
+                    self._reshaped, self._viewed = {}, None
                     self._link(head)
                     return dict(revision=head['revision'], changed='')
                 notes = [self._changes.pop('note', None)]+[f"{part}: {'keep' if on else 'release'} {', '.join(g for g in GROUPS if g in what)} ({said!r})"
@@ -637,7 +650,7 @@ class Project:
             return self._save(note, take)
         if head and not self._linked:
             say(f"Replaced revision {head['revision']}. Session.open(revision={head['revision']}) has it.")
-        self._pending, self._changes, self._reshaped = [], {}, {}
+        self._pending, self._changes, self._reshaped, self._viewed = [], {}, {}, None
         self._link(doc)
         self._box.event('song.save', session=self._session, revision=doc['revision'], by=self._by, head=True)
         return dict(revision=doc['revision'], changed=doc['change'])
@@ -864,9 +877,14 @@ class Project:
         self._settle()
         bars = self.bars
         doc = self._store.read() if self._linked else None
-        lines = [f"{'song.json revision '+str(self._revision) if doc else 'not saved yet, use s.save()'} | "
+        number = f'song.json revision {self._revision}' if doc else 'not saved yet, use s.save()'
+        if self._viewed:
+            number = f'revision {self._viewed[0]}, the current song is revision {self._revision}'
+        lines = [f"{number} | "
                  f'{self.song.bpm:g} BPM | {self.song.key or "no key"} | {bars} bars (0..{bars-1}, the first is bar 0), {self.song.beats_per_bar:g} beats each',
                  self.arrangement(bar=0, bars=bars)]
+        if self.master.gain_db:
+            lines.append(f'mix | master: {self.master.gain_db:+g} dB')
         for name, strip in self.strips.items():
             more = [f'{strip.gain_db:+g} dB'] if strip.gain_db else []
             more += [f'pan {strip.pan:+g}'] if strip.pan else []
@@ -891,18 +909,44 @@ class Project:
                              + ''.join(f"\n  missing: {m['what']} > {m['fix']}" for m in take['missing']))
         return '\n'.join(lines)
 
+    def _draft(self, path):
+        """The ID of a file that this song exported as a draft."""
+        uid = _digest(path)
+        with self._box._db() as db:
+            rows = [json.loads(d) for d, in db.execute("SELECT details FROM log WHERE op='song.take' ORDER BY seq")]
+        return uid if next((r['take'] for r in reversed(rows) if r['id'] == uid), None) == 'draft' else None
+
+    def _taken(self, path):
+        from session import _free
+        if not (Path(path).is_file() and self._draft(path)):
+            _free(path)
+
+    def _retire(self, path):
+        """Free the name of our own draft. Finished takes and other files stay untouched."""
+        path = Path(path)
+        if not path.is_file():
+            return
+        uid = self._draft(path)
+        if not uid:
+            return
+        old = self._store.root/'.takes'/'drafts'/f'{path.stem}-{uid[:8]}{path.suffix}'
+        old.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(path, old)
+        say(f'{path.name} was a draft. The earlier file is now {old}')
+
     def _delivered(self, report, bars):
         """Every export keeps the exact arrangement that made it."""
         result = self.status()
         if report['over_full_scale']:
             result['missing'].append(dict(what=f"The file clips at {report['peak_dbfs']:+g} dBFS",
-                                          fix='lower the loud parts with s[part].set(gain_db=...), then export again'))
+                                          fix=f"s.master.set(gain_db={self.master.gain_db-np.ceil(report['peak_dbfs']+1):g}) or lower the loud parts, then export again"))
             result['status'] = 'draft'
         if bars < self.bars:
             result['missing'].append(dict(what=f'The file holds {bars:g} of {self.bars} bars',
                                           fix=f's.export(new_name) without bars= for the whole song'))
             result['status'] = 'draft'
         take = dict(file=str(report['path']), **result)
+        self._box.event('song.take', id=_digest(report['path']), take=result['status'])
         saved = self._save_variant(take) if self._branched else self._save(take=take)
         report.update(revision=saved['revision'], **result)
         return report
@@ -910,6 +954,10 @@ class Project:
 
 def _pitched(value):
     return bool({'bank', 'surge', 'voice', 'custom'} & set(value['sound']))
+
+
+def _digest(path):
+    return sha256(Path(path).read_bytes()).hexdigest()
 
 
 def fingerprint(data):
@@ -921,6 +969,8 @@ def _finish():
     failed = getattr(sys, 'last_exc', None) is not None
     for s in [*_open]:
         try:
+            if s._viewed and not (s._pending or s._changes) and state(s) == s._viewed[1]:
+                continue  # Only looked at an earlier revision.
             if s._branched:
                 if s._parent._branched or state(s) in (getattr(s, '_saved', None), s._fork):
                     continue

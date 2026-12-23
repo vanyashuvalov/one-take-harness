@@ -30,7 +30,7 @@ One main call per task. Bars and beats count from 0. A listener may count from 1
 | Repeat bars | `s.copy(bar, bars=n, to=bar, repeats=n, parts=None)` with their notes, sounds and automation |
 | Add or delete bars | `s.insert(bar, bars=n)`, `s.cut(bar, bars=n)` |
 | Tempo, feel, key | `s.bpm = 92`, `s.swing(.58, *parts)`, `s.transpose(semitones, *parts)` |
-| Level, place | `s[part].set(gain_db=-3, pan=.2, mute=False)`, 0 dB is unchanged |
+| Level, place | `s[part].set(gain_db=-3, pan=.2, mute=False)`, 0 dB is unchanged. `s.master.set(gain_db=-2)` trims the whole mix |
 | Effects | `s[part].fx("space", reverb(size=.4, mix=.2))` from `effects`: `reverb`, `delay`, `lowpass`, `highpass`, `saturate`, or `desk.chain(plugins)`. `s.master.fx` for the mix |
 | Movement | `s.bar(i).automate(part, control, [(beat, value), ...])`, control is `gain_db`, `pan`, `lowpass` or `highpass`. The last value holds. A lowpass can only darken, so open a sound from a bright one |
 | Room for the kick | `s.duck(part, by, depth_db=6)` |
@@ -45,10 +45,10 @@ One main call per task. Bars and beats count from 0. A listener may count from 1
 | Choose a sound | `s.audition(part, within={"name": sound}, bar=i)` keeps the backing. `s.compare` also takes patterns and patches |
 | Offer a choice | `a = s.branch("softer bass")`, change and `a.export("a.mp3")`. It is stored with the song. When the listener decides: `s.choose("softer bass")` |
 | Show the listener | `.venv/bin/python kit/ui.py` prints a link to a [local player](SESSION.md#the-player): loop bars, compare variants, choose, keep, undo. Give them the link |
-| Take back | `s.undo()` the last change, `s.undo(part)` only that part's |
+| Take back | `s.undo()` the last change, `s.undo(part)` only that part's. An older sound: `s.swap(part, Session.open(revision=n)[part].source)` |
 | Look | `print(s)` parts, bars, mix, variants, history. `s.score().check(mono=parts)` overlaps |
-| Check | `s.scope()` measures every part and bar. Read `summary` and open `plots`. For a long song go piece by piece with `bar=`, `bars=` |
-| Deliver | `s.export("take.mp3", tail_beats=4)`. `draft` lists what is `missing` with the call that supplies it. Run those calls or tell the listener what stays open |
+| Check | Before the export. `s.scope()` measures every part and bar. Read `summary` and open `plots`. For a long song go piece by piece with `bar=`, `bars=` |
+| Deliver | `s.export("take.mp3", tail_beats=4)`. `draft` lists what is `missing` with the call that supplies it. Run those calls and export again under the same name, or tell the listener what stays open |
 
 - [The song](SESSION.md#continue-a-song) · end the first script with `s.save()`. Start every later one with `s = Session.open()` and `print(s)`, then write only the change. It saves itself when the script succeeds. A failed script saves nothing.
 - **The listener's choices.** When they like something or say not to touch it, call `s.keep(part, "sound", said="their words")` first (also `"notes"`, `"mix"` or nothing for all). It stays fixed until they ask: `s.release(part, "sound", said="their request")`. Your own favorites need no keep. Try alternatives on a branch.

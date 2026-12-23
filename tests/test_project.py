@@ -223,14 +223,14 @@ class Status(Case):
         s['kick'].set(gain_db=-1)
         self.assertEqual([m['what'] for m in s.status()['missing']], ['Scope has not checked bars 0..3 of the current song'])
 
-    def test_clipped_file_is_a_draft_and_names_are_never_reused(self):
+    def test_clipped_file_is_a_draft_and_the_fix_works(self):
         s = self.song()
         s['kick'].set(gain_db=20)
         report = s.export('loud.wav', bars=1)
         self.assertEqual(report['status'], 'draft')
-        self.assertTrue(any('clips at +' in m['what'] for m in report['missing']))
-        with self.assertRaisesRegex(FileExistsError, "Use 'loud-2.wav'"):
-            s.export('loud.wav', bars=1)
+        fix = next(m['fix'] for m in report['missing'] if 'clips at +' in m['what'])
+        eval(fix.split(' or ')[0], dict(s=s))
+        self.assertFalse(any('clips' in m['what'] for m in s.export('loud.wav', bars=1)['missing']))
 
     def test_overview_suggests_keeping_until_something_is_kept(self):
         s = self.song()
@@ -261,6 +261,71 @@ class RealSynth(Case):
         s.save()
         surge._calibrate.cache_clear()
         np.testing.assert_array_equal(Session.open().render(16), want)
+
+
+
+class Trials(Case):
+    """What weaker models ran into."""
+    def test_looking_at_an_old_revision_saves_nothing(self):
+        s = self.song()
+        s.save()
+        s['kick'].set(gain_db=-9)
+        s.save()
+        project._open.clear()
+        old = Session.open(revision=1)
+        self.assertIn('revision 1, the current song is revision 2', str(old))
+        project._finish()
+        self.assertEqual(Session.open()._revision, 2)
+        old['kick'].set(gain_db=-3)
+        project._finish()
+        self.assertEqual((Session.open()._revision, Session.open()['kick'].gain_db), (3, -3))
+
+    def test_an_old_sound_returns_alone(self):
+        s = self.song()
+        s.save()
+        first = project.part_state(s, 'kick')['sound']
+        s.swap('kick', hit(900))
+        s['kick'].set(gain_db=-9)
+        s.save()
+        s.swap('kick', Session.open(revision=1)['kick'].source)
+        s.save()
+        now = project.part_state(Session.open(), 'kick')
+        self.assertEqual((now['sound'], now['gain_db']), (first, -9))
+
+    def test_a_draft_gives_its_name_to_the_next_export_and_a_finished_take_does_not(self):
+        s = self.song()
+        first = s.export('take.wav')
+        self.assertEqual(first['status'], 'draft')
+        data = Path('take.wav').read_bytes()
+        s['kick'].set(gain_db=-4)
+        s.scope()
+        for need in s.status()['missing']:
+            eval(need['fix'], {'s': s})
+        self.assertEqual(s.export('take.wav')['status'], 'complete')
+        kept, = Path('.takes/drafts').iterdir()
+        self.assertEqual(kept.read_bytes(), data)
+        with self.assertRaisesRegex(FileExistsError, 'take-2'):
+            s.export('take.wav')
+        Path('mine.wav').write_bytes(b'not ours')
+        with self.assertRaisesRegex(FileExistsError, 'mine-2'):
+            s.export('mine.wav')
+
+    def test_the_mix_has_a_level_and_isolation_is_not_a_new_sound(self):
+        s = self.song()
+        before = s.render(8)
+        s.save()
+        s.master.set(gain_db=-6)
+        np.testing.assert_allclose(s.render(8), before*10**(-6/20), atol=1e-6)
+        s.save()
+        self.assertEqual(Session.open().master.gain_db, -6)
+        with self.assertRaisesRegex(ValueError, 'decibels'):
+            s.master.gain_db = 90
+        old = project.state(s)
+        new = json.loads(json.dumps(old))
+        new['parts']['kick']['ranges'] = [dict(start=4, end=8, sound=None)]
+        self.assertEqual(project.changes(old, new), {'kick': {'isolated bars'}})
+        new['parts']['kick']['ranges'][0]['sound'] = old['parts']['snare']['sound']
+        self.assertEqual(project.changes(old, new), {'kick': {'sound'}})
 
 
 if __name__ == '__main__':

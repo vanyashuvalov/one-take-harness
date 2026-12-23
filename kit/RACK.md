@@ -100,7 +100,7 @@ Use an existing One Take Composer checkout with the macOS arm64 TaktSurge librar
 
 ```python
 import surge
-print(surge.categories())
+print(surge.categories())  # names to search for
 print(surge.find(*terms))  # case-insensitive substrings of category, name, author or macro
 source = surge.Patch(preset_id)
 s.add(part, source)

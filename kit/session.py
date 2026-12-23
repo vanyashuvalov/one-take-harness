@@ -840,14 +840,16 @@ class Session(Project, Structure, PatternEditor, Rack):
 
         The report says draft or complete, lists missing checks and names the saved revision."""
         self.box
-        _free(path)  # Say so before a long render
         if tail_beats<0:
             raise ValueError('Tail must be nonnegative')
+        self._taken(path)  # Say so before a long render
         bars = self.bars if bars is None else bars
         _,end = self._span(0,bars)
         score = self.score()
         issues = score.check(mono=mono)
-        report = deliver(path,self.render(end+tail_beats,final=True), box=self._box, session=self._session,
+        audio = _audio(self.render(end+tail_beats,final=True))
+        self._retire(path)
+        report = deliver(path,audio, box=self._box, session=self._session,
                          assigned=self._assigned(self.strips))
         report.update(issues=len(issues),first_issues=issues[:5],
                       starts_after_end=sum(e.beat>=end+tail_beats for e in score.events))

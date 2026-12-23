@@ -1,5 +1,6 @@
 """Optional processors for strips and the master. No automatic gain or signal chain."""
 from copy import copy
+from numbers import Real
 import numpy as np
 from scipy.signal import butter, sosfilt
 from music import SR, stereo
@@ -56,6 +57,22 @@ class Master:
         self.effects = {}
         self.bypass = set()
         self.fade_seconds = 0.
+        self._gain_db = 0.
+
+    @property
+    def gain_db(self):
+        return self._gain_db
+
+    @gain_db.setter
+    def gain_db(self, value):
+        if isinstance(value, bool) or not isinstance(value, Real) or not -120 <= value <= 24:
+            raise ValueError(f's.master gain_db is decibels from -120 to 24, 0 is unchanged. Got {value!r}')
+        self._gain_db = float(value)
+
+    def set(self, *, gain_db):
+        """Trim the whole mix after its effects. 0 dB is unchanged."""
+        self.gain_db = gain_db
+        return self
 
     def branch(self):
         out = copy(self)
@@ -95,6 +112,8 @@ class Master:
                 y = stereo(fn(y))
                 if y.shape != raw.shape:
                     raise ValueError(f'Master effect {name} changed the length')
+        if self._gain_db:
+            y = y*10**(self._gain_db/20)
         # A listening window is not the ending. Only a final print gets the requested fade.
         n = min(len(y),round(self.fade_seconds*SR)) if final else 0
         if n:
@@ -104,4 +123,4 @@ class Master:
 
 
 import hints
-hints.guard(Master, settable={'effects', 'bypass', 'fade_seconds'})
+hints.guard(Master, settable={'effects', 'bypass', 'fade_seconds', 'gain_db'})
