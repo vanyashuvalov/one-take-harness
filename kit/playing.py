@@ -1,11 +1,25 @@
 """Sample-clock voice allocation and render reuse for Session."""
 from collections import OrderedDict
 from hashlib import blake2b
+import os
 from pathlib import Path
 import numpy as np
 
 from music import SR, playback, playback_cache, stereo
 from multisample import Bank
+from score import ownership
+
+_SPLICE = round(.005*SR)
+_TAIL = 10*SR
+
+
+def _signature(events):
+    return tuple((e.beat,e.key,e.duration,e.gain,e.pan,e.rate,e.offset) for e in events)
+
+
+def hosted(source):
+    """A live instrument needs one clock and one FX state across all notes."""
+    return callable(getattr(source,'render_lane',None))
 
 
 class DryCache:
@@ -14,6 +28,8 @@ class DryCache:
         self.capacity = capacity
         self.entries = OrderedDict()
         self.size = 0
+        self.folder = None  # Set by a Session with a project
+        self.disk = 2*1024**3
         self.hits = 0
         self.sample_hits = 0
 
@@ -30,12 +46,144 @@ class DryCache:
         else:
             return None
         return (bpm,lane.name,key,lane.mode,lane.glide_ms,
-                tuple((e.beat,e.key,e.duration,e.gain,e.pan,e.rate,e.offset) for e in events))
+                _signature(events))
 
     def get(self, song, name, strip, end):
         events = [e for e in song.events if e.part==name]
-        key = self._key(strip,events,song.bpm)
         frames = song.frames(end)
+        if strip and strip.ranges:
+            return self._ranged(song,events,strip,frames)
+        if strip and hosted(strip.source):
+            return self._hosted(song,strip.source,events,frames,strip.mode)
+        def play():
+            if strip and strip.mode!='poly':
+                return mono(song,events,strip,frames)
+            return song.render(end,part=name)
+        return self._reuse(self._key(strip,events,song.bpm),frames,play)
+
+    def _hosted(self, song, source, events, frames, mode):
+        """Play a live synth once per performance.
+
+        Surge seeds its random phases from the clock, so a second run can sound different. Print the
+        whole part with its tail and reuse it for every preview, edit, export and later process."""
+        identity = getattr(source,'cache_key',None)
+        if identity is None:
+            return source.render_lane(song,events,frames,mode)
+        key = (identity(),song.bpm,mode,_signature(events))
+        whole = max([frames,*(song.frames(e.beat+e.duration)+_TAIL for e in events)])
+        return self._reuse(key,frames,lambda: self._printed(
+            key,frames,lambda: source.render_lane(song,events,whole,mode)))
+
+    def _printed(self, key, frames, play):
+        if self.folder is None:
+            return play()
+        path = self.folder/(blake2b(repr(key).encode(),digest_size=20).hexdigest()+'.npy')
+        try:
+            audio = np.load(path,allow_pickle=False)
+            if audio.dtype==np.float32 and audio.ndim==2 and audio.shape[1]==2 and len(audio)>=frames:
+                os.utime(path)
+                return audio
+        except (OSError,ValueError,EOFError):
+            pass  # Missing or damaged. Print it again.
+        audio = play()
+        try:
+            self.folder.mkdir(parents=True,exist_ok=True)
+            draft = path.with_name(f'{path.stem}.{os.getpid()}.tmp')
+            with draft.open('wb') as f:
+                np.save(f,audio)
+            os.replace(draft,path)
+            files = sorted(self.folder.glob('*.npy'),key=lambda p:p.stat().st_mtime,reverse=True)
+            total = 0
+            for p in files:
+                total += p.stat().st_size
+                if total>self.disk and p!=path:
+                    p.unlink()
+        except OSError:
+            pass  # A full disk or a parallel process must not stop the music.
+        return audio
+
+    def _ranged(self, song, events, strip, frames):
+        """Play the sounds of one part side by side. Outside its ranges a live synth keeps its original audio."""
+        base = strip.source
+        def changed(r):
+            # An isolated range without edits needs no splice.
+            return r.strip or _signature(e for e in events if strip.range(e) is r)!=_signature(r.before)
+        ranges = sorted((r for r in strip.ranges if changed(r)),key=lambda r:r.start)
+        inside = {id(r):[] for r in ranges}
+        outside = []
+        for e in events:
+            inside.get(id(strip.range(e)),outside).append(e)
+        # Samples sound the same alone or together. Each event already names its source.
+        separate = [] if hosted(base) else list(outside)
+        out = np.zeros((frames,2),np.float32)
+        if hosted(base):
+            out += self._splice(song,base,outside,ranges,inside,frames,strip.mode)
+        for r in ranges:
+            source = r.strip.source if r.strip else base
+            if hosted(source):
+                if inside[id(r)]:
+                    out += self._hosted(song,source,inside[id(r)],frames,strip.mode)
+            else:
+                separate += inside[id(r)]
+        if separate:
+            if strip.mode!='poly':
+                out += mono(song,separate,strip,frames)
+            else:
+                from studio import fork
+                lane = fork(song)
+                chosen = set(separate)  # Keep the summation order of the score.
+                lane.events = [e for e in events if e in chosen]
+                out += lane.render(frames*song.bpm/(60*SR))
+        return out
+
+    def _splice(self, song, base, outside, ranges, inside, frames, mode):
+        groups = []  # Touching ranges share one gap, or old notes would return between them.
+        for r in ranges:
+            if groups and groups[-1][-1].end==r.start:
+                groups[-1].append(r)
+            else:
+                groups.append([r])
+        cuts, kept = [], [(ownership(e),e) for e in outside]
+        for g in groups:
+            start,end = g[0].start,g[-1].end
+            own = [e for r in g for e in (*r.before,*inside[id(r)])]
+            # A pickup sounds before its own bar line, on either side of the gap.
+            later = [e.beat for e in outside if ownership(e)>=end]+[
+                e.beat for r in ranges if r.start>=end for e in r.before]
+            a = song.frames(max(0,min([start,*(e.beat for e in own)])))
+            b = min([end,*later])
+            b = max(a,song.frames(b)) if b<np.inf else None
+            cuts.append((start,a,b))
+            kept += [(ownership(e),e) for r in g for e in r.before if b is None or song.frames(e.beat)<b]
+        def lane(notes, length):
+            notes = sorted((e for _,e in notes),key=lambda e:e.beat)
+            if not notes or not length:
+                return np.zeros((length,2),np.float32)
+            return self._hosted(song,base,notes,length,mode)
+        out = lane(kept,frames).copy()
+        for start,a,b in cuts:
+            if a==b or a-_SPLICE>=frames:
+                continue
+            # Earlier notes ring into the gap, without the ones that were replaced.
+            stop = frames if b is None else min(b,frames)
+            gap = lane([(at,e) for at,e in kept if at<start],stop)
+            # Place both fades on the song clock, so an excerpt ending inside one matches the full render.
+            share = np.zeros(stop,np.float32)
+            n = _SPLICE if b is None else min(_SPLICE,(b-a)//2)
+            ramp = np.linspace(0,1,n+2,dtype=np.float32)[1:-1]
+            share[a:] = 1
+            i,j = max(0,a-n),min(a,stop)
+            share[i:j] = ramp[i-a+n:j-a+n]
+            if b is not None and b-n<stop:
+                share[b-n:] = ramp[::-1][:stop-b+n]
+            here = np.flatnonzero(share)
+            if len(here):
+                part = slice(here[0],stop)
+                mix = share[part,None]
+                out[part] = np.where(mix==1,gap[part],out[part]+(gap[part]-out[part])*mix)
+        return out
+
+    def _reuse(self, key, frames, play):
         if key in self.entries:
             old = self.entries.pop(key)
             if len(old)>=frames:
@@ -43,19 +191,13 @@ class DryCache:
                 self.hits += 1
                 return old[:frames].copy()
             self.size -= old.nbytes
-        # A hosted instrument needs one clock and one FX state across all notes.
-        if strip and callable(getattr(strip.source, 'render_lane', None)):
-            return strip.source.render_lane(song,events,frames,strip.mode)
-        if strip and strip.mode!='poly':
-            raw = mono(song,events,strip,frames)
-        else:
-            raw = song.render(end,part=name)
+        raw = play()
         if key is not None and raw.nbytes<=self.capacity:
             while self.entries and self.size+raw.nbytes>self.capacity:
                 self.size -= self.entries.popitem(last=False)[1].nbytes
             self.entries[key] = raw.copy()
             self.size += raw.nbytes
-        return raw
+        return raw[:frames]
 
 
 def _glide(group, song, glide_ms):
@@ -104,7 +246,7 @@ def groups_for(song, events, mode):
             last = groups[-1][-1]
             if song.frames(e.beat)==song.frames(last.beat):
                 raise ValueError(f'{e.part}: simultaneous notes on a mono strip')
-            if mode=='legato' and song.frames(e.beat)<=song.frames(last.beat+last.duration):
+            if mode=='legato' and e.source is last.source and song.frames(e.beat)<=song.frames(last.beat+last.duration):
                 groups[-1].append(e)
                 continue
         groups.append([e])
@@ -141,6 +283,8 @@ def mono(song, events, strip, frames):
 def render(session, end, start, solo, mute, *, stems=None, master=True, final=False):
     # Cache conversions, never performances. Re-run user voices and effects
     # in score order from beat zero so previews retain their full history.
+    box = getattr(session,'_box',None)
+    session._dry.folder = box.root/'.takes'/'lanes' if box is not None else None
     with playback_cache() as converted:
         result = _mix(session, end, start, solo, mute, stems, master, final)
         session._dry.sample_hits += converted.cache_info().hits
@@ -159,7 +303,7 @@ def _mix(session, end, start, solo, mute, stems, master, final):
             continue
         strip = session.strips.get(name)
         raw = session._dry.get(song,name,strip,end)
-        wet = stereo(strip.process(raw)) if strip else raw
+        wet = stereo(strip.process(raw,song)) if strip else raw
         if wet.shape!=raw.shape:
             raise ValueError(f'{name}: effect must preserve length')
         mix += wet

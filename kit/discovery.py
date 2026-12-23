@@ -116,12 +116,15 @@ class Results(list):
         super().__init__()
         self.errors = {}
         self.pages = None
+        self.nearby = ''  # The broader word used when no page names the requested drum
         self.origins = {}
         self.empty = []  # Routes that answered without a usable match
 
     def __str__(self):
         rows = []
         if self.pages:
+            if self.nearby:
+                rows.append(f'No page names this sound. Broader {self.nearby} kits, which may contain it:')
             rows.extend(['Publisher leads (verify rights and contents, use box.pack(page))', str(self.pages)])
         if self.origins:
             rows.append('Listed one-shots by provider or pack: '+str(self.origins))
@@ -265,6 +268,14 @@ def find(box, queries, *, keys, limit, allow_by, similar_to, max_seconds, source
                 pools[i].append([(kind,hit,terms[i]) for hit in hits])
             if pages:
                 out.pages = pages.result()
+                if not out.pages and not out.pages.errors:
+                    # Publishers describe a kit, not each hit in it. A kit with a crash rarely says so.
+                    word = 'cymbal' if re.search(r'\b(?:crash(?:es)?|rides?|cymbals?)\b',' '.join(terms),re.I) else 'drum'
+                    for word in dict.fromkeys((word,'drum')):
+                        broader = box.packs(word,limit=4)
+                        if broader:
+                            out.pages,out.nearby = broader,word
+                            break
                 out.errors.update({f'pages/index-{i}':v for i,v in out.pages.errors.items()})
                 answered['publisher pages'] += len(out.pages)
             out.empty = [name for name,n in answered.items() if not n]

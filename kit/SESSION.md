@@ -49,6 +49,8 @@ print(report["summary"], report["plots"])
 
 Use any subset. The rack supplies the current instrument. Gains default to 1, pan to 0 and sample speed to 1. Fractional beats, pickups and held notes can cross bar lines. Pass a pitch or list for a chord. Strings such as `"3"` and `"#4"` follow the key. Use `"Eb4"` or numeric MIDI for absolute pitch. Override harmony locally with `s.bar(i, key=local_key)`. Phrase rows are (beat, pitch, duration[, gain]). Use [Desk](DESK.md) for full pitch and timing conventions.
 
+To change the sound or notes in some bars only, automate a control or duck one part under another, see [Rack](RACK.md#change-only-some-bars).
+
 ## Compare and deliver
 
 Both `s.export` and `deliver` credit One Take Harness in MP3 (ID3 encoded by) and WAV (RIFF software) metadata. Artist and title stay available for the musician.

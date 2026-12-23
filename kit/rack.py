@@ -6,7 +6,26 @@ from desk import Clip, fork, onset_ms
 from effects import Master
 import playing
 from music import accepts
+from score import ownership
+import automation
 from multisample import Bank
+
+
+@dataclass(frozen=True, eq=False)
+class Range:
+    """Beats where a part plays another sound, or edited notes, beside its untouched original."""
+    start: float
+    end: float
+    strip: object     # None keeps the part's own sound
+    before: tuple     # Notes as they were. A live synth replays them to stay identical elsewhere
+    previous: object = None
+
+    def bars(self, unit):
+        """Inclusive for whole bars, like the other views."""
+        a,b = self.start/unit,self.end/unit
+        if b==np.inf:
+            return f'bars {a:g} to end'
+        return f'bars {a:g}..{b-1:g}' if a==int(a) and b==int(b) else f'bars {a:g} to {b:g}'
 
 
 @dataclass
@@ -23,6 +42,18 @@ class Strip:
     follow: bool = True
     mode: str = 'poly'
     glide_ms: float = 0.
+    ranges: tuple = ()
+    automation: dict = field(default_factory=dict)
+    ducks: dict = field(default_factory=dict)
+
+    def range(self, event):
+        at = ownership(event)
+        return next((r for r in self.ranges if r.start<=at<r.end), None)
+
+    def player(self, event):
+        """The strip whose source plays this event."""
+        r = self.range(event)
+        return r.strip if r and r.strip else self
 
     def clip(self, pattern, **options):
         return Clip(self.name, self.source, pattern, **options)
@@ -39,10 +70,11 @@ class Strip:
         if updated.mode not in ('poly','mono','retrigger','legato') or (
                 updated.mode!='poly' and not callable(updated.source)):
             raise ValueError('Use poly, mono/retrigger or legato on a pitched strip')
-        modes = getattr(updated.source,'modes',None)
-        if modes and updated.mode not in modes:
-            raise ValueError(f'{self.name}: this instrument supports {"/".join(modes)} only, not {updated.mode}. '
-                             'It controls its own voicing and portamento.')
+        for source in [updated.source,*(r.strip.source for r in self.ranges if r.strip)]:
+            modes = getattr(source,'modes',None)
+            if modes and updated.mode not in modes:
+                raise ValueError(f'{self.name}: this instrument supports {"/".join(modes)} only, not {updated.mode}. '
+                                 'It controls its own voicing and portamento.')
         if not np.isfinite(updated.glide_ms) or updated.glide_ms<0 or (
                 updated.glide_ms and updated.mode!='legato'):
             raise ValueError('A nonnegative glide_ms belongs to legato')
@@ -114,6 +146,28 @@ class Strip:
             self._box.event('strip.fx', part=self.name, remove=effect is None, bypass=bypass)
         return self
 
+    def automate(self, control, points):
+        """Move gain_db, pan, lowpass or highpass through (beat, value) points on the song clock.
+
+        Nothing changes before the first point and the last value holds until the next move.
+        None removes the control. gain_db adds to the fader."""
+        if points is None:
+            line = None
+            moves = {k:v for k,v in self.automation.items() if k!=control}
+        else:
+            line = automation.line(control,points)
+            moves = {**self.automation, control:automation.add(self.automation.get(control,()),line)}
+        self.automation = moves
+        if getattr(self, '_box', None):
+            self._box.event('strip.automate', part=self.name, control=control, points=len(line or ()))
+        return self
+
+    def _moves(self):
+        """Short text for views."""
+        out = [f'{k} beat {m[0][0]:g}-{m[-1][0]:g}: {m[0][1]:g}>{m[-1][1]:g}'
+               for k,moves in self.automation.items() for m in moves]
+        return out+[f'duck {by} -{d.depth_db:g}dB' for by,d in self.ducks.items()]
+
     def settings(self):
         source = self.source
         label = (str(source) if isinstance(source,(str,Path)) else
@@ -132,15 +186,44 @@ class Strip:
         return dict(name=self.name, source=label, parameters=params, gain_db=self.gain_db, pan=self.pan,
                     **extra,
                     mute=self.mute, align=self.align, mode=self.mode, glide_ms=self.glide_ms, follow=self.follow,
+                    ranges=[(r.start,r.end,_label(r.strip or self)) for r in self.ranges],
+                    automation=dict(self.automation), ducks=dict(self.ducks),
                     effects=[(k,'off' if k in self.bypass else 'on') for k in self.effects])
 
-    def process(self, audio):
+    def process(self, audio, song=None):
         # Track controls follow inserts, preserving individual hit dynamics and pan.
         for slot, effect in self.effects.items():
             if slot not in self.bypass:
                 audio = effect(audio)
-        balance = [min(1.,1-self.pan),min(1.,1+self.pan)]
-        return audio * (10**(self.gain_db/20)*np.array(balance,dtype='float32'))
+        moves = self.automation
+        if (moves or self.ducks) and song is None:
+            raise ValueError('Automation needs the song clock. Use render.')
+        for kind in ('highpass','lowpass'):
+            if kind in moves:
+                rest = automation.CONTROLS[kind][2]
+                audio = automation.sweep(audio,automation.curve(moves[kind],song,len(audio),rest,log=True),kind)
+        if 'pan' in moves:
+            pan = automation.curve(moves['pan'],song,len(audio),self.pan)[:,None]
+            level = np.float32(10**(self.gain_db/20))*np.minimum(1,np.concatenate([1-pan,1+pan],axis=1))
+        else:
+            balance = [min(1.,1-self.pan),min(1.,1+self.pan)]
+            level = 10**(self.gain_db/20)*np.array(balance,dtype='float32')
+        audio = audio*level
+        if 'gain_db' in moves:
+            audio = audio*10**(automation.curve(moves['gain_db'],song,len(audio),0.)[:,None]/20)
+        for by,duck in self.ducks.items():
+            audio = audio*duck.gain(song,by,len(audio))[:,None]
+        return audio
+
+
+def _label(strip):
+    source = strip.source
+    uid = getattr(strip,'_sound_id',None)
+    if isinstance(source,Bank):
+        return source.title
+    row = getattr(source,'row',None)  # Surge
+    return (row['name'] if row else Path(source).name if isinstance(source,(str,Path)) else
+            uid[:12] if uid else getattr(source,'__name__',type(source).__name__))
 
 
 class Rack:
@@ -170,6 +253,10 @@ class Rack:
         return strip
 
     def remove(self, name):
+        users = [k for k,v in self.strips.items() if name in v.ducks]
+        if users:
+            raise ValueError(f'{name} still ducks {", ".join(users)}. Mute it, or first call '
+                             f'duck(part, {name!r}, depth_db=0)')
         # Keep a tombstone so a removed part cannot reappear as a dry passthrough.
         strip = self.strips.pop(name)
         self.removed.add(name)
@@ -190,6 +277,10 @@ class Rack:
                 state = 'mute' if strip.mute else f'{strip.gain_db:+g}dB'
                 fx = ' > '.join(k+(' (off)' if k in strip.bypass else '') for k in strip.effects)
                 info = f'{state} | {strip.pan:+g} | {fx or "-"}'
+                unit = self.song.beats_per_bar
+                extra = [f'{r.bars(unit)}: {_label(r.strip or strip)}' for r in strip.ranges]
+                if extra+strip._moves():
+                    info += ' | '+'; '.join(extra+strip._moves())
             lines.append(name+' | '+' '.join(str(n or '.') for n in cells)+' | '+info)
         return '\n'.join(lines)
 
@@ -198,12 +289,16 @@ class Rack:
         current = fork(self.song)
         current.events = [e for e in current.events if e.part not in self.removed]
         for name,strip in self.strips.items():
-            offset = onset_ms(strip.source)/1000 if strip.align else None
+            players = {id(p):p for p in [strip,*(r.strip for r in strip.ranges if r.strip)]}
+            offsets = {k:onset_ms(p.source)/1000 if p.align else None for k,p in players.items()}
             selected = [e for e in current.events if e.part==name]
             if any((e.key is not None)!=callable(strip.source) for e in selected):
                 raise ValueError(f'{name}: separate pitched and unpitched events')
-            current.edit(selected, lambda e: replace(e, source=strip.source,
-                         offset=e.offset if offset is None else offset))
+            def resolve(e, strip=strip, offsets=offsets):
+                player = strip.player(e)
+                offset = offsets[id(player)]
+                return replace(e, source=player.source, offset=e.offset if offset is None else offset)
+            current.edit(selected, resolve)
         return current
 
     def render(self, end, start=0, *, solo=(), mute=(), master=True, final=False, _stems=None):

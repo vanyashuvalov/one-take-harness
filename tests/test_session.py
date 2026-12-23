@@ -15,6 +15,8 @@ class Hosted(Patch):
     def __init__(self):
         pass
 
+    cache_key = None
+
     def tuning(self):
         return dict(cents=0.)
 

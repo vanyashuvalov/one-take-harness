@@ -68,6 +68,7 @@ def edit(session, part, *, bar=0, bars=1, key=None):
             additions.append(_record(event, owner))
         else:
             updates[owner] = _record(event, owner)
+    session._fits([*updates.values(), *additions])
     deleted = set(old) - updates.keys()
     song.events = [updates.get(e, e) for e in song.events if e not in deleted] + additions
     if session._box is not None:

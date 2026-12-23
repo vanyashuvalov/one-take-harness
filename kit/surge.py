@@ -209,6 +209,10 @@ class Patch:
         return dict(provider='surge',id=self.row['id'],name=self.row['name'],
                     sha256=self.row['sha256'],voices=self.voices,macros=self.values.copy(),tuning=self.tuning())
 
+    def cache_key(self):
+        """Everything that shapes the audio besides the notes."""
+        return ('surge',str(self.folder),self.row['sha256'],tuple(self.values),self.voices,self.tuning()['cents'])
+
     def __call__(self,hz,seconds,sr):
         key=round(69+12*math.log2(hz/440))
         stop=max(1,round(seconds*sr))

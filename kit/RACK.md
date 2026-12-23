@@ -52,6 +52,31 @@ Timing, gate, per-event gain and pan, rate and offsets stay intact. Transpose no
 
 `s.arrangement()` counts attacks per bar. A dash means a written gate continues, a dot means no starts or known gates. Check actual tails and levels by ear. Shared sources use Sound Box assignment IDs, otherwise file paths or the same array or player object. The same recording may sound different through two patches. "Same attacks" groups unmuted parts with identical starts and pitch intervals in a bar. Signed offsets show transposition from the first part in semitones. This comparison ignores gain, duration and processing. Score-only lanes show occupancy without a single assigned instrument.
 
+## Change only some bars
+
+```python
+s.swap("lead", other_player, bar=8, bars=4)   # another sound for these bars, same notes
+s.undo_swap("lead", bar=8)                    # back to the previous sound there
+s.isolate("lead", bar=12, bars=1)             # then edit notes in bar 12 only
+```
+
+Notes belong to a range by their placement, so a pickup changes together with its bar. Omit `bars` to continue to the end. Ranges on one part cannot overlap. Repeat the same bars to replace a sound. Inserts, level and voice mode stay shared. New notes must suit both the part's own sound and the sound of their bars. `s.view()` lists ranges. `s.compare`, `s.audition` and `s.listen(part, sound=...)` play each candidate in every bar, ignoring ranges.
+
+A live Surge part is one continuous performance, so a changed note alters the oscillator phase of everything after it. `swap` with bars keeps the original performance and splices the new one in with 5 ms fades. The bars before and after keep their audio. The original tail returns at the end of the range, and new notes can ring past it. For note edits call `isolate` before editing. Samples need no isolation. Many Surge patches start from a random phase, so each new render differs slightly. The project therefore keeps every played lane in `.takes/lanes` and reuses it while patch, macros, tempo and notes stay the same, also after a restart. The store holds the latest 2 GB. Clearing it, or restoring a version in a new folder, plays those patches afresh.
+
+## Automation and ducking
+
+```python
+s.bar(8).automate("pad", "lowpass", [(0, 300), (16, 8000)])   # beats from bar 8, Hz
+s.bar(12).automate("pad", "lowpass", [(0, 20000)])            # open again
+s["pad"].automate("gain_db", [(0, -12), (8, 0)])              # beats from the song start
+s.duck("bass", "kick", depth_db=6, attack_ms=3, hold_ms=0, release_ms=150)
+```
+
+Controls are `gain_db` (added to the fader, -120 to 24), `pan` (-1 to 1), `lowpass` and `highpass` (20 to 20000 Hz, 12 dB per octave). Nothing changes before the first point. Values move in a line, cutoffs by octave. The last value holds until the next move, so write the return explicitly. 20000 turns a lowpass off and 20 a highpass. A move starting inside an older one takes over from there. A jump takes 5 ms. `automate(control, None)` clears it. Order: inserts, filters, fader and pan, ducking.
+
+`duck` follows the written hits of the other part, not its audio level. It works with that part muted or in a solo, and every hit dips by the full depth. For a recorded loop write its hits on a muted guide part. `depth_db=0` removes the link. The master has no automation. Use its inserts.
+
 ## Playback and master
 
 Polyphony is the default. `s["bass"].set(mode="mono")` retriggers and cuts the previous dry sound, including its release, before each new onset. `"retrigger"` is an alias. Simultaneous notes are ambiguous in mono. `mode="legato", glide_ms=65` joins touching or overlapping notes with one attack and a continuous pitch transition. Set `glide_ms=0` for an immediate change. A gap starts a new attack. Each connected group uses its first recording with varying playback speed. It cannot extend an exhausted sample. Effects can ring past the cut. A gate overlap from `score().check` describes notation, not the printed tails.
@@ -67,7 +92,7 @@ s.master.fade_out(seconds=fade_length)
 
 All inserts are optional. A named slot can be replaced or removed with `.fx(name, None)`. A standalone `.fx(processor)` appends a slot. `lowpass(hz)` and `highpass(hz)` accept an optional filter order. Custom stereo functions must preserve length and reset their state for each call. The master processes the combined signal even on a solo render. Use `s.render(end, master=False)` for pre-master audio. Scope captures post-insert, pre-master stems and the processed mix from a single pass. Only export and explicit `final=True` calls to render, listen or Scope apply the requested ending fade. No default limiter, normalization or fade.
 
-Session reuses unchanged dry audio for banks, pinned hits and arrays within a bounded memory cache. Edits to notes, sources, timing or voice modes invalidate that lane. Custom players and effects run again. Use the same Session for repeated previews. `s.branch()` shares cached dry audio but keeps its own controls.
+Session reuses unchanged dry audio for banks, pinned hits and arrays within a bounded memory cache. Edits to notes, sources, timing or voice modes invalidate that lane. Surge lanes are reused by patch, macros and notes. Custom players and effects run again. Use the same Session for repeated previews. `s.branch()` shares cached dry audio but keeps its own controls.
 
 ## Surge XT · optional local bank
 

@@ -79,6 +79,14 @@ class Routing(ProjectCase):
         self.assertIn('publisher pages', found.empty)
         self.assertIn('Next: try box.packs', str(found))
 
+    def test_unnamed_drum_falls_back_to_broader_kits(self):
+        self.packs.side_effect = lambda *q, **k: self.leads if q == ('cymbal',) else pages()
+        found = self.box.find('crash')
+        self.assertEqual((found.pages, found.nearby), ([LEAD], 'cymbal'))
+        self.assertIn('No page names this sound', str(found))
+        self.packs.side_effect = lambda *q, **k: self.leads
+        self.assertEqual(self.box.find('shaker').nearby, '')
+
     def test_missing_bank_is_not_reported_as_searched(self):
         found = self.box.find('warm lead')
         self.assertIn('Surge XT (not installed)', found.empty)

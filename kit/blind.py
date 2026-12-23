@@ -184,6 +184,7 @@ def session_trial(session, part, options, start, end, errors, reel):
     lanes, refs, credits = {}, {}, {}
     for name, source in options.items():
         branch = session.branch()
+        branch[part].ranges = ()
         branch[part].set(source=source)
         lanes[name] = branch.render(end, begin, solo=part, master=False)
         refs[name] = _ref(box, source)

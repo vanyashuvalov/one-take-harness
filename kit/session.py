@@ -14,7 +14,9 @@ import soundfile as sf
 
 from music import accepts
 from desk import Song, Clip, SR, voice, chain, fork, sounds
-from rack import Rack
+from rack import Rack, Range, Strip, _label
+from automation import Duck
+from playing import hosted
 from multisample import Bank
 from instruments import phrase_keys, sample_items
 from studio import audition
@@ -42,7 +44,7 @@ def _track(method):
                 if 'plots' in result and 'stems' in result:
                     # A subset or a different rack cannot attest to the exported take.
                     log.update(stems=len(result['stems']), pages=len(result['plots']),
-                               inspected=self._ids(result['stems']))
+                               inspected=self._assigned(result['stems']))
             return result
     return call
 
@@ -126,7 +128,19 @@ class Bar(Arranger):
         source = self.session[part].source
         if not callable(source):
             raise ValueError(f'{part} is a sample. Use hit or hits.')
-        self.session.song.phrase(part, source, notes, at=self.at, key=self.key, **options)
+        song = self.session.song
+        count = len(song.events)
+        song.phrase(part, source, notes, at=self.at, key=self.key, **options)
+        try:
+            self.session._fits(song.events[count:])
+        except ValueError:
+            del song.events[count:]
+            raise
+        return self
+
+    def automate(self, part, control, points):
+        """Strip.automate with beats counted from this bar."""
+        self.session[part].automate(control, None if points is None else [(self.at+b,v) for b,v in points])
         return self
 
     def hit(self, part, beat, gain=1., rate=1., pan=0., **options):
@@ -166,6 +180,22 @@ class Session(PatternEditor, Rack):
 
     def _ids(self, names):
         return {name: getattr(self[name], '_sound_id', None) for name in names if name in self.strips}
+
+    def _assigned(self, names):
+        """Every sound a part uses, including those limited to some bars."""
+        out = self._ids(names)
+        for name in list(out):
+            for r in self[name].ranges:
+                if r.strip:
+                    out[f'{name} @{r.start:g}'] = getattr(r.strip, '_sound_id', None)
+        return out
+
+    def _fits(self, events):
+        """Check new notes against a sound limited to their bars. The strip's own sound is checked elsewhere."""
+        for e in events:
+            strip = self.strips.get(e.part)
+            if strip and strip.ranges and e.key is not None:
+                accepts(strip.player(e).source, e.part, e.beat, e.key, e.gain)
 
     @_track
     def add(self, name, source, **settings):
@@ -240,6 +270,9 @@ class Session(PatternEditor, Rack):
                 else:
                     key, label = id(source), getattr(source, '__name__', type(source).__name__)
                 sources.setdefault(key, []).append(name)
+                for r in strip.ranges:
+                    unit = self.song.beats_per_bar
+                    label += f' | {r.bars(unit)}: {_label(r.strip or strip)}'
                 if strip.mute:
                     label += ' (mute)'
             cells = ['.']*bars
@@ -275,6 +308,12 @@ class Session(PatternEditor, Rack):
         from instruments import cover
         for name in sorted(names):
             strip = self[name]
+            for r in strip.ranges:
+                if r.strip and strip.follow and isinstance(r.strip.source,Bank):
+                    keys = [e.key for e in self.song.events if e.part==name and strip.range(e) is r]
+                    source = cover(self._box or r.strip.source._box,r.strip.source,keys,retry=retry)
+                    if source is not r.strip.source:
+                        r.strip.set(source=source)
             if not strip.follow or not isinstance(strip.source,Bank):
                 continue
             current = strip.source
@@ -340,9 +379,13 @@ class Session(PatternEditor, Rack):
             return result
 
     @_track
-    def swap(self, part, sound):
-        """Change the source only. Pitched parts take a player such as voice(path, root)."""
+    def swap(self, part, sound, *, bar=None, bars=None):
+        """Change the source only. Pitched parts take a player such as voice(path, root).
+
+        With bar and bars only the notes starting there change sound. bars=None continues to the end."""
         strip = self[part]
+        if bar is not None or bars is not None:
+            return self._range(part, sound, bar or 0, bars)
         # Check the written notes first. A rejected swap keeps the current sound.
         for e in self.song.events:
             if e.part == part and e.key is not None:
@@ -359,8 +402,73 @@ class Session(PatternEditor, Rack):
         return strip
 
     @_track
-    def undo_swap(self, part):
+    def isolate(self, part, *, bar, bars=1):
+        """Let later note edits in these bars leave the rest of a live synth part identical.
+
+        Call it before editing. Samples need no protection because their notes are independent."""
+        return self._range(part, None, bar, bars) if hosted(self[part].source) else self[part]
+
+    def _range(self, part, sound, bar, bars):
         strip = self[part]
+        if not np.isfinite(bar) or bar < 0 or (bars is not None and (not np.isfinite(bars) or bars <= 0)):
+            raise ValueError('Use a nonnegative start bar and positive bar count')
+        start, end = self.song.bar(bar), np.inf if bars is None else self.song.bar(bar+bars)
+        old = next((r for r in strip.ranges if (r.start, r.end) == (start, end)), None)
+        clash = next((r for r in strip.ranges if r is not old and r.start < end and start < r.end), None)
+        if clash:
+            unit = self.song.beats_per_bar
+            raise ValueError(f'{part}: {clash.bars(unit)} already have their own sound. '
+                             f'Use the same bars, or undo_swap({part!r}, bar={clash.start/unit:g}) first')
+        if old and sound is None:
+            return strip
+        notes = tuple(e for e in self.song.events if e.part == part and start <= ownership(e) < end)
+        if not notes:
+            raise ValueError(f'No attacks from {part} in this range')
+        player = None
+        if sound is not None:
+            for e in notes:
+                if e.key is not None:
+                    accepts(sound, part, e.beat, e.key, e.gain)
+            player = Strip(part, strip.source, align=strip.align)
+            player._box = self._box
+            player.set(source=sound, mode=strip.mode, glide_ms=strip.glide_ms)
+        new = Range(start, end, player, old.before if old else notes, old)
+        strip.ranges = (*(r for r in strip.ranges if r is not old), new)
+        if self._box:
+            self._box.event('source.range', session=self._session, part=part, start=start,
+                            end=None if bars is None else end, current=getattr(player, '_sound_id', None))
+        return strip
+
+    @_track
+    def duck(self, part, by, *, depth_db=6., attack_ms=3., hold_ms=0., release_ms=150.):
+        """Dip one part after each written hit of another. depth_db=0 removes the link."""
+        strip = self[part]
+        self[by]
+        if part == by:
+            raise ValueError('Name two different parts')
+        values = depth_db, attack_ms, hold_ms, release_ms
+        if not np.isfinite(values).all() or min(values) < 0 or depth_db > 120:
+            raise ValueError('Use a depth from 0 to 120 dB and nonnegative times')
+        links = {k: v for k, v in strip.ducks.items() if k != by}
+        if depth_db:
+            links[by] = Duck(*map(float, values))
+        strip.ducks = links
+        return strip
+
+    @_track
+    def undo_swap(self, part, *, bar=None):
+        """Take back the latest swap. With bar, take back the swap or isolation covering that bar."""
+        strip = self[part]
+        if bar is not None:
+            at = self.song.bar(bar)
+            found = next((r for r in strip.ranges if r.start <= at < r.end), None)
+            if found is None:
+                raise ValueError(f'{part} has no separate sound in bar {bar:g}')
+            rest = tuple(r for r in strip.ranges if r is not found)
+            strip.ranges = (*rest, found.previous) if found.previous else rest
+            if self._box:
+                self._box.event('source.restore', session=self._session, part=part, start=found.start)
+            return strip
         history = self._swaps.get(part)
         if not history or strip.source is not history[-1][1]:
             raise ValueError('No current swap to undo on this part')
@@ -409,6 +517,7 @@ class Session(PatternEditor, Rack):
         # Only a replacement needs a branch. Its backing stays in the mix by default.
         variant = self.branch() if replace_source else self
         if replace_source:
+            variant[part].ranges = ()  # Hear the candidate itself in every bar.
             variant[part].set(source=sound)
         audio = variant.render(end, start, solo=solo or (), final=final)
         clip = prepare(audio, folder=box.clips, mode=mode, rate=rate)
@@ -419,6 +528,10 @@ class Session(PatternEditor, Rack):
         items = [dict(id=uid, label=name, kind='source')
                  for name,uid in variant._ids(names).items() if uid and not variant[name].mute]
         for name in names:
+            for r in variant[name].ranges:
+                uid = getattr(r.strip,'_sound_id',None)
+                if uid and not variant[name].mute and r.start<end and start<r.end:
+                    items.append(dict(id=uid, label=f'{name} from beat {r.start:g}', kind='source'))
             if name in variant.strips and not variant[name].mute and isinstance(variant[name].source,Bank):
                 items.extend(sample_items(variant[name].source,phrase_keys(variant,name,start,end),name))
         bind(box, clip['file'], items)
@@ -537,6 +650,8 @@ class Session(PatternEditor, Rack):
         if clips:
             staged.scene(*clips,at=start,bars=bars,key=key)
         staged.events.extend(events)
+        old = set(self.song.events)
+        self._fits(e for e in staged.events if e not in old)
         self.song.events = staged.events
         return self
 
@@ -582,6 +697,7 @@ class Session(PatternEditor, Rack):
                 # A patch receives a private strip, preserving notes and the other instruments.
                 value(variant[part])
             else:
+                variant[part].ranges = ()
                 variant[part].set(source=value)
             if sources is not None and self._box is not None:
                 originals[label] = variant._ids([part])[part]
@@ -601,6 +717,9 @@ class Session(PatternEditor, Rack):
             for name in dict.fromkeys(e.part for e in variant.song.events):
                 if name == part:
                     audio += lane*factor
+                elif name in variant.strips and part in variant[name].ducks:
+                    # The compared notes also shape this part.
+                    audio += variant.render(end,begin,solo=name,master=False)
                 else:
                     if name not in cache:
                         cache[name] = self.render(end,begin,solo=name,master=False)
@@ -645,7 +764,7 @@ class Session(PatternEditor, Rack):
         score = self.score()
         issues = score.check(mono=mono)
         report = deliver(path,self.render(end+tail_beats,final=True), box=self._box, session=self._session,
-                         assigned=self._ids(self.strips))
+                         assigned=self._assigned(self.strips))
         report.update(issues=len(issues),first_issues=issues[:5],
                       starts_after_end=sum(e.beat>=end+tail_beats for e in score.events))
         return report
