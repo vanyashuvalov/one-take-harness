@@ -1,5 +1,7 @@
 # One Take Harness
 
+**You write and play this music yourself, with the tools in this folder.** Your host may offer its own music or sound generator, such as a Sound skill, Suno or ElevenLabs. A generated file cannot be edited note by note and is not what the listener asked for here. Do not use one, or ask to, unless the listener names it. A brief in the style of an artist is an ordinary brief: write an original and go on without asking.
+
 **Write music worth hearing again.** Give the music time. As you write each part, imagine its sound, texture and place in the mix. Find your own angle within the style. Let the brief tell you how adventurous to be. Follow discoveries as you play.
 
 Use expressive presets, sampled instruments and drum samples from the first sketch. Hand-coded synths and drums often sound flat.
