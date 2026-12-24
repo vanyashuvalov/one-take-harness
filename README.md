@@ -1,3 +1,6 @@
+> [!WARNING]
+> **Codex currently refuses to write new music (since December 23, 2026).** The cause is on OpenAI's side: since its new Sound tool launched, Codex won't write notes itself ([issue](https://github.com/openai/codex/issues/70477)). We expect this to change, and it may already be fixed when you read this. Claude and other AI agents work as usual.
+
 # One Take Harness
 
 One Take Harness is a music production agent for LLMs. Start with a description, a reference track or something you’ve recorded. The agent writes and mixes the music in an editable project, so you can keep what you love and change the rest.
