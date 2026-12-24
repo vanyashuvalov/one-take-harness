@@ -95,6 +95,12 @@ def sounds(folder, *terms):
             yield p, round(info.duration, 3), info.channels
 
 
+def _row(name, i, line, at):
+    """Show the match itself, not only the start of a long line."""
+    cut = max(0, at-60) if 150 < at < len(line) else 0
+    return f"{name}:{i} {'… ' if cut else ''}{line[cut:cut+180]}"
+
+
 def find(query, root=Path(__file__).resolve().parent):
     """Search Markdown on demand. The whole phrase first, then lines with the most and the rarest of its words."""
     phrase, words = query.casefold().strip(), dict.fromkeys(re.findall(r"[\w#'-]+", query.casefold()))
@@ -103,17 +109,16 @@ def find(query, root=Path(__file__).resolve().parent):
         name = p.relative_to(root).as_posix()
         for i, line in enumerate(p.read_text().splitlines(), 1):
             text = line.casefold()+(' '+name.casefold() if i == 1 else '')
-            row = f'{name}:{i} {line[:180]}'
             if phrase in text:
-                exact.append(row)
+                exact.append(_row(name, i, line, text.index(phrase)))
                 continue
-            found = [w for w in words if re.search(rf'\b{re.escape(w)}', text)]
+            found = {w: m.start() for w in words if (m := re.search(rf'\b{re.escape(w)}', text))}
             for w in found:
                 count[w] += 1
             if found:
-                partial.append((found, row))
+                partial.append((found, name, i, line))
     partial.sort(key=lambda x: -sum(1/count[w] for w in x[0])-len(x[0]))
-    return [*exact, *(row for _, row in partial)]
+    return [*exact, *(_row(*place, found[min(found, key=count.get)]) for found, *place in partial)]
 
 
 if __name__ == '__main__':
@@ -129,4 +134,7 @@ if __name__ == '__main__':
         rows = list(islice(results, a.limit))
     except ValueError as error:
         ap.error(str(error))
+    phrase = ' '.join(a.terms)
+    if a.action == 'find' and len(phrase.split()) > 1 and rows and phrase.casefold() not in rows[0].casefold():
+        print(f'No line has the whole phrase {phrase!r}. Closest matches by word:')
     print(*rows or ['Nothing found. Try one shorter word.'], sep='\n')

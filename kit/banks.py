@@ -1,4 +1,4 @@
-"""Install the same factory data on each platform, with a native Surge host."""
+"""Install everything Full adds to Core: banks, a native Surge host, stem separation and a runtime for video links."""
 import hashlib
 import os
 from pathlib import Path
@@ -27,6 +27,12 @@ HOSTS = {
 }
 
 
+# Estimates drums, bass, vocals and the rest of a studied recording.
+STEMS = ('https://huggingface.co/HRSadeghi/demucs-onnx/resolve/9128f6ee0f1b8e333b5b8d12613aefb3bebc249a/htdemucs.onnx',
+         'abaac48bc8fd55fa672268c8f13228b9b00f52f0c4cd10945048982eca4643bc')
+DENO = 'deno==2.9.8'  # yt-dlp needs a JavaScript runtime for YouTube.
+
+
 def platform_key():
     arch = {'arm64':'ARM64', 'aarch64':'ARM64', 'x86_64':'X64'}.get(platform.machine().lower())
     if not arch:
@@ -48,7 +54,7 @@ def _checked(path, expected):
 
 def _get(archive, url, digest):
     print('Fetching', archive.name, flush=True)
-    subprocess.run(['curl','-q','-fsSL','--proto','=https','--retry','2','--max-time','600',
+    subprocess.run(['curl','-q','-fsSL','--proto','=https','--retry','2','--max-time','1800',
                     '-o',archive,url], check=True)
     _checked(archive, digest)
 
@@ -104,6 +110,18 @@ def prebuilt(banks, key):
         surge.install(banks,host=host,profiles=folder/'profiles-v1.json')
 
 
+def reference_tools():
+    model = Path(sys.prefix)/'htdemucs.onnx'
+    try:
+        _checked(model, STEMS[1])
+    except (OSError, SystemExit):  # Missing or incomplete.
+        with TemporaryDirectory(dir=model.parent) as tmp:
+            fresh = Path(tmp)/model.name
+            _get(fresh, *STEMS)
+            os.replace(fresh, model)
+    subprocess.run([sys.executable,'-m','pip','install','--only-binary=:all:',DENO],check=True)
+
+
 def install(*, build=False):
     import acoustic, surge
     banks = Path('Banks')
@@ -131,7 +149,8 @@ def install(*, build=False):
             path = (folder/zone['file']).resolve(strict=True)
             if path.parent != folder or hashlib.sha256(path.read_bytes()).hexdigest() != zone['outputSHA256']:
                 raise SystemExit('Invalid acoustic sample: '+zone['file'])
-    print('Full ready: 607 Surge XT presets and 15 acoustic instruments')
+    reference_tools()
+    print('Full ready: 607 Surge XT presets, 15 acoustic instruments, stem separation and video links')
 
 
 if __name__ == '__main__':

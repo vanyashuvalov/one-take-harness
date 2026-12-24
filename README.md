@@ -13,7 +13,7 @@ Clone https://github.com/vanyashuvalov/one-take-harness.git into a new folder.
 Full and Core support macOS, Linux and Windows. On Windows, work inside WSL2.
 Read AGENTS.md and INSTALL.md from the project root.
 Install Full by default with sh install.sh.
-Verify the selected edition is ready. Confirm all 607 presets and 15 instruments.
+Verify the selected edition is ready. Confirm all 607 presets, 15 instruments and stem separation.
 If setup fails, report the blocker. Use .venv/bin/python and wait for my brief.
 For every music request in this project, follow AGENTS.md strictly.
 For new tracks, read kit/TASTE.md and follow kit/WORKFLOW.md in order.

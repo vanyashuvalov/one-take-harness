@@ -36,9 +36,11 @@ def run(*args, timeout=60):
 
 
 def fetch(url, *args):
+    deno = Path(sys.executable).with_name('deno')  # Full installs it beside Python.
+    runtime = f'deno:{deno}' if deno.is_file() else 'node'
     # Ignore personal settings and credentials. Each invocation handles one video.
     return run(sys.executable, '-m', 'yt_dlp', '--ignore-config', '--no-playlist',
-               '--no-plugin-dirs', '--no-progress', '--js-runtimes', 'node',
+               '--no-plugin-dirs', '--no-progress', '--js-runtimes', runtime,
                '--socket-timeout', '12', '--retries', '1', '--fragment-retries', '1',
                '--match-filter', '!is_live', *args, '--', url, timeout=150)
 

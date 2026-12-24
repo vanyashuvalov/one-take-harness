@@ -53,9 +53,9 @@ Music calls automatically return the available recording map and a cache folder.
 - `map.png` combines stereo spectral power (4096 samples, 25 Hz to 20 kHz), peak envelopes and note candidates. The horizontal axis is source seconds. `mix.wav` is the common FFmpeg decode. Use it for comparisons since other decoders may trim the start.
 - `drums.wav`, `bass.wav`, `other.wav` and `vocals.wav` are estimates. Leakage and missing sounds are possible. Check against the mix. `rises.csv` gives local increases in spectral magnitude on drums or, without separation, the mix. Each band is relative to its own maximum. Boundaries are 150 and 3500 Hz. One hit can appear in several bands.
 - `notes.mid` uses Basic Pitch on accompaniment and bass, or on the mix alone. Sustained detections can merge repeated notes, miss slides or follow overtones. The transport uses 1000 ticks per second at a neutral 60 BPM. Velocity is a placeholder. No beat grid is imposed. Check the passage with `pitches.py` if needed.
-- The cache in `.study` is private. Automatic maps cover files up to 20 minutes. Remote downloads above 128 MB and unavailable full sources fall back to passage study when possible. Check warnings. Remove the corresponding track cache to retry after an incomplete analysis.
+- The cache in `.study` is private. Automatic maps cover files up to 20 minutes. Remote downloads above 128 MB and unavailable full sources fall back to passage study when possible. Separation runs once per recording and can take up to its own length, so run the first study in the background if your shell stops long commands. Check warnings. Remove the corresponding track cache to retry after an incomplete analysis.
 
-For optional separation, review the [HTDemucs model](https://github.com/facebookresearch/demucs) and [ONNX export](https://huggingface.co/HRSadeghi/demucs-onnx/tree/9128f6ee0f1b8e333b5b8d12613aefb3bebc249a) terms for your use. Put `htdemucs.onnx` from this revision into `.venv`, or set `ONE_TAKE_DEMUCS` to its path. [The adapter](stems.py) verifies its SHA-256. The package ships no weights. [Track analysis](track.py) also works on the mix alone.
+Full installs stem separation. Review the [HTDemucs model](https://github.com/facebookresearch/demucs) and [ONNX export](https://huggingface.co/HRSadeghi/demucs-onnx/tree/9128f6ee0f1b8e333b5b8d12613aefb3bebc249a) terms for your use. It lives in `.venv/htdemucs.onnx`. Set `ONE_TAKE_DEMUCS` to use another path. [The adapter](stems.py) verifies its SHA-256. The installer downloads the weights, the package ships none. [Track analysis](track.py) also works on the mix alone.
 
 `--seconds`, or the fourth argument in Codex, sets a window up to 60 seconds. For another passage use a new offset. Check the actual duration. The stereo timeline reports changes every six seconds. Pulse candidates are ambiguous and peaks are not chords. Listening clips are compact mono excerpts, each up to 12 seconds. Inspect the saved stereo `passage.wav` for spatial or detailed sound questions. Tutorial stills are sampled, not continuous video. Inspect a specific gesture with [video.py](video.py) if needed.
 
@@ -63,7 +63,7 @@ Without native audio, inspect the map, frames and timeline. Label the limits. Ea
 
 ## Practical evidence
 
-Use [video.py](video.py) for public YouTube or TikTok links where permitted, or a local video path. In an isolated room use the supplied Python environment. For a standalone checkout install FFmpeg with ffprobe, Node.js and `.venv/bin/python -m pip install "yt-dlp[default]==2026.12.12"` in the project environment.
+Use [video.py](video.py) for public YouTube or TikTok links where permitted, or a local video path. In an isolated room use the supplied Python environment. Full installs everything needed. Core also needs Node.js for YouTube.
 
 ```sh
 .venv/bin/python kit/reference/video.py "$URL"

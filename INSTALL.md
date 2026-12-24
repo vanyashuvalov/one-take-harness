@@ -4,7 +4,7 @@ One Take runs music tools on your computer. Your AI agent supplies the language 
 
 ## Choose an edition
 
-**Full** is the default. It includes Core, 607 live Surge XT presets and 15 sampled acoustic instruments. **Core** skips the instrument banks and synth engine. Both editions use the same agent, sequencer, Sound Box, effects and reference tools. [Stem separation](#stem-separation) is optional in both.
+**Full** is the default. It includes Core, 607 live Surge XT presets, 15 sampled acoustic instruments, [stem separation](#stem-separation) and the runtime that YouTube links need. **Core** skips these. Both editions use the same agent, sequencer, Sound Box and effects. In Core, studies cover the mix alone and YouTube links need Node.js. Singing needs a [separate engine](kit/vocal/render.md) and a voice of your choice in both.
 
 ## Requirements
 
@@ -35,9 +35,9 @@ cd one-take-harness
 sh install.sh
 ```
 
-For Core only, replace the last command with `sh install.sh --core`. To add the banks later, run `sh install.sh` in the same folder. Running `--core` again keeps any installed banks.
+For Core only, replace the last command with `sh install.sh --core`. To add the rest later, run `sh install.sh` in the same folder. Running `--core` again keeps any installed banks.
 
-The installer creates a local environment in `.venv`. For Full, wait past `Core ready` until you see `Full ready: 607 Surge XT presets and 15 acoustic instruments`. A failed build stops the installation.
+The installer creates a local environment in `.venv`. For Full, wait past `Core ready` until you see `Full ready`. A failed step stops the installation. Run the same command again to continue. Finished downloads are kept.
 
 The first run downloads the [bank archive](https://github.com/vanyashuvalov/one-take-harness/releases/tag/v1.0.2) and a [platform package](https://github.com/vanyashuvalov/one-take-harness/releases/tag/surge-hosts-v1) with the Surge engine and measured preset profiles. One Take checks both downloads against pinned SHA-256 hashes, matches profiles to the factory patches, plays a test note and verifies the acoustic samples. Keep `Banks` in place for reinstalls.
 
@@ -58,18 +58,9 @@ Use whichever model you have connected to your agent. The installer sets up the 
 
 ## Stem separation
 
-Demucs estimates four parts from a recording. You can listen to the drums, bass, vocals and remaining instruments separately. Some sounds may bleed between parts.
+Demucs estimates four parts from a recording. You can study the drums, bass, vocals and remaining instruments separately. Some sounds may bleed between parts, and two guitars stay together.
 
-Run this command from the project folder after installation. The file is 169 MB. One Take finds it there.
-
-Check the [model terms](kit/reference/tools.md#study-a-passage) before downloading.
-
-```sh
-curl -fL https://huggingface.co/HRSadeghi/demucs-onnx/resolve/9128f6ee0f1b8e333b5b8d12613aefb3bebc249a/htdemucs.onnx \
-  -o .venv/htdemucs.onnx
-```
-
-To keep the model elsewhere, set `ONE_TAKE_DEMUCS` to its path.
+Full downloads the 169 MB [model](https://huggingface.co/HRSadeghi/demucs-onnx) to `.venv/htdemucs.onnx` and checks its hash. The [Demucs code](https://github.com/facebookresearch/demucs) is under MIT. The model page describes the weights as non-commercial, so check the terms if you use separated audio beyond study. To use a copy stored elsewhere, set `ONE_TAKE_DEMUCS` to its path.
 
 ## Check your setup
 

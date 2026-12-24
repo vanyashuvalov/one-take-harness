@@ -4,6 +4,7 @@ import fcntl
 import hashlib
 import json
 from pathlib import Path
+import sys
 import tempfile
 
 import numpy as np
@@ -214,6 +215,9 @@ def overview(source,label,root):
             warnings=[]
             separated=False
             if model:
+                print(f'Separating {label}: drums, bass, vocals and the rest. Once per recording, it can take up to '
+                      f'its own length ({sf.info(wav).duration/60:.0f} min). Run in the background if your shell stops '
+                      'long commands', file=sys.stderr, flush=True)
                 try:
                     # Limit graph memory when a producer studies several sources at once.
                     with (root/'separation.lock').open('a') as slot:
@@ -225,7 +229,7 @@ def overview(source,label,root):
                     for n in stems.NAMES:
                         (folder/(n+'.wav')).unlink(missing_ok=True)
             else:
-                warnings.append('HTDemucs missing. Mix only.')
+                warnings.append('Stem separation is not installed, so this covers the mix alone. sh install.sh adds it')
             data=dict(folder=str(dest),**describe(folder,separated,warnings))
             (folder/'summary.json').write_text(json.dumps(data,indent=2))
             folder.rename(dest)

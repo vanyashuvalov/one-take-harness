@@ -80,12 +80,16 @@ class Commands(support.ProjectCase):
         self.assertIn('timeline', json.loads(raw.stdout))
 
 
-class Words(unittest.TestCase):
+class Words(support.ProjectCase):
     def test_the_guide_search_takes_whole_questions(self):
         from desk import find
         self.assertTrue(find('underground 808 clipping'))
         self.assertIn('808', find('zzzqqq 808')[0].casefold())
         self.assertEqual(find('zzzqqq'), [])
+        Path('far.md').write_text('early\n'+'x '*200+'needle here\nlast needle')
+        rows = find('needle zzzqqq', root=Path.cwd())
+        self.assertEqual([r.split()[0] for r in rows], ['far.md:2', 'far.md:3'])
+        self.assertIn('needle here', rows[0])
 
     def test_points_are_removed_and_long_patterns_explained(self):
         from support import hit
@@ -101,6 +105,29 @@ class Words(unittest.TestCase):
         with s.edit('kick', bar=0, bars=4) as p:
             exec(str(caught.exception).split('as p: ')[1])
         self.assertEqual([e.beat for e in s.song.events], [0, 4])
+
+
+class Extras(support.ProjectCase):
+    def test_full_fetches_the_stem_model_once_and_replaces_a_broken_one(self):
+        import hashlib
+        from unittest import mock
+        import banks
+        model = self.root/'htdemucs.onnx'
+        fetched = []
+
+        def get(path, url, digest):
+            fetched.append(url)
+            path.write_bytes(b'model')
+
+        with mock.patch.object(sys, 'prefix', str(self.root)), mock.patch.object(banks, '_get', get), \
+                mock.patch.object(banks, 'STEMS', ('https://example.test/m', hashlib.sha256(b'model').hexdigest())), \
+                mock.patch.object(banks.subprocess, 'run'):
+            banks.reference_tools()
+            banks.reference_tools()
+            self.assertEqual(len(fetched), 1)
+            model.write_bytes(b'half')
+            banks.reference_tools()
+        self.assertEqual((len(fetched), model.read_bytes()), (2, b'model'))
 
 
 if __name__ == '__main__':
