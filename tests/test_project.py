@@ -292,7 +292,7 @@ class Trials(Case):
         now = project.part_state(Session.open(), 'kick')
         self.assertEqual((now['sound'], now['gain_db']), (first, -9))
 
-    def test_a_draft_gives_its_name_to_the_next_export_and_a_finished_take_does_not(self):
+    def test_an_export_keeps_the_earlier_file_and_leaves_other_takes_alone(self):
         s = self.song()
         first = s.export('take.wav')
         self.assertEqual(first['status'], 'draft')
@@ -302,13 +302,45 @@ class Trials(Case):
         for need in s.status()['missing']:
             eval(need['fix'], {'s': s})
         self.assertEqual(s.export('take.wav')['status'], 'complete')
-        kept, = Path('.takes/drafts').iterdir()
+        kept, = Path('.takes/earlier').iterdir()
         self.assertEqual(kept.read_bytes(), data)
+        finished = Path('take.wav').read_bytes()
+        s['kick'].set(gain_db=-5)
+        s.export('take.wav')
+        self.assertIn(finished, [p.read_bytes() for p in Path('.takes/earlier').iterdir()])
+        a = s.branch('other')
+        a['kick'].set(gain_db=-8)
         with self.assertRaisesRegex(FileExistsError, 'take-2'):
-            s.export('take.wav')
+            a.export('take.wav')  # The listener knows this file as the song itself.
+        a.export('other.wav')
+        with self.assertRaisesRegex(FileExistsError, 'other-2'):
+            s.export('other.wav')
         Path('mine.wav').write_bytes(b'not ours')
         with self.assertRaisesRegex(FileExistsError, 'mine-2'):
             s.export('mine.wav')
+
+    def test_fetching_more_recordings_is_not_an_edit(self):
+        s = self.song()
+        s.save()
+        s = Session.open()
+        s._grown = {'kick'}
+        s['kick'].set(source=hit(70))
+        self.assertTrue(s._only_grown())
+        s['kick'].set(gain_db=-3)
+        self.assertFalse(s._only_grown())
+
+    def test_old_scope_reports_drop_their_stems(self):
+        import os
+        from session import _tidy
+        for i in range(5):
+            folder = Path(f'.takes/scope-{i}')
+            folder.mkdir(parents=True)
+            for name in ('0.wav', 'scope.json'):
+                (folder/name).write_bytes(b'x')
+            os.utime(folder, (1000+i,)*2)
+        _tidy(Path('.takes'))
+        self.assertEqual(sorted(p.parent.name for p in Path('.takes').glob('*/*.wav')), ['scope-2', 'scope-3', 'scope-4'])
+        self.assertEqual(len([*Path('.takes').glob('*/scope.json')]), 5)
 
     def test_the_mix_has_a_level_and_isolation_is_not_a_new_sound(self):
         s = self.song()

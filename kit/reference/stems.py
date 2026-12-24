@@ -27,7 +27,8 @@ def weights():
             path=Path(base)/'one_take_models'/'htdemucs.onnx'
             if path.is_file():
                 return path
-    return None
+    path=Path(sys.prefix)/'htdemucs.onnx'  # Beside the packages, so no variable is needed.
+    return path if path.is_file() else None
 
 
 def transform(mix):

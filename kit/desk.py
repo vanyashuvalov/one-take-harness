@@ -1,6 +1,7 @@
 """Optional musical operations over an ordinary Song. No implicit processing."""
 from dataclasses import replace
 from pathlib import Path
+import re
 import numpy as np
 import soundfile as sf
 from music import SR, stereo
@@ -95,12 +96,24 @@ def sounds(folder, *terms):
 
 
 def find(query, root=Path(__file__).resolve().parent):
-    """Search Markdown on demand, without loading the library into the session."""
+    """Search Markdown on demand. The whole phrase first, then lines with the most and the rarest of its words."""
+    phrase, words = query.casefold().strip(), dict.fromkeys(re.findall(r"[\w#'-]+", query.casefold()))
+    exact, partial, count = [], [], dict.fromkeys(words, 0)
     for p in sorted(Path(root).rglob('*.md')):
         name = p.relative_to(root).as_posix()
         for i, line in enumerate(p.read_text().splitlines(), 1):
-            if query.casefold() in line.casefold() or (i == 1 and query.casefold() in name.casefold()):
-                yield f'{name}:{i} {line[:180]}'
+            text = line.casefold()+(' '+name.casefold() if i == 1 else '')
+            row = f'{name}:{i} {line[:180]}'
+            if phrase in text:
+                exact.append(row)
+                continue
+            found = [w for w in words if re.search(rf'\b{re.escape(w)}', text)]
+            for w in found:
+                count[w] += 1
+            if found:
+                partial.append((found, row))
+    partial.sort(key=lambda x: -sum(1/count[w] for w in x[0])-len(x[0]))
+    return [*exact, *(row for _, row in partial)]
 
 
 if __name__ == '__main__':

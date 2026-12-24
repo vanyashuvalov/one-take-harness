@@ -85,6 +85,14 @@ class Pattern(Variations):
     def __len__(self):
         return len(self.events)
 
+    def remove(self, *points):
+        """Take out points of this pattern: p.remove(p[2]) or p.remove(*[n for n in p if n.beat >= 4])."""
+        gone = {id(self[p] if isinstance(p, int) else p) for p in points}
+        if gone - {id(e) for e in self.events}:
+            raise ValueError('Pass points of this pattern, such as p[2], or their index')
+        self.events = [e for e in self.events if id(e) not in gone]
+        return self
+
     def copy(self):
         return deepcopy(self)
 

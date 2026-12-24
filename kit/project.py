@@ -428,7 +428,18 @@ class Project:
     _settling = False
     _variant = _parent = _fork = _take = _viewed = None
 
+    def _only_grown(self):
+        """Rendering may fetch more recordings of the same instrument. That alone is not an edit to save."""
+        if not self._grown or self._base is None or self._pending or self._changes:
+            return False
+        now = state(self)
+        for name in self._grown & now['parts'].keys() & self._base['parts'].keys():
+            for field in ('sound', 'ranges'):
+                now['parts'][name][field] = self._base['parts'][name][field]
+        return now == self._base
+
     def _start_project(self):
+        self._grown = set()  # Parts whose bank fetched more recordings while rendering
         self._keeps, self._kept_values = {}, {}
         self._pending = []  # keep, release and choose wait here until the script succeeds
         self._reshaped = {}  # Kept notes that moved with their bars: {part: (before, after)}
@@ -909,30 +920,37 @@ class Project:
                              + ''.join(f"\n  missing: {m['what']} > {m['fix']}" for m in take['missing']))
         return '\n'.join(lines)
 
-    def _draft(self, path):
-        """The ID of a file that this song exported as a draft."""
+    def _own(self, path):
+        """The ID of a file that this version of the song exported, unchanged since."""
         uid = _digest(path)
         with self._box._db() as db:
             rows = [json.loads(d) for d, in db.execute("SELECT details FROM log WHERE op='song.take' ORDER BY seq")]
-        return uid if next((r['take'] for r in reversed(rows) if r['id'] == uid), None) == 'draft' else None
+        if not any(r['id'] == uid for r in rows):
+            return None
+        # The take of another version stays where the listener knows it.
+        doc = self._store.read() if self._store.file.exists() else {}
+        others = [v['take'] for name, v in doc.get('variants', {}).items() if name != self._variant]
+        if self._branched and doc.get('take'):
+            others.append(doc['take']['file'])
+        return None if any(o and Path(o).resolve() == Path(path).resolve() for o in others) else uid
 
     def _taken(self, path):
         from session import _free
-        if not (Path(path).is_file() and self._draft(path)):
+        if not (Path(path).is_file() and self._own(path)):
             _free(path)
 
     def _retire(self, path):
-        """Free the name of our own draft. Finished takes and other files stay untouched."""
+        """Free the name of our own earlier export. Nothing is deleted, other files stay untouched."""
         path = Path(path)
         if not path.is_file():
             return
-        uid = self._draft(path)
+        uid = self._own(path)
         if not uid:
             return
-        old = self._store.root/'.takes'/'drafts'/f'{path.stem}-{uid[:8]}{path.suffix}'
+        old = self._store.root/'.takes'/'earlier'/f'{path.stem}-{uid[:8]}{path.suffix}'
         old.parent.mkdir(parents=True, exist_ok=True)
         os.replace(path, old)
-        say(f'{path.name} was a draft. The earlier file is now {old}')
+        say(f'The earlier {path.name} is now {old}')
 
     def _delivered(self, report, bars):
         """Every export keeps the exact arrangement that made it."""
@@ -975,6 +993,8 @@ def _finish():
                 if s._parent._branched or state(s) in (getattr(s, '_saved', None), s._fork):
                     continue
             elif not (s._pending or s._changes) and (not s._store.file.exists() or state(s) == s._base):
+                continue
+            elif s._only_grown():
                 continue
             if failed:
                 say('Nothing saved because the script failed. Fix it and run the whole script again.')

@@ -80,7 +80,7 @@ If another session saved in the meantime, its changes merge into yours before th
 
 ### Draft or complete
 
-`s.status()` and every export report `draft` or `complete`. `missing` lists source cards that were never opened, bars that Scope has not checked since the last change, a file shorter than the song, clipping and effects that were not reloaded. Each entry has a `fix`. A draft is a valid file. Exporting again under its name moves it to `.takes/drafts`. Finished takes are never replaced. `complete` means the technical evidence is current. It says nothing about the music, which the listener judges.
+`s.status()` and every export report `draft` or `complete`. `missing` lists source cards that were never opened, bars that Scope has not checked since the last change, a file shorter than the song, clipping and effects that were not reloaded. Each entry has a `fix`. A draft is a valid file. Exporting again under a name keeps the earlier file in `.takes/earlier`. Takes of other variants and files from elsewhere are never moved. `complete` means the technical evidence is current. It says nothing about the music, which the listener judges.
 
 ## Free timing and generated parts
 

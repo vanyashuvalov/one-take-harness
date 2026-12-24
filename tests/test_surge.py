@@ -25,7 +25,7 @@ class RealSurge(support.ProjectCase):
     def test_bad_input_leaves_a_playing_part_alone(self):
         self.s.bar(0).note('bass', 0, 36, 1)
         before = list(self.s.song.events)
-        for key, gain, message in ((36, 1.2, 'gain 1.2'), (36.5, .8, 'whole MIDI key')):
+        for key, gain, message in ((128, .8, 'whole MIDI key'), (36.5, .8, 'whole MIDI key')):
             with self.subTest(message), self.assertRaisesRegex(ValueError, message):
                 self.s.bar(0).phrase('bass', [(1, 36, 1), (2, key, 1, gain)])
         with self.assertRaisesRegex(ValueError, 'supports poly only'):

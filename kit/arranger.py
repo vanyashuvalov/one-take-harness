@@ -65,7 +65,14 @@ class Arranger:
         # with its owner even when its sounding beat falls in another bar.
         source = [e for e in s.song.events if e.part in parts and lo <= ownership(e) < hi]
         if not source:
-            raise ValueError('No placements or direct events start in the selected bars')
+            unit = s.song.beats_per_bar
+            for e in s.song.events:
+                at = getattr(e, 'anchor', None)
+                if e.part in parts and at is not None and at < lo < at+e.span:
+                    raise ValueError(f'These bars belong to a pattern of {e.span/unit:g} bars that starts at bar {at/unit:g}. To change '
+                                     f'only some of its notes: with s.edit({e.part!r}, bar={at/unit:g}, bars={e.span/unit:g}) as p: '
+                                     f'p.remove(*[n for n in p if {lo-at:g} <= n.beat < {hi-at:g}])')
+            raise ValueError(f'{", ".join(parts)}: nothing is written in the selected bars')
         additions = []
         if action != 'remove':
             if not isfinite(to) or to < 0:

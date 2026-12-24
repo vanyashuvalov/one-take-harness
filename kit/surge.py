@@ -199,6 +199,9 @@ def _measure_tuning(folder, digest, preset, macros, voices):
     return 0.,before,after,'unverified, original retained'
 
 
+_LOUD=set()  # Parts told about once per script
+
+
 class Patch:
     modes = ('poly',)  # The patch controls its own voicing and portamento.
 
@@ -257,9 +260,12 @@ class Patch:
         return audio
 
     def check_note(self,part,beat,key,gain):
-        if not 0<=gain<=1:
-            raise ValueError(f'{part} at beat {beat:g}: gain {gain:g} is outside 0-1. Surge plays gain as velocity. '
-                             'Write 1 or less and raise the level with strip.set(gain_db=...)')
+        if gain<0:
+            raise ValueError(f'{part} at beat {beat:g}: gain {gain:g} is below 0')
+        if gain>1 and part not in _LOUD:
+            _LOUD.add(part)
+            print(f'[Surge] {part}: gain above 1 plays as velocity 1, the hardest this synth can play. '
+                  f's[{part!r}].set(gain_db=...) makes the part louder',file=sys.stderr)
         if not 0<=key<=127 or key!=int(key):
             raise ValueError(f'{part} at beat {beat:g}: Surge needs a whole MIDI key from 0 to 127, got {key:g}')
 
@@ -277,7 +283,7 @@ class Patch:
             if start<0:
                 raise ValueError(f'{n.part} at beat {n.beat:g}: Surge cannot start before beat 0. Move the pickup later')
             end=max(start+1,song.frames(n.beat+n.duration))
-            events.append((start,i,int(n.key),float(n.gain)))
+            events.append((start,i,int(n.key),min(1.,float(n.gain))))
             pans.setdefault(start,[]).append(n.pan)
             if end<length:
                 events.append((end,i,int(n.key),0))

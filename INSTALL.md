@@ -60,17 +60,16 @@ Use whichever model you have connected to your agent. The installer sets up the 
 
 Demucs estimates four parts from a recording. You can listen to the drums, bass, vocals and remaining instruments separately. Some sounds may bleed between parts.
 
-Run these commands from the project folder after installation. Start your agent from the same shell so it can find the model.
+Run this command from the project folder after installation. The file is 169 MB. One Take finds it there.
 
 Check the [model terms](kit/reference/tools.md#study-a-passage) before downloading.
 
 ```sh
 curl -fL https://huggingface.co/HRSadeghi/demucs-onnx/resolve/9128f6ee0f1b8e333b5b8d12613aefb3bebc249a/htdemucs.onnx \
   -o .venv/htdemucs.onnx
-export ONE_TAKE_DEMUCS="$PWD/.venv/htdemucs.onnx"
 ```
 
-The export applies to this shell and processes launched from it. If you start a new shell, set the variable again.
+To keep the model elsewhere, set `ONE_TAKE_DEMUCS` to its path.
 
 ## Check your setup
 

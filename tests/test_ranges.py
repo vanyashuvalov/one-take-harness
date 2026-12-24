@@ -186,13 +186,13 @@ class Rules(Case):
         s = self.song(tone)
         s.swap('lead', Drifting(), bar=2, bars=1)
         count = len(s.song.events)
-        with self.assertRaisesRegex(ValueError, 'gain 1.4'):
-            s.bar(2).phrase('lead', [(0, 60, 1), (1, 60, 1, 1.4)])
-        with self.assertRaisesRegex(ValueError, 'gain 1.4'):
+        with self.assertRaisesRegex(ValueError, 'whole MIDI key'):
+            s.bar(2).phrase('lead', [(0, 60, 1), (1, 60.5, 1)])
+        with self.assertRaisesRegex(ValueError, 'whole MIDI key'):
             with s.edit('lead', bar=2) as p:
-                p[0].gain = 1.4
+                p[0].pitch = 60.5
         self.assertEqual(len(s.song.events), count)
-        s.bar(3).note('lead', 0, 60, 1, 1.4)
+        s.bar(3).note('lead', 0, 60.5, 1)
 
     def test_repeated_swap_undoes_in_order_and_branches_are_separate(self):
         s = self.song(tone)

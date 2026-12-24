@@ -55,9 +55,13 @@ def info(source):
                           str(Path(source).resolve())))
 
 
+class Limit(ValueError):
+    pass
+
+
 def clip(source, start, seconds, out, frames=3):
     if not (0 <= start < 86400 and 0.25 <= seconds <= 60 and 1 <= frames <= 10):
-        raise ValueError('Use a nonnegative start, 0.25–60 seconds and 1–10 frames')
+        raise Limit('Nothing was loaded. Use a nonnegative start, 0.25–60 seconds and 1–10 frames')
     online = remote(source)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=False)
@@ -109,4 +113,4 @@ if __name__ == '__main__':
             result = dict(folder=folder,**clip(a.source,a.start,a.seconds,folder,a.frames))
         print(json.dumps(result,ensure_ascii=False))
     except (ValueError,OSError,subprocess.TimeoutExpired) as exc:
-        parser.exit(1, f'Video unavailable: {exc}\n')
+        parser.exit(1, f'{exc}\n' if isinstance(exc,Limit) else f'Video unavailable: {exc}\n')

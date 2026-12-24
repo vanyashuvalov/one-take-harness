@@ -80,5 +80,28 @@ class Commands(support.ProjectCase):
         self.assertIn('timeline', json.loads(raw.stdout))
 
 
+class Words(unittest.TestCase):
+    def test_the_guide_search_takes_whole_questions(self):
+        from desk import find
+        self.assertTrue(find('underground 808 clipping'))
+        self.assertIn('808', find('zzzqqq 808')[0].casefold())
+        self.assertEqual(find('zzzqqq'), [])
+
+    def test_points_are_removed_and_long_patterns_explained(self):
+        from support import hit
+        from session import Session, Pattern
+        p = Pattern.hits([0, 1, 2, 3], beats=4)
+        p.remove(p[1], 3)
+        self.assertEqual([e.beat for e in p], [0, 2])
+        s = Session(120)
+        s.add('kick', hit(55))
+        s.bar(0).place('kick', Pattern.hits([0, 4, 12], beats=16))
+        with self.assertRaisesRegex(ValueError, r"bar=0, bars=4\) as p") as caught:
+            s.bar(3).remove('kick')
+        with s.edit('kick', bar=0, bars=4) as p:
+            exec(str(caught.exception).split('as p: ')[1])
+        self.assertEqual([e.beat for e in s.song.events], [0, 4])
+
+
 if __name__ == '__main__':
     unittest.main()

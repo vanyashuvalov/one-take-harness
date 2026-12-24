@@ -7,6 +7,7 @@ from functools import wraps
 from pathlib import Path
 import os
 import subprocess
+import time
 from tempfile import TemporaryDirectory, mkdtemp
 
 import numpy as np
@@ -370,6 +371,7 @@ class Session(Project, Structure, PatternEditor, Rack):
                 keys = [e.key for e in self.song.events if e.part==name and strip.range(e) is r]
                 source = cover(self._box or r.strip.source._box,r.strip.source,keys,retry=retry)
                 if source is not r.strip.source:
+                    self._grown = {*self._grown, name}
                     r.strip.set(source=source)
         if not strip.follow or not isinstance(strip.source,Bank):
             return
@@ -380,6 +382,7 @@ class Session(Project, Structure, PatternEditor, Rack):
         source = cover(self._box or current._box,current,keys,retry=retry)
         if source is not current:
             patch = getattr(strip,'_patch',None)
+            self._grown = {*self._grown, name}
             strip.set(source=source)
             if patch is not None:
                 strip._patch = patch
@@ -636,6 +639,7 @@ class Session(Project, Structure, PatternEditor, Rack):
         root = Path(folder)
         root.mkdir(parents=True,exist_ok=True)
         dest = Path(mkdtemp(prefix='scope-',dir=root))
+        _tidy(root)
         # Use numbered files so arbitrary instrument names never become paths.
         stems = {name:dest/f'{i}.wav' for i,name in enumerate(parts,1)}
         # Stream the exact post-insert takes into files while summing. A second
@@ -854,6 +858,15 @@ class Session(Project, Structure, PatternEditor, Rack):
         report.update(issues=len(issues),first_issues=issues[:5],
                       starts_after_end=sum(e.beat>=end+tail_beats for e in score.events))
         return self._delivered(report, bars)
+
+
+def _tidy(root, keep=3):
+    """Scope stems take hundreds of megabytes. Older reports keep their numbers and plots only."""
+    old = sorted(root.glob('scope-*'), key=lambda p: p.stat().st_mtime, reverse=True)[keep:]
+    for folder in old:
+        if not folder.is_symlink() and time.time()-folder.stat().st_mtime > 600:  # Another script may still read it.
+            for wav in folder.glob('*.wav'):
+                wav.unlink(missing_ok=True)
 
 
 def _reel(renders,folder,match):
