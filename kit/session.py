@@ -396,7 +396,9 @@ class Session(Project, Structure, PatternEditor, Rack):
         self._cover([part],retry=retry)
         return coverage(self,part)
 
-    def render(self, end, start=0, *, solo=(), mute=(), master=True, final=False, _stems=None):
+    def render(self, end=None, start=0, *, solo=(), mute=(), master=True, final=False, _stems=None):
+        """The mix as an array. Positions are beats, the whole song by default."""
+        end = self.bars*self.song.beats_per_bar if end is None else end
         flags = dict(master=master, final=final, _stems=_stems)
         self._settle()
         if not 0<=start<end:
@@ -863,11 +865,11 @@ class Session(Project, Structure, PatternEditor, Rack):
         return self._delivered(report, bars)
 
 
-def _tidy(root, keep=3):
+def _tidy(root, keep=2):  # The report being written and the one before it
     """Scope stems take hundreds of megabytes. Older reports keep their numbers and plots only."""
     old = sorted(root.glob('scope-*'), key=lambda p: p.stat().st_mtime, reverse=True)[keep:]
     for folder in old:
-        if not folder.is_symlink() and time.time()-folder.stat().st_mtime > 600:  # Another script may still read it.
+        if not folder.is_symlink() and time.time()-folder.stat().st_mtime > 120:  # Another script may still read it.
             for wav in folder.glob('*.wav'):
                 wav.unlink(missing_ok=True)
 

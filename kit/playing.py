@@ -312,7 +312,10 @@ def _mix(session, end, start, solo, mute, stems, master, final):
             continue
         strip = session.strips.get(name)
         raw = session._dry.get(song,name,strip,end)
-        wet = stereo(strip.process(raw,song)) if strip else raw
+        try:
+            wet = stereo(strip.process(raw,song)) if strip else raw
+        except ValueError as error:
+            raise ValueError(f'{name}: {error}') from error
         if wet.shape!=raw.shape:
             raise ValueError(f'{name}: effect must preserve length')
         mix += wet

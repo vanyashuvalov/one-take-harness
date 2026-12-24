@@ -242,6 +242,9 @@ class Strip:
         for slot, effect in self.effects.items():
             if slot not in self.bypass:
                 audio = effect(audio)
+                if not np.isfinite(audio).all():
+                    raise ValueError(f'The effect {slot!r} blew up: its output is not a finite sound. Check its settings by name, '
+                                     'most often feedback of 1 or more, then set it again with .fx')
         moves = self.automation
         if (moves or self.ducks) and song is None:
             raise ValueError('Automation needs the song clock. Use render.')

@@ -339,8 +339,15 @@ class Trials(Case):
                 (folder/name).write_bytes(b'x')
             os.utime(folder, (1000+i,)*2)
         _tidy(Path('.takes'))
-        self.assertEqual(sorted(p.parent.name for p in Path('.takes').glob('*/*.wav')), ['scope-2', 'scope-3', 'scope-4'])
+        self.assertEqual(sorted(p.parent.name for p in Path('.takes').glob('*/*.wav')), ['scope-3', 'scope-4'])
         self.assertEqual(len([*Path('.takes').glob('*/scope.json')]), 5)
+
+    def test_a_runaway_effect_is_named_and_render_covers_the_song(self):
+        s = self.song()
+        self.assertEqual(len(s.render()), len(s.render(s.bars*4)))
+        s['kick'].fx('swirl', lambda x: x*np.inf)
+        with self.assertRaisesRegex(ValueError, "kick: The effect 'swirl' blew up.*feedback"):
+            s.scope()
 
     def test_the_mix_has_a_level_and_isolation_is_not_a_new_sound(self):
         s = self.song()

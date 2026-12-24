@@ -13,7 +13,7 @@ Code describes the intent. Audio measurements show what changed in the signal. L
 
 ### Scope
 
-`s.scope()` measures the mix and every part. Pass names for a selection, `bar=` and `bars=` for a passage. The stems of the three latest reports stay on disk, older ones keep numbers and plots.
+`s.scope()` measures the mix and every part. Pass names for a selection, `bar=` and `bars=` for a passage. The stems of the two latest reports stay on disk, older ones keep numbers and plots.
 
 ```python
 report = s.scope(bar=i, bars=length)

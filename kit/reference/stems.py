@@ -74,7 +74,7 @@ def separate(wav,folder,model):
         gain=max(np.sqrt(max(0.,power-avg**2)),.01*np.sqrt(energy))
         if not np.isfinite(gain) or gain<1e-8:
             raise ValueError('No usable input')
-        streams=[stack.enter_context(sf.SoundFile(folder/(n+'.wav'),'x',RATE,2,subtype='FLOAT')) for n in NAMES]
+        streams=[stack.enter_context(sf.SoundFile(folder/(n+'.wav'),'x',RATE,2,subtype='PCM_16')) for n in NAMES]
         overlap=SIZE//4
         ramp=np.linspace(0,1,overlap,dtype='f')
         pending=None
