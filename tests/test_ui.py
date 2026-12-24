@@ -113,6 +113,46 @@ class Sequencer(ProjectCase):
         code, answer = self.ask('api/upload?name=broken.wav', 'not audio', **{'X-One-Take': '1'})
         self.assertEqual((code, 'not a readable audio file' in answer['error']), (400, True))
 
+    def beats(self, song, name='kick'):
+        return [n[4] for n in self.track(song, name)['notes']]
+
+    def test_hits_are_added_moved_and_removed(self):
+        s = Session.open()
+        s.bar(0).remove('kick').hits('kick', [(0, .9), (2.03, .4)])
+        s.save()
+        code, song = self.act('note', part='kick', to=2.5)
+        self.assertEqual((code, self.beats(song)), (200, [0, 2.03, 2.5, 4, 6]))
+        self.assertEqual(self.track(song, 'kick')['notes'][2][3], .4)  # The level of its neighbor
+        code, song = self.act('note', part='kick', at=2.03, to=3.03)
+        self.assertEqual((code, self.beats(song)), (200, [0, 2.5, 3.03, 4, 6]))
+        code, song = self.act('note', part='kick', at=2.5, to=4)  # Onto another hit
+        self.assertEqual((code, self.beats(song)), (200, [0, 3.03, 4, 6]))
+        code, song = self.act('note', part='kick', at=0)
+        self.assertEqual((code, self.beats(song)), (200, [3.03, 4, 6]))
+        self.assertEqual(sorted(e.beat for e in Session.open().song.events if e.part == 'kick'), [3.03, 4, 6])
+        self.assertEqual(self.beats(song, 'snare'), [1, 3, 5, 7])
+        self.assertEqual(self.act('note', part='kick', at=0)[0], 409)
+        self.assertEqual(self.act('note', part='kick', to=-1)[0], 400)
+        code, song = self.act('undo', revision=song['revision'])
+        self.assertEqual(self.beats(song), [0, 3.03, 4, 6])
+
+    def test_swung_hits_and_notes_keep_their_written_place(self):
+        s = Session.open()
+        s.add('lead', lambda hz, seconds, sr: np.sin(np.arange(round(seconds*sr))*hz*2*np.pi/sr))
+        s.bar(0).phrase('lead', [(0, 'A3', 1, .5), (0, 'C4', 1, .5)])
+        s.bar(1).remove('kick').hits('kick', [.25])
+        s.swing(.6, 'kick')
+        s.save()
+        _, song = self.ask('api/song')
+        note = self.track(song, 'kick')['notes'][-1]
+        self.assertGreater(note[0], note[4])
+        code, song = self.act('note', part='kick', at=4.25, to=4.75)
+        self.assertEqual((code, self.beats(song)[-1]), (200, 4.75))
+        code, song = self.act('note', part='lead', at=0, key=60, to=2, pitch=64)
+        self.assertEqual((code, [(n[4], n[2]) for n in self.track(song, 'lead')['notes']]), (200, [(0, 57), (2, 64)]))
+        code, song = self.act('note', part='lead', to=3, pitch=62)
+        self.assertEqual(self.track(song, 'lead')['notes'][-1][1:4], [1, 62, .5])
+
     def test_the_agent_may_change_a_part_again(self):
         self.act('mix', part='kick', gain_db=-3)
         with self.assertRaisesRegex(ValueError, 'kept|by hand'):

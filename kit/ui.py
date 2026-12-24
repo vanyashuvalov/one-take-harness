@@ -3,6 +3,7 @@
 .venv/bin/python kit/ui.py starts it for the song in this folder, prints a link and returns.
 The page follows every new save. The song stays on this computer. Only a typed sound search goes online."""
 import argparse
+from dataclasses import replace
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -16,6 +17,8 @@ from urllib.parse import parse_qs, urlparse
 from urllib.request import urlopen
 
 import numpy as np
+
+from music import Event, accepts
 
 HERE = Path(__file__).resolve().parent
 PAGE = HERE/'ui'
@@ -71,9 +74,9 @@ class Player:
             head = Store(self.root).read()
             import project
             data = project.state(s)
-            unit, events = s.beats_per_bar, s.score().events
+            unit, events = s.beats_per_bar, self._events(s)
             names = [*data['parts'], *data['loose']]
-            tracks = [self._track(s, data, name, [e for e in events if e.part == name], head) for name in names]
+            tracks = [self._track(s, data, name, events.get(name, []), head) for name in names]
             out = dict(title=self.root.name, revision=head['revision'], bpm=head['bpm'], key=head['key'], beats=unit,
                        bars=s.bars, seconds=self._frames(s)/44100, tracks=tracks, master_db=s.master.gain_db, rest=None,
                        undo=head.get('previous') is not None)
@@ -113,10 +116,18 @@ class Player:
         return self._remember((name, part, lead, data['bpm'], data['beats_per_bar'], self._frames(s), data['master']['effects'],
                                data['master']['fade_seconds']), recipe)
 
+    def _events(self, s):
+        """Every part's events as they sound, each with its written beat."""
+        out = {}
+        written = [e.beat for e in s.song.events if e.part not in s.removed]
+        for e, beat in zip(s.score().events, written, strict=True):
+            out.setdefault(e.part, []).append((e, beat))
+        return out
+
     def _notes(self, s, events):
-        """Rows of beat, length in beats, pitch and level as they are heard, swing included."""
+        """Rows of heard beat, length in beats, pitch, level and the beat as written, before swing."""
         out, sizes = [], {}
-        for e in sorted(events, key=lambda e: e.beat):
+        for e, written in sorted(events, key=lambda pair: pair[0].beat):
             if e.key is not None:
                 length = e.duration
             else:
@@ -124,7 +135,7 @@ class Player:
                     sizes[id(e.source)] = _seconds(e.source)
                 length = min((sizes[id(e.source)]-e.offset)/e.rate, e.duration or np.inf)*s.bpm/60
             out.append([round(float(e.beat), 4), round(float(max(length, .01)), 4), None if e.key is None else round(float(e.key), 2),
-                        round(float(e.gain), 3)])
+                        round(float(e.gain), 3), round(float(written), 4)])
         return out
 
     # Recordings
@@ -243,7 +254,7 @@ class Player:
             key = self._stem_key(s, data, part, recipe)
             self._stem(key)
             return dict(stem=key, sound=data['parts'][part]['sound'].get('name') or '',
-                        notes=self._notes(s, [e for e in s.score().events if e.part == part]))
+                        notes=self._notes(s, self._events(s).get(part, [])))
 
     # Changes
 
@@ -256,6 +267,8 @@ class Player:
                 s.undo()
             elif action == 'tempo':
                 self._tempo(s, data['bpm'])
+            elif action == 'note':
+                self._note(s, **{k: v for k, v in data.items() if k != 'revision'})
             elif action == 'keep':
                 (s.keep if data['on'] else s.release)(data['part'], said='marked in the player')
             elif action == 'mix':
@@ -270,6 +283,34 @@ class Player:
                 project._open.remove(s)
             return self.song()
 
+
+    def _note(self, s, part, at=None, key=None, to=None, pitch=None):
+        """Add, move or remove one hit or note. `at` and `to` are written beats, None stands for nothing there."""
+        s._hold(part, 'notes')
+        source, own = s[part].source, [e for e in s.song.events if e.part == part]
+        def there(beat, key):
+            return [e for e in own if abs(e.beat-beat) < 1e-3 and (e.key is None if key is None else e.key is not None and abs(e.key-key) < .01)]
+        old = [] if at is None else there(at, key)
+        if at is not None and not old:
+            raise Stale('The song has just changed. Try again')
+        gone, new = {*old[:1]}, None
+        if to is not None:
+            if not 0 <= to < (s.bars+1)*s.beats_per_bar:
+                raise ValueError('Stay inside the song')
+            if old:
+                new = replace(old[0], beat=float(to), key=old[0].key if pitch is None else float(pitch))
+            else:
+                # A new hit takes its level and length from the nearest one.
+                near = min(own, key=lambda e: abs(e.beat-to), default=None)
+                gain, pan, duration, offset, rate = (near.gain, near.pan, near.duration, near.offset, near.rate) if near else (
+                    1., 0., 1. if callable(source) else None, 0., 1.)
+                new = Event(part, float(to), source, gain, pan, duration, offset, rate, float(pitch) if callable(source) else None)
+            if new.key is not None:
+                accepts(s[part].player(new).source, part, new.beat, new.key, new.gain)
+            gone.update(there(to, new.key))  # Two equal hits on one beat would only be louder.
+        s.song.events = [new if new and old and e is old[0] else e for e in s.song.events if e not in gone or (new and old and e is old[0])]
+        if new and not old:
+            s.song.events.append(new)
 
     def _tempo(self, s, bpm):
         from effects import delay

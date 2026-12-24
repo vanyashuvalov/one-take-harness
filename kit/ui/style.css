@@ -37,6 +37,7 @@ header{grid-column:1/-1;display:flex;align-items:center;gap:var(--space-md);padd
 .head{position:sticky;left:0;z-index:3;flex:none;width:var(--side);background:var(--page);border-right:1px solid var(--rail-color)}
 .lane{position:relative;flex:none;width:var(--long);cursor:pointer}
 #ruler{position:sticky;top:0;z-index:4;height:28px;background:var(--page);border-bottom:1px solid var(--rail-color)}
+#ruler .head{display:flex;align-items:center;padding-left:var(--space-lg);font-size:var(--type-caption)}
 #bars span{position:absolute;inset-block:0;padding:var(--space-tight) 0 0 var(--space-tight);border-left:1px solid var(--rail-color);
   color:var(--muted);font-size:var(--type-caption);font-variant-numeric:tabular-nums}
 .track{border-bottom:1px solid var(--rail-color)}
@@ -45,6 +46,9 @@ header{grid-column:1/-1;display:flex;align-items:center;gap:var(--space-md);padd
     repeating-linear-gradient(to right,var(--chip) 0 1px,transparent 1px var(--unit))}
 .lane svg{width:100%;height:56px;overflow:visible;fill:var(--text)}
 .lane .body{fill:color-mix(in srgb,var(--text) var(--loud),var(--page))}
+.track .lane{user-select:none;-webkit-user-select:none}
+.ghost{position:absolute;background:var(--accent);opacity:.55;pointer-events:none}
+.ghost::after{content:attr(data-note);position:absolute;left:0;bottom:100%;font:400 var(--type-caption)/1.4 var(--ui);color:var(--text)}
 .track.silent :is(.lane svg,.name strong){opacity:.3}
 .track.over .lane{background-color:var(--selected)}
 .track.open .head{box-shadow:inset 3px 0 var(--accent)}

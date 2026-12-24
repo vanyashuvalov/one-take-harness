@@ -40,6 +40,8 @@ function save(action, data, done) {
       return true
     } catch (error) {
       say(error.message)
+      // The page may show a change that was not saved.
+      if (waiting === 1) await api('song').then(show, () => {})
       return false
     } finally {
       waiting--
@@ -196,15 +198,22 @@ const beatSeconds = () => 60 / song.bpm
 const short = name => name.split('/').pop().replace(/\.(wav|aiff?|flac|mp3|ogg)$/i, '')
 const decibels = x => (x > 0 ? '+' : '') + Math.round(x * 10) / 10 + ' dB'
 const side = x => Math.abs(x) < .005 ? 'Center' : Math.round(Math.abs(x) * 100) + (x < 0 ? ' left' : ' right')
+const HEIGHT = 56, PAD = 6
+/** Vertical place of the notes: top edge of a pitch, its thickness and the pitch under a point. */
+function staff(notes, pitched) {
+  if (!pitched) return {top: () => PAD, thick: HEIGHT - 2 * PAD, at: () => null}
+  const pitches = notes.map(n => n[2]), low = notes.length ? Math.min(...pitches) : 57, high = notes.length ? Math.max(...pitches) : 69
+  const span = high - low, thick = Math.max(3, Math.min(8, (HEIGHT - 2 * PAD) / (span + 1))), room = HEIGHT - 2 * PAD - thick
+  const step = span ? room / span : thick, base = span ? HEIGHT - PAD - thick : HEIGHT / 2 - thick / 2
+  return {top: pitch => base - (pitch - low) * step, thick, at: y => Math.round(low + (base + thick / 2 - y) / step), step}
+}
 /** Blocks where samples and notes start, as long as they sound. */
 function lane(svg, notes, pitched) {
-  const height = 56, pad = 6, unit = bar / song.beats, groups = {}
-  const pitches = notes.map(n => n[2]), low = Math.min(...pitches), span = Math.max(...pitches) - low
-  const thick = pitched ? Math.max(3, Math.min(8, (height - 2 * pad) / (span + 1))) : height - 2 * pad
+  const unit = bar / song.beats, groups = {}, {top, thick} = staff(notes, pitched)
+  if (drag?.moved && svg === drag.svg) notes = notes.map(n => n === drag.note ? drag.now : n).sort((a, b) => a[0] - b[0])
   notes.forEach(([beat, length, pitch, gain], i) => {
     const next = pitched ? Infinity : notes[i + 1]?.[0] ?? Infinity
-    const x = beat * unit, w = Math.max(3, Math.min(length, next - beat) * unit - 1)
-    const y = pitched ? height - pad - thick - (span ? (pitch - low) / span * (height - 2 * pad - thick) : (height - 2 * pad - thick) / 2) : pad
+    const x = beat * unit, w = Math.max(3, Math.min(length, next - beat) * unit - 1), y = top(pitch)
     const loud = Math.max(1, Math.min(4, Math.ceil(gain * 4)))
     const group = groups[loud] ??= {body: '', edge: ''}
     group.body += `M${x.toFixed(1)} ${y.toFixed(1)}h${w.toFixed(1)}v${thick.toFixed(1)}h${-w.toFixed(1)}Z`
@@ -246,8 +255,8 @@ function row(name) {
   mute.onclick = () => { live('mute', !track(name).mute); paint(); send('mute', track(name).mute) }
   alone.onclick = () => { solo.has(name) ? solo.delete(name) : solo.add(name); mix(); paint() }
   sound.onclick = () => choose(name)
-  strip.innerHTML = '<svg aria-hidden="true"></svg>'
-  strip.onclick = e => seek((e.clientX - strip.getBoundingClientRect().left) / bar * song.beats * beatSeconds())
+  strip.innerHTML = '<svg aria-hidden="true"></svg><i class="ghost" hidden></i>'
+  editing(name, strip)
   const line = make('div', 'name')
   line.append(title, lock, mute, alone)
   top.append(line, sound, gain.box, pan.box)
@@ -256,6 +265,91 @@ function row(name) {
   box.ondragleave = () => box.classList.remove('over')
   box.ondrop = e => { e.preventDefault(); box.classList.remove('over'); if (e.dataTransfer.files[0]) upload(name, e.dataTransfer.files[0]) }
   return {box, lock, mute, alone, sound, gain, pan, svg: strip.firstChild}
+}
+// Editing hits and notes
+
+let drag = null
+/** The finest grid that is still easy to hit at this zoom. The page draws the same one. */
+const grid = () => [.125, .25, .5].find(step => step * bar / song.beats >= 8) ?? 1
+const pitchName = key => ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'][(key % 12 + 12) % 12] + (Math.floor(key / 12) - 1)
+function editing(name, strip) {
+  const svg = strip.firstChild, ghost = strip.lastChild
+  const point = e => {
+    const box = svg.getBoundingClientRect()
+    return {x: e.clientX - box.left, y: e.clientY - box.top, unit: bar / song.beats}
+  }
+  /** The block under the pointer. Thin ones get a little more room. */
+  const under = ({x, y, unit}) => {
+    const {notes, pitched} = track(name), {top, thick} = staff(notes, pitched)
+    let best = null, near = 4
+    notes.forEach((n, i) => {
+      const end = pitched ? n[0] + n[1] : Math.min(n[0] + n[1], notes[i + 1]?.[0] ?? Infinity)
+      const away = Math.max(n[0] * unit - x, x - Math.max(end * unit, n[0] * unit + 3), 0)
+      const off = pitched ? Math.max(top(n[2]) - y, y - top(n[2]) - thick, 0) : 0
+      if (Math.max(away, off) < near) { near = Math.max(away, off); best = n }
+    })
+    return best
+  }
+  /** Where a click would put a new one. */
+  const cell = ({x, y, unit}) => {
+    const t = track(name), step = grid(), last = (song.bars + 1) * song.beats - step
+    const beat = Math.max(0, Math.min(last, Math.floor(x / unit / step + 1e-6) * step))
+    return [beat, t.pitched ? Math.max(0, Math.min(127, staff(t.notes, true).at(y))) : null]
+  }
+  const hint = (beat, pitch, width) => {
+    const t = track(name), {top, thick} = staff(t.notes, t.pitched), unit = bar / song.beats
+    ghost.style.cssText = `left:${beat * unit}px;width:${width * unit}px;height:${thick}px;top:${svg.getBoundingClientRect().top - strip.getBoundingClientRect().top + top(pitch)}px`
+    ghost.dataset.note = pitch == null ? '' : pitchName(Math.round(pitch))
+    ghost.hidden = false
+  }
+  const busy = () => track(name).fixed || trial?.part === name
+  strip.onpointerdown = e => {
+    if (e.button || busy()) return
+    const at = point(e)
+    drag = {svg, at, note: under(at), moved: false}
+    strip.setPointerCapture(e.pointerId)
+  }
+  strip.onpointermove = e => {
+    if (busy()) return
+    const at = point(e), t = track(name)
+    if (drag?.svg === svg && drag.note) {
+      if (!drag.moved && Math.hypot(at.x - drag.at.x, at.y - drag.at.y) < 4) return
+      // Move in whole grid steps, so a hit played a little early or late keeps its feel.
+      const n = drag.note, step = grid(), last = (song.bars + 1) * song.beats - step
+      const by = Math.max(-n[4], Math.min(last - n[4], Math.round((at.x - drag.at.x) / at.unit / step) * step))
+      const up = t.pitched ? Math.round((drag.at.y - at.y) / staff(t.notes, true).step) : 0
+      drag.moved = true
+      drag.now = [n[0] + by, n[1], t.pitched ? Math.max(0, Math.min(127, n[2] + up)) : null, n[3], n[4] + by]
+      lane(svg, t.notes, t.pitched)
+      t.pitched ? hint(drag.now[0], drag.now[2], 0) : ghost.hidden = true
+    } else if (!drag) {
+      const over = under(at)
+      strip.style.cursor = over ? 'grab' : 'copy'
+      over || e.pointerType === 'touch' ? ghost.hidden = true : hint(...cell(at), grid())
+    }
+  }
+  strip.onpointerleave = () => { if (!drag) ghost.hidden = true }
+  strip.onpointercancel = () => { drag = null; ghost.hidden = true; draw() }
+  strip.onpointerup = e => {
+    if (drag?.svg !== svg) return
+    const {note, now, moved, at} = drag, t = track(name), end = point(e)
+    drag = null
+    ghost.hidden = true
+    if (!note && Math.hypot(end.x - at.x, end.y - at.y) > 6) return
+    const put = row => { t.notes = [...t.notes.filter(n => n !== note && !(row && Math.abs(n[4] - row[4]) < .001 && n[2] === row[2])), ...(row ? [row] : [])].sort((a, b) => a[0] - b[0]) }
+    if (!note) {
+      const [beat, pitch] = cell(at), near = t.notes.reduce((a, n) => !a || Math.abs(n[0] - beat) < Math.abs(a[0] - beat) ? n : a, null)
+      put([beat, near?.[1] ?? 1, pitch, near?.[3] ?? 1, beat])
+      save('note', {part: name, to: beat, pitch})
+    } else if (!moved) {
+      put(null)
+      save('note', {part: name, at: note[4], key: note[2]})
+    } else if (now[4] !== note[4] || now[2] !== note[2]) {
+      put(now)
+      save('note', {part: name, at: note[4], key: note[2], to: now[4], pitch: now[2]})
+    }
+    lane(svg, t.notes, t.pitched)
+  }
 }
 /** Width of the bars. By default the whole song fits, but never too tight to read. */
 function scale(next) {
@@ -274,7 +368,7 @@ let zoomed = false
 function draw() {
   const unit = bar / song.beats
   $('inner').style.setProperty('--bar', bar + 'px')
-  $('inner').style.setProperty('--unit', (unit >= 44 ? unit / 4 : unit) + 'px')
+  $('inner').style.setProperty('--unit', unit * grid() + 'px')
   $('inner').style.setProperty('--long', bar * (song.bars + 1) + 'px')
   const every = [1, 2, 4, 8, 16].find(n => n * bar >= 30) ?? 32
   $('bars').replaceChildren(...Array.from({length: Math.ceil(song.bars / every)}, (_, i) => {
@@ -340,12 +434,12 @@ function paint() {
   place()
 }
 async function show(next) {
-  if (song?.revision === next.revision && song.tracks.every((t, i) => t.stem === next.tracks[i]?.stem)) { song = next; return paint() }
+  if (song?.revision === next.revision && song.tracks.every((t, i) => t.stem === next.tracks[i]?.stem)) { song = next; draw(); return paint() }
   const speed = song ? song.bpm / next.bpm : 1
-  if (speed !== 1 && playing) {
-    // Keep playing in the old tempo until the new recordings are ready.
-    const i = Math.floor(head * speed / CHUNK), ready = [...wanted(next).keys()].flatMap(key => [chunk(key, i), chunk(key, i + 1)])
-    await Promise.allSettled(ready)
+  if (song && playing) {
+    // Keep playing the old recordings until the new ones are ready.
+    const i = Math.floor(head * speed / CHUNK), fresh = [...wanted(next).keys()].filter(key => speed !== 1 || !voices.has(key))
+    await Promise.allSettled(fresh.flatMap(key => [chunk(key, i), chunk(key, i + 1)]))
   }
   song = next
   document.title = song.title + ' · One Take'
@@ -367,10 +461,10 @@ async function show(next) {
 }
 let failed = false
 async function refresh() {
-  if (waiting || document.activeElement?.matches('.fader input:active')) return
+  if (waiting || drag || document.activeElement?.matches('.fader input:active')) return
   try {
     const next = await api('song')
-    if (waiting) return
+    if (waiting || drag) return
     const changed = song && next.revision !== song.revision
     if (!song || changed) await show(next)
     if (changed) say('The agent changed the song')
