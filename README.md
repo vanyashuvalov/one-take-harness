@@ -193,4 +193,6 @@ Audio processing runs locally. Your agent may send prompts, files or previews to
 
 One Take Harness is free for noncommercial use under the [PolyForm Noncommercial License 1.0.0](LICENSE). The source is open to read, change and share on the same terms.
 
+**You can sell the music you make with it.** The [music permission](MUSIC-PERMISSION.md) covers releases, client work, films, games and ads, for individuals and companies. Selling the harness itself or building a paid product or service on it needs a separate agreement.
+
 Components keep their own licenses. Surge XT with its presets and [surge_host.cpp](kit/surge_host.cpp), which links to it, are under GPL-3.0. The installer also downloads Python packages, acoustic recordings and the [separation model](INSTALL.md#stem-separation) under their authors' terms. Samples you import keep the license of their source.
