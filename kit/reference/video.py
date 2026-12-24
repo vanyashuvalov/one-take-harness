@@ -12,6 +12,13 @@ from urllib.parse import urlsplit
 ROOTS = ('youtube.com', 'youtu.be', 'tiktok.com')
 
 
+def full(source):
+    """yt:ID is a short form that survives any shell and host."""
+    if isinstance(source, str) and re.fullmatch(r'yt:[A-Za-z0-9_-]{11}', source):
+        return 'https://www.youtube.com/watch?v='+source[3:]
+    return source
+
+
 def remote(source):
     url = urlsplit(source)
     if not url.scheme:
@@ -107,6 +114,7 @@ if __name__ == '__main__':
     parser.add_argument('--frames',type=int,default=3)
     parser.add_argument('--out')
     a = parser.parse_args()
+    a.source = full(a.source)
     try:
         if a.start is None:
             result = info(a.source)

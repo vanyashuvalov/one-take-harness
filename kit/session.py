@@ -757,7 +757,10 @@ class Session(Project, Structure, PatternEditor, Rack):
             raise ValueError('Supply exactly one of sources, patterns or patches')
         options = choices[0]
         if not isinstance(options,dict) or len(options)<2:
-            raise ValueError('Provide at least two labelled alternatives')
+            what = 'sources' if sources is not None else 'patterns' if patterns is not None else 'patches'
+            now = {'sources': f', such as {{"now": s[{part!r}].source, "new": sound}}',
+                   'patches': ', such as {"now": {}, "new": {...}}'}.get(what, '')
+            raise ValueError(f'Pass at least two labelled {what}{now}. What plays now is not added by itself')
         if self[part].mute:
             raise ValueError(f'{part} is muted')
         start,end = self._span(bar,bars)

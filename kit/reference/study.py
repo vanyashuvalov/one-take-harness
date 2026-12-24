@@ -40,8 +40,7 @@ def prepare(source, start=0, seconds=60, tutorial=False, root=Path('.study'), *,
     if not (0<=start<86400 and .25<=seconds<=60):
         raise ValueError('Choose a nonnegative offset and a window of 0.25 to 60 seconds')
     # A short explicit ID avoids per-session URL wrappers. Bare paths stay local.
-    if isinstance(source,str) and re.fullmatch(r'yt:[A-Za-z0-9_-]{11}',source):
-        source='https://www.youtube.com/watch?v='+source[3:]
+    source=video.full(source)
     label=identity(source)
     out=root/secrets.token_hex(6)
     out.mkdir(parents=True,mode=0o700)
