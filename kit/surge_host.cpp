@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Local offline host for the TaktSurge ABI. One synth instance per performance
 // keeps overlapping voices, sequencers and internal effect tails alive.
 #include "TaktSurge.h"

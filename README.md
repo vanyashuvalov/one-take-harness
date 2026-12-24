@@ -188,3 +188,9 @@ Audio processing runs locally. Your agent may send prompts, files or previews to
 - **Last Exit** uses [Rollout](https://audizer.com/free-drum-kits/rollout/), the VCSL grand and Surge XT.
 
 [FluidR3 GM](https://github.com/gleitz/midi-js-soundfonts/tree/gh-pages/FluidR3_GM) by Frank Wen, rendered by gleitz, [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/). The recordings were sequenced, processed and mixed into the tracks.
+
+## License
+
+One Take Harness is free for noncommercial use under the [PolyForm Noncommercial License 1.0.0](LICENSE). The source is open to read, change and share on the same terms.
+
+Components keep their own licenses. Surge XT with its presets and [surge_host.cpp](kit/surge_host.cpp), which links to it, are under GPL-3.0. The installer also downloads Python packages, acoustic recordings and the [separation model](INSTALL.md#stem-separation) under their authors' terms. Samples you import keep the license of their source.
