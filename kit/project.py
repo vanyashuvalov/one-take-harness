@@ -623,7 +623,7 @@ class Project:
 
     def _document(self, data, change, head, revision, take=None):
         log = [*(head['log'] if head else []), [revision, self._by, change]][-12:]
-        carried = {k: head[k] for k in ('variants', 'chosen') if head and k in head}
+        carried = {k: head[k] for k in ('variants', 'chosen', 'allowed') if head and k in head}
         return dict(format=1, revision=revision, by=self._by, saved=datetime.now(timezone.utc).isoformat(timespec='seconds'),
                     change=change, previous=head['revision'] if head else None, log=log, kept=head['kept'] if head else {},
                     **{**carried, **self._changes}, take=take or (head['take'] if head else None), **data)
@@ -810,6 +810,24 @@ class Project:
         """The listener asks to change something they kept. said quotes that request."""
         return self._keep(part, what, False, said)
 
+    def allow(self, service, yes=True, *, said=None):
+        """Note the listener's answer about a sound plugin such as Splice or Suno. yes=False records a refusal."""
+        if not isinstance(service, str) or not service.strip():
+            raise ValueError("Name the plugin: s.allow('Splice', said='their words')")
+        if not isinstance(yes, bool) or not isinstance(said, str) or not said.strip():
+            raise ValueError(f"Ask the listener, then quote the answer: s.allow({service!r}, said='their words'), "
+                             f"or s.allow({service!r}, False, said='their words')")
+        if self._branched:
+            raise ValueError('Choose the variant first, then note the answer in the song')
+        self._changes['allowed'] = {**self._allowed(), service.strip(): dict(yes=yes, said=' '.join(said.split())[:160])}
+        if self not in _open:
+            _open.append(self)
+        return self
+
+    def _allowed(self):
+        saved = self._store.read() if self._linked else {}
+        return self._changes.get('allowed', saved.get('allowed', {}))
+
     def _keep(self, part, what, on, said):
         self[part]
         word = 'keep' if on else 'release'
@@ -922,6 +940,7 @@ class Project:
                 lines.append(f"mix | {name}: {', '.join(more)}")
         lines += [f"kept by the listener | {name}: {', '.join(v['what'])}"+(f" ({v['said']!r})" if v.get('said') else '')
                   for name, v in self._keeps.items()]
+        lines += [f"plugin | {name}: {'allowed' if v['yes'] else 'not allowed'} ({v['said']!r})" for name, v in self._allowed().items()]
         chosen = self._changes.get('chosen', (doc or {}).get('chosen'))
         for name, v in list((doc or {}).get('variants', {}).items())[-6:]:
             lines.append(f"variant | {name!r}: {v['change']}"+(f" | {v['take']}" if v['take'] else '') +

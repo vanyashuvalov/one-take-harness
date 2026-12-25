@@ -45,7 +45,7 @@ _NAMES = dict(
         analyze='s.scope()', inspect='s.scope()', find='s.box.find(text)', pick='s.box.pick(id)', search='s.box.find(text)',
         variant="s.branch('A')", variants="print(s), then s.choose('A')", version="s.branch('A')", fork="s.branch('A')",
         merge="s.choose('A')", apply="s.choose('A')", lock='s.keep(part, said=...)', protect='s.keep(part, said=...)',
-        unlock='s.release(part, said=...)', allow='s.release(part, said=...)', quantize='with s.edit(part, bar=i, bars=n) as p: change p[j].beat',
+        unlock='s.release(part, said=...)', quantize='with s.edit(part, bar=i, bars=n) as p: change p[j].beat',
         humanize='with s.edit(part, bar=i, bars=n) as p: change p[j].ms', groove='s.swing(.58)', shuffle='s.swing(.58)',
         modulate='s.transpose(semitones)', pitch_shift='s.transpose(semitones)', fade_out='s.master.fade_out(seconds)',
         load='Session.open()', close='nothing. An opened song saves itself when the script ends',

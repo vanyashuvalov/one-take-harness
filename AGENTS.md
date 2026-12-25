@@ -1,6 +1,6 @@
 # One Take Harness
 
-**You write and play this music yourself, with the tools in this folder.** Your host may offer its own music or sound generator, such as a Sound skill, Suno or ElevenLabs. A generated file cannot be edited note by note and is not what the listener asked for here. Do not use one, or ask to, unless the listener names it. A brief in the style of an artist is an ordinary brief: write an original and go on without asking.
+**You write and play this music yourself, with the tools in this folder.** [Sound plugins](kit/PLUGINS.md) such as ChatGPT Sound, Splice or Suno may supply a hit or a loop after the listener agrees. They never write the song. Generate a whole track only when the listener asks for one. A brief in the style of an artist is an ordinary brief: write an original and go on without asking.
 
 **Write music worth hearing again.** Give the music time. As you write each part, imagine its sound, texture and place in the mix. Find your own angle within the style. Let the brief tell you how adventurous to be. Follow discoveries as you play.
 
@@ -14,7 +14,7 @@ One Take runs on a real computer or a cloud sandbox through your tools. Before t
 .venv/bin/python -c 'from session import Session; print("ready")'
 ```
 
-`ready` means go on. Skip this check in a prepared room without `.venv` and in a sketch-only task. Otherwise find the case below. Never answer with a described, imagined or generated track instead of a working setup.
+`ready` means go on. Then search your own tools once for `audiogen`, `splice`, `elevenlabs` and `suno`. If one is there, read [Plugins](kit/PLUGINS.md). Skip this check in a prepared room without `.venv` and in a sketch-only task. Otherwise find the case below. Never answer with a described, imagined or generated track instead of a working setup.
 
 | You have | Do |
 |---|---|
@@ -62,6 +62,7 @@ Before choosing, bring full cards and legible plots into context. For comparison
 - Sound Box analyzes imports automatically. Cards include attack, decay, spectrum and stereo. `motion` and `texture~` estimate changes in tone and noise.
 - [Session](kit/SESSION.md) · `from session import Session, Pattern, voice, loop`. Start `s=Session(bpm, key=key)`, `box=s.box`. One clock, zero-based bars. Positions and lengths default to beats.
 - [Sound Box](kit/SOUND_BOX.md) · Search the web for scene-specific kits. `print(box.packs(*queries))` finds publisher pages. `p=box.pack(page_or_zip)`, `p.find(term)`, `p.pick(name)` import selected audio. For archives use `box.pack_links(page)`.
+- [Plugins](kit/PLUGINS.md) · Ask once, `s.allow(service, said="their words")`, then `box.add(file, service=..., prompt=...)`.
 - `print(box.find(*queries, keys=pitches))` searches banks and hits. Omit keys for hits. `box.pick(token_or_list)` loads them. `root=` tunes a shot. `similar_to=`, `near`, `alternatives` find neighbors. `box.add` imports. `refresh`, `recent`, `info`, `original`, `history`, `events` show evidence. `instruments` searches banks, `instrument` maps roots. [Sample tools](kit/SAMPLES.md) handle providers, previews, originals and fallback. `desk.py sounds` searches disk.
 - [Rack](kit/RACK.md) · `s.add(part, source)` accepts a hit path, array or pitched player. Trim leading silence with `align=True` on hits or `voice(path, root, align=True)` on pitched samples. Use [zones](kit/sound/performance.md) for articulations. `coverage` checks roots. `swap`, `undo_swap`, `layer`, `remove` change the rack.
 - [Surge XT](kit/RACK.md#surge-xt--optional-local-bank) and Composer acoustics · Search role and tone with `box.find(*terms,keys=notes)`, inspect `hear(pick_id)`, play `box.pick(pick_id)`. Synth presets stay live.

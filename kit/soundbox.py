@@ -44,7 +44,8 @@ def _stamp(path):
 def _credit(data):
     # Preserve separate provenance even when providers serve identical bytes.
     # Never copy signed download URLs or credentials into the project index.
-    allowed = ('id', 'kind', 'title', 'page', 'license', 'license_url', 'attribution', 'tags', 'bpm', 'key')
+    allowed = ('id', 'kind', 'title', 'page', 'license', 'license_url', 'attribution', 'tags', 'bpm', 'key',
+               'service', 'prompt')
     def clean(m):
         return re.sub(r'[?#].*', '', re.sub(r'://[^/]*@', '://', m[0]))
     def scrub(v):
@@ -214,8 +215,13 @@ class SoundBox:
             except OSError as exc:
                 self.event('profile.write', 'error', id=dest.stem, error=type(exc).__name__)
 
-    def add(self, source, *, parent=None, action='import', credit=None, name=None, retry=True):
-        """Pin a file or a 44.1 kHz float array. Return a playable path even if analysis fails."""
+    def add(self, source, *, parent=None, action='import', credit=None, name=None, retry=True,
+            service=None, prompt=None):
+        """Pin a file or a 44.1 kHz float array. Return a playable path even if analysis fails.
+
+        service and prompt remember the plugin a sound came from and what it was asked for."""
+        if service or prompt:
+            credit = dict(credit or {}, service=service or 'unnamed', prompt=prompt or '')
         from numpy import ndarray
         if isinstance(source, ndarray):
             from scipy.io import wavfile

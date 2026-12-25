@@ -169,6 +169,29 @@ class Listener(Case):
         with self.assertRaisesRegex(ValueError, 'kept its notes'):
             s.bar(0).hit('snare', 0)
 
+    def test_the_answer_about_a_plugin_stays_with_the_song(self):
+        s = Session(120)
+        s.add('kick', hit(60))
+        s.bar(0).hits('kick', [0])
+        with self.assertRaisesRegex(ValueError, 'Ask the listener'):
+            s.allow('Splice')
+        s.allow('Splice', said='yes, up to five sounds')
+        self.assertIn("plugin | Splice: allowed ('yes, up to five sounds')", str(s))
+        s.save()
+        s = Session.open()
+        s.allow('Suno', False, said='no AI voices').save()
+        s['kick'].set(gain_db=-2)
+        s.save()
+        text = str(Session.open())
+        self.assertIn('plugin | Splice: allowed', text)
+        self.assertIn('plugin | Suno: not allowed', text)
+
+    def test_a_plugin_sound_remembers_its_service_and_prompt(self):
+        s = Session(120)
+        path = s.box.add(hit(60), service='ElevenLabs', prompt='dry clap')
+        credit = s.box.info(path)['origins'][-1]['credit']
+        self.assertEqual((credit['service'], credit['prompt']), ('ElevenLabs', 'dry clap'))
+
     def test_choosing_a_branch_does_not_replace_kept_parts(self):
         s = self.song()
         s.keep('snare', 'sound', said='leave it')
