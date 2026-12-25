@@ -36,9 +36,11 @@ def identity(source):
     return ('tiktok:' if tiktok else 'youtube:')+code
 
 
-def prepare(source, start=0, seconds=60, tutorial=False, root=Path('.study'), *, overview=True):
+def prepare(source, start=0, seconds=60, tutorial=False, root=Path('.study'), *, overview=True, bpm=None):
     if not (0<=start<86400 and .25<=seconds<=60):
         raise ValueError('Choose a nonnegative offset and a window of 0.25 to 60 seconds')
+    if bpm is not None and not 30<=bpm<=300:
+        raise ValueError('Use a tempo of 30 to 300 BPM')
     # A short explicit ID avoids per-session URL wrappers. Bare paths stay local.
     source=video.full(source)
     label=identity(source)
@@ -95,11 +97,37 @@ def prepare(source, start=0, seconds=60, tutorial=False, root=Path('.study'), *,
                       '-vf','scale=min(800\\,iw):-2','-q:v','3',str(f))
             if f.is_file():
                 frames.append(dict(at=round(start+at,6),file=f.name,sha256=digest(f)))
-    result=dict(overview=view,source=label,folder=str(out),start=start,seconds=round(len(samples)/rate,6),
+    notes=[]
+    if not tutorial:
+        try:
+            whole=Path(view['folder']) if (view or {}).get('folder') else None
+            if whole is None:
+                track.transcribe(out,['passage'],length)
+            if ((whole or out)/'notes.csv').is_file():
+                notes=track.score(whole or out,start if whole else 0,length,bpm)
+            if whole and (whole/'hits.csv').is_file():
+                notes=track.beats(whole,start,length,bpm)+notes
+                off=track.shift(whole,start,length,bpm) if bpm else None
+                if off and .08<off<.92:
+                    notes.insert(0,f'The kicks fall {off:.2f} beat after this grid. For whole beats use --start {start+off*60/bpm:.2f}')
+        except Exception as e:
+            notes=['Unavailable. '+type(e).__name__+' '+str(e)[:120]]
+    result=dict(overview=view,notes=notes,bpm=bpm,source=label,folder=str(out),start=start,seconds=round(len(samples)/rate,6),
                 requested=seconds,audio=audio,frames=frames,timeline=timeline,
                 pulse_candidates=report['pulse_candidates_bpm'])
     (out/'receipt.json').write_text(json.dumps(result,indent=2))
     return result
+
+
+DRUMS="Drums: x0.4 is a softer stroke, open is a ringing hat. A hat exactly on a snare can be the snare itself:"
+
+
+def heard(r):
+    if r['bpm']:
+        return (f"Notes of the passage, estimates at {r['bpm']:g} BPM, beat 0 is second {r['start']:g}. "
+                'Each entry: beat in the bar, notes struck together, length in beats. '+DRUMS)
+    return ('Notes of the passage, estimates. Each entry: second, notes struck together, length in seconds. '
+            'For beats add --bpm N and set --start to a downbeat. The whole recording is in notes.csv and hits.csv. '+DRUMS)
 
 
 def describe(r):
@@ -113,6 +141,8 @@ def describe(r):
     lines+=[f"Pulse candidates: {r['pulse_candidates']}",
             'Timeline: second, RMS dBFS, side %, band % split at 120/500/2000/6000 Hz, peak classes (not chords)']
     lines+=[json.dumps(list(row.values())) for row in r['timeline']]
+    if r['notes']:
+        lines+=['',heard(r),*r['notes']]
     folder=Path(r['folder']).resolve()
     images=[str(Path(view['folder']).resolve()/'map.png')+'  whole recording'] if view.get('folder') else []
     images+=[f"{folder/f['file']}  frame at {f['at']:g}s" for f in r['frames']]
@@ -130,10 +160,11 @@ if __name__=='__main__':
     parser.add_argument('--start',type=float,default=0)
     parser.add_argument('--seconds',type=float,default=60)
     parser.add_argument('--tutorial',action='store_true')
+    parser.add_argument('--bpm',type=float,help='Write the notes in beats of this tempo')
     parser.add_argument('--json',action='store_true',help='Machine-readable result for study.js')
     a=parser.parse_args()
     try:
-        result=prepare(a.source,a.start,a.seconds,a.tutorial)
-        print(json.dumps(result) if a.json else describe(result))
+        result=prepare(a.source,a.start,a.seconds,a.tutorial,bpm=a.bpm)
+        print(json.dumps(dict(result,heard=heard(result))) if a.json else describe(result))
     except (ValueError,OSError,RuntimeError,subprocess.TimeoutExpired) as e:
         parser.exit(1,f'Passage unavailable: {e}\n')

@@ -33,6 +33,7 @@ async (source, start=0, tutorial=false, seconds=60) => {
   if (map) image('data:image/png;base64,'+map)
   text({source:r.source,folder:r.folder,start:r.start,actual_seconds:r.seconds,requested:r.requested,
         pulse_candidates:r.pulse_candidates,guide:"Stereo map by source second. RMS dBFS, side %, band % split at 120/500/2000/6000 Hz, peak classes (not chords). Audio excerpts are mono.",timeline:r.timeline})
+  if (r.notes.length) text(r.heard+'\n'+r.notes.join('\n'))
   for (const {part,sound,frames} of clips) {
     text({source:r.source,start:part.start,seconds:part.seconds})
     audio('data:audio/wav;base64,'+sound)

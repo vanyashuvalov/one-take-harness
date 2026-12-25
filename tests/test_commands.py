@@ -80,6 +80,63 @@ class Commands(support.ProjectCase):
         self.assertIn('timeline', json.loads(raw.stdout))
 
 
+class Notes(support.ProjectCase):
+    def test_a_struck_again_pitch_stays_two_notes(self):
+        import numpy as np
+        from reference import track
+        t = np.arange(61)*.0116
+        active = np.r_[np.ones(60, bool)]
+        attack = np.zeros(60)
+        attack[[1, 30]] = .9
+        self.assertEqual([(int(i), int(k)) for i, k in track.strikes(t, active, attack)], [(1, 30), (30, 60)])
+
+    def test_drum_strokes_come_as_text(self):
+        import numpy as np
+        from reference import track
+        rate, rng = 44100, np.random.default_rng(2)
+        t = np.arange(rate//4)/rate
+        kick = np.sin(2*np.pi*(50*t+4*(1-np.exp(-t*40))))*np.exp(-t*14)
+        snare = .5*np.sin(2*np.pi*230*t)*np.exp(-t*16)+.15*rng.standard_normal(len(t))*np.exp(-t*18)
+        noise = np.fft.rfft(rng.standard_normal(len(t)))
+        noise[:len(noise)*8000//22050] = 0
+        hat = .1*np.fft.irfft(noise, len(t))*np.exp(-t*70)
+        x = np.zeros(int(4.5*rate))
+        for sound, beats in ((kick, (0, 2, 4, 6)), (snare, (1, 3, 5, 7)), (hat, np.arange(16)/2)):
+            for beat in beats:
+                i = int(beat*rate/2)
+                x[i:i+len(t)] += sound
+        sf.write('drums.wav', np.stack([x, x], 1), rate)
+        found = track.hits(Path('drums.wav'))
+        for lane, beats in (('kick', [0, 2, 4, 6]), ('snare', [1, 3, 5, 7])):
+            self.assertEqual([round(at*2, 1) for at, name, *_ in found if name == lane], beats)
+        self.assertLessEqual({n/2 for n in range(16)}, {round(at*2, 1) for at, name, *_ in found if name == 'hat'})
+        Path('hits.csv').write_text('second,drum,strength,open\n0,kick,1,0\n0.5,hat,0.4,1\n2,snare,0.9,0\n')
+        self.assertEqual(track.beats('.', 0, 4, bpm=120),
+                         ['drums', 'bar 0 | kick 0.00 | hat 1.00 x0.4 open', 'bar 1 | snare 0.00'])
+
+    def test_a_late_kick_names_the_start_of_the_beat(self):
+        from reference import track
+        rows = ''.join(f'{.3+i/2},kick,1,0\n' for i in range(8))
+        Path('hits.csv').write_text('second,drum,strength,open\n'+rows)
+        self.assertAlmostEqual(track.shift('.', 0, 4, 120), .6)
+        Path('hits.csv').write_text('second,drum,strength,open\n0.3,kick,1,0\n')
+        self.assertIsNone(track.shift('.', 0, 4, 120))
+
+    def test_a_nearly_silent_stem_gives_no_notes(self):
+        from reference import track
+        for name, gain in (('mix', 1), ('bass', .7), ('vocals', .01)):
+            sf.write(name+'.wav', gain*hit(110, 22050), 44100)
+        self.assertEqual(track.present(Path('.'), ['bass', 'vocals']), ['bass'])
+
+    def test_the_notes_of_a_passage_come_as_text(self):
+        from reference import track
+        Path('notes.csv').write_text('second,length,note,part\n0.5,0.25,A1,bass\n1.0,0.5,E4,other\n1.01,0.5,C4,other\n'
+                                     '2.5,0.5,A1,bass\n9,1,C2,bass\n')
+        self.assertEqual(track.score('.', .5, 4, bpm=120),
+                         ['bass', 'bar 0 | 0.00 A1 0.5', 'bar 1 | 0.00 A1 1', 'other', 'bar 0 | 1.00 C4+E4 1'])
+        self.assertEqual(track.score('.', 8, 4), ['bass', '9.00 C2 1', 'other', 'no notes found'])
+
+
 class Words(support.ProjectCase):
     def test_the_guide_search_takes_whole_questions(self):
         from desk import find

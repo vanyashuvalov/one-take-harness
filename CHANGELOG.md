@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Shorter guides.** The reference guide is less than half as long and says first what the agent does with the result.
+- **References come with their notes.** A study now prints the notes of the passage as text: start, pitches and length, in seconds or in beats with `--bpm`. Bass, vocals and the other instruments come as separate lists, and the drums as kick, snare and hat strokes with their strength. Before, only a small picture and a MIDI file held them. Repeated notes no longer merge into one long note.
+- **Sound plugins.** The agent checks whether ChatGPT Sound, Splice, ElevenLabs or Suno are connected and knows from `kit/PLUGINS.md` what to take from each. They supply hits and loops, the agent still writes the song. A whole generated track is made only when you ask for one.
+- **Your answer is remembered.** The agent asks once before it spends credits, and `s.allow("Splice", said="...")` keeps the answer with the song. `box.add(file, service=..., prompt=...)` remembers where a sound came from.
+
 ## 1.2.1 · 2026-12-25
 
 - **Shorter guides.** The Sound Box guide is a quarter of its former length, Session and Rack are shorter too, with one way to do each thing. Storage details, card reading and blind comparison moved to `kit/SOUND_STORE.md`.
@@ -23,8 +30,6 @@
 ## 1.2.0 · 2026-12-24
 
 Songs now stay editable from one session to the next, and there is a sequencer where you can change them yourself.
-
-> **Codex:** since December 23, 2026 it refuses to write new music. The cause is on OpenAI's side ([issue](https://github.com/openai/codex/issues/70477)). We tested this version with Claude Haiku, Sonnet and Opus.
 
 ### Micro sequencer
 - Ask your agent to open the sequencer, or run `.venv/bin/python kit/ui.py`. It prints a link that opens the song in your browser.

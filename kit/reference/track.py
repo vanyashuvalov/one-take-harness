@@ -9,6 +9,7 @@ import tempfile
 
 import numpy as np
 from scipy.fft import rfft
+from scipy.ndimage import minimum_filter1d
 from scipy.signal import correlate, find_peaks
 import soundfile as sf
 
@@ -21,6 +22,7 @@ SR=stems.RATE
 WIDTH=1240
 ROWS=170
 STEP=441
+HOP=128
 
 
 def frames(path, size, hop):
@@ -88,6 +90,78 @@ def attacks(path, folder):
     return sorted(bpms)
 
 
+# The smallest stroke to report, against the strong strokes of its band and against what still rings there.
+LANES=dict(kick=(.35,.5),snare=(.12,.5),hat=(.12,.3))
+
+
+def hits(path):
+    """Drum strokes by band: (second, lane, strength 0..1 within the lane, hat rings open)."""
+    freq=np.fft.rfftfreq(1024,1/SR)
+    masks=[(freq>=a)&(freq<b) for a,b in ((30,110),(200,1500),(7000,16000),(500,1500))]
+    env=np.sqrt(np.concatenate([np.stack([p[:,m].sum(axis=1) for m in masks],axis=1) for p in frames(path,1024,HOP)]))
+    pad=32
+    env=np.pad(env,((pad,40),(0,0)))  # A stroke may open or close the file
+    middle=env[:,3]
+
+    def weight(i):
+        """Low end against body at a stroke. A lone kick has over 2, a kick with a snare about 1, a snare near 0."""
+        low,body=env[i-14:i+16,:2].max(axis=0)-env[i-26:i-14,:2].mean(axis=0)
+        return max(0,low)/max(1e-9,body)
+
+    out,kicks=[],[]
+    for k,(lane,(least,over)) in enumerate(LANES.items()):
+        # A stroke is a jump above the level just before it. Low drums can take 50 ms to swell.
+        back=17 if lane=='kick' else 5
+        rise=np.maximum(0,env[:,k]-minimum_filter1d(env[:,k],back,origin=back//2))
+        at=find_peaks(rise,distance=9)[0]
+        at=at[(at>=26)&(at<len(env)-26)]
+        if not len(at) or rise.max()<=1e-6:
+            continue
+        full=np.percentile(rise[at],95)
+        plain=np.percentile([middle[i-14:i+10].max() for i in kicks],25) if kicks else 0
+        for i in at:
+            if rise[i]<max(least*full,over*env[i,k]):
+                continue
+            if lane=='kick':
+                if weight(i)<.5:
+                    continue  # The low end of a snare is not a kick
+                kicks.append(i)
+            elif lane=='snare' and any(abs(i-x)<20 for x in kicks):
+                # A clap on a kick sounds on after 60 ms, or is far louder there than the other kicks are.
+                rings=middle[i+18:i+26].mean()>.5*middle[i:i+6].max()
+                if weight(i)>(3 if rings else 1) and middle[i-4:i+10].max()<2.5*plain:
+                    continue
+            j=i  # Report the start of the jump, not its top
+            while i-j<back+3 and rise[j-1]>.3*rise[i]:
+                j-=1
+            out.append((max(0,j-pad)*HOP/SR,lane,min(1,float(rise[i]/full)),bool((env[i:i+38,k]>.3*env[i,k]).all())))
+    out.sort()
+    keep=[]
+    for t,lane,force,still in out:
+        # One clap is several bursts, and one low drum can jump twice.
+        gap=dict(kick=.08,snare=.1,hat=.03)[lane]
+        if any(x[1]==lane and 0<t-x[0]<gap and (lane=='kick' or x[2]>force*.8) for x in out):
+            continue
+        if lane=='kick':
+            force=max(x[2] for x in out if x[1]==lane and 0<=x[0]-t<gap)
+        busy=any(x[1]=='hat' and 0<abs(x[0]-t)<.11 or x[1]=='snare' and abs(x[0]-t)<.03 for x in out)
+        keep.append((round(float(t),3),lane,round(force,2),lane=='hat' and still and not busy))
+    return keep
+
+
+def strikes(t, active, attack):
+    """Split one held pitch where it is struck again. Yields (from, to) frames."""
+    for i,k in np.flatnonzero(np.diff(np.r_[False,active,False])).reshape(-1,2):
+        cuts=[i]
+        for m in range(i+1,k-1):
+            if attack[m]>=.5 and attack[m]==attack[max(0,m-5):m+6].max():
+                if t[m]-t[cuts[-1]]>=.07:
+                    cuts.append(m)
+                elif len(cuts)==1:
+                    cuts[0]=m  # The pitch often shows a moment before its own attack
+        yield from zip(cuts,[*cuts[1:],k])
+
+
 def transcribe(folder, names, duration):
     import mido
     engine=pitches.model()
@@ -99,16 +173,19 @@ def transcribe(folder, names, duration):
         chunks=[pitches.evidence(engine,folder/(name+'.wav'),i,min(i+30,duration))
                 for i in range(0,int(np.ceil(duration)),30)]
         t=np.r_[np.concatenate([x for x,_ in chunks]),duration]
-        active=np.concatenate([y[:,0] for _,y in chunks])>=.32
+        level,attack=np.concatenate([y for _,y in chunks]).transpose(1,0,2)
+        found=[(t[i],t[k],j,float(level[i:k,j].mean())) for j in range(88)
+               for i,k in strikes(t,level[:,j]>=.32,attack[:,j])
+               if t[k]-t[i]>=.058 and attack[max(0,i-4):i+6,j].max()>=.3]
+        lower=[[x for x in found if x[2]==j] for j in range(88)]
         events=[]
-        for j,col in enumerate(active.T):
-            changes=np.flatnonzero(np.diff(np.r_[False,col,False]))
-            for i,k in changes.reshape(-1,2):
-                if t[k]-t[i]<.058:
-                    continue
-                a,b=round(float(t[i])*1000),round(float(t[k])*1000)
-                events.extend([(a,80,j+21),(b,0,j+21)])
-                notes.append((a/1000,b/1000,j+21,name))
+        for start,end,j,strength in found:
+            # Overtones sound with a stronger note an octave, a twelfth or two octaves below.
+            if any(a-.05<=start<b and strength<.8*s for d in (12,19,24,28,31) if j>=d for a,b,_,s in lower[j-d]):
+                continue
+            a,b=round(float(start)*1000),round(float(end)*1000)
+            events.extend([(a,80,j+21),(b,0,j+21)])
+            notes.append((a/1000,b/1000,j+21,name))
         tr=midi.add_track(name+' estimates')
         prev=0
         for at,v,n in sorted(events):
@@ -117,7 +194,34 @@ def transcribe(folder, names, duration):
         tr.append(mido.MetaMessage('end_of_track',time=round(duration*1000)-prev))
     if notes:
         midi.save(folder/'notes.mid')
+        with (folder/'notes.csv').open('w') as f:
+            w=csv.writer(f)
+            w.writerow(['second','length','note','part'])
+            w.writerows((a,round(b-a,3),pitches.label(n),name) for a,b,n,name in sorted(notes))
     return notes
+
+
+def score(folder, start, seconds, bpm=None):
+    """The estimated notes of a passage as text, one line per 4 seconds or per bar of 4 beats."""
+    unit=60/bpm if bpm else 1
+    height={pitches.label(n):n for n in range(21,109)}
+    with (Path(folder)/'notes.csv').open() as f:
+        rows=[(float(r['second']),float(r['length']),r['note'],r['part']) for r in csv.DictReader(f)]
+    out=[]
+    for part in dict.fromkeys(r[3] for r in rows):
+        lines={}
+        group=None
+        for at,length,note,_ in (r for r in rows if r[3]==part and start-.03<=r[0]<start+seconds):
+            if group is None or at-group[0]>.04:
+                group=(at,{})
+                beat=max(0,(at-start)/unit) if bpm else at
+                line=int((beat+.05)//4) if bpm else int((at-start)//4)
+                lines.setdefault(line,[]).append((max(0,beat-4*line) if bpm else beat,group[1]))
+            group[1].setdefault(round(length/unit,1) or .1,[]).append(note)
+        out.append(part)
+        out+=[(f'bar {i} | ' if bpm else '')+' | '.join(f'{at:.2f} '+', '.join('+'.join(sorted(n,key=height.get))+f' {length:g}' for length,n in g.items())
+                                                       for at,g in row) for i,row in sorted(lines.items())] or ['no notes found']
+    return out
 
 
 def plot(folder, names, notes, length):
@@ -148,20 +252,55 @@ def plot(folder, names, notes, length):
         for j,a in enumerate(np.minimum(1,env)**.6*21):
             draw.line((left+j,y-a,left+j,y+a),fill='#89d4ca')
     top=250+50*len(names)
-    label(14,top,'Note estimates    /    amber = accompaniment or mix     blue = bass     ·     gaps can mean missing detections' if notes else 'No note estimates')
+    label(14,top,'Note estimates, shape only. Read the notes as text    /    amber = accompaniment or mix     blue = bass     green = vocals' if notes else 'No note estimates')
     for n in (24,48,72,96):
         y=top+25+2*(108-n)
         label(14,y-9,pitches.label(n))
         draw.line((left,y,left+WIDTH,y),fill='#253246')
     for a,b,n,name in notes:
         y=top+25+2*(108-n)
-        draw.line((left+a*WIDTH/secs,y,left+b*WIDTH/secs,y),fill='#65c7ff' if name=='bass' else '#ffba70',width=2)
+        draw.line((left+a*WIDTH/secs,y,left+b*WIDTH/secs,y),fill={'bass':'#65c7ff','vocals':'#8fe388'}.get(name,'#ffba70'),width=2)
     for i in range(11):
         x=left+i*WIDTH//10
         draw.line((x,60,x,im.height-30),fill='#536075')
         for y in (38,im.height-25):
             label(x-12,y,f'{secs*i/10:.1f}')
     im.quantize(128).save(folder/'map.png')
+
+
+def beats(folder, start, seconds, bpm=None):
+    """The drum strokes of a passage as text, on the same lines as score()."""
+    unit=60/bpm if bpm else 1
+    with (Path(folder)/'hits.csv').open() as f:
+        rows=[(float(r['second']),r['drum'],float(r['strength']),r['open']=='1') for r in csv.DictReader(f)]
+    lines={}
+    for at,lane,force,still in rows:
+        if not start-.03<=at<start+seconds:
+            continue
+        beat=max(0,(at-start)/unit)
+        line=int((beat+.05)//4)
+        text=f'{max(0,beat-4*line) if bpm else at:.2f}'+(f' x{force:.1f}' if force<.75 else '')+(' open' if still else '')
+        lines.setdefault(line,{}).setdefault(lane,[]).append(text)
+    return ['drums',*((f'bar {i} | ' if bpm else '')+' | '.join(f"{lane} {', '.join(row[lane])}" for lane in LANES if lane in row)
+                      for i,row in sorted(lines.items()))] if lines else ['drums','no strokes found']
+
+
+def shift(folder, start, seconds, bpm):
+    """Beats from start to the nearest later beat of the kick, or None when the kicks keep no common beat."""
+    with (Path(folder)/'hits.csv').open() as f:
+        at=[float(r['second']) for r in csv.DictReader(f) if r['drum']=='kick' and start<=float(r['second'])<start+seconds]
+    if len(at)<4:
+        return None
+    mean=np.mean(np.exp(2j*np.pi*(np.array(at)-start)*bpm/60))
+    return float(np.angle(mean)/2/np.pi%1) if abs(mean)>.7 else None
+
+
+def present(folder, names):
+    """Skip stems that only hold faint leftovers of the other instruments."""
+    def power(name):
+        return sum(float(np.sum(x**2)) for x in sf.blocks(folder/(name+'.wav'),blocksize=SR,dtype='float32'))
+    floor=power('mix')*10**-2.5
+    return [n for n in names if power(n)>floor]
 
 
 def describe(folder, separated, warnings):
@@ -171,14 +310,21 @@ def describe(folder, separated, warnings):
     src='drums' if separated else 'mix'
     pulse=attacks(folder/(src+'.wav'),folder)
     try:
-        notes=transcribe(folder,['other','bass'] if separated else ['mix'],duration)
+        notes=transcribe(folder,present(folder,['bass','other','vocals']) if separated else ['mix'],duration)
     except Exception as e:
         warnings.append('MIDI unavailable: '+type(e).__name__+' '+str(e)[:120])
         notes=[]
+    if separated and present(folder,['drums']):
+        with (folder/'hits.csv').open('w') as f:
+            w=csv.writer(f)
+            w.writerow(['second','drum','strength','open'])
+            w.writerows((t,lane,force,int(still)) for t,lane,force,still in hits(folder/'drums.wav'))
     plot(folder,names,notes,length)
     files=[n+'.wav' for n in names]+['map.png','rises.csv']
+    if (folder/'hits.csv').is_file():
+        files.append('hits.csv')
     if notes:
-        files.append('notes.mid')
+        files+=['notes.mid','notes.csv']
     return dict(seconds=round(duration,6),files=files,pulse_candidates_bpm=pulse,
                 rises_from=src,note_candidates=len(notes),warnings=warnings)
 
@@ -186,7 +332,7 @@ def describe(folder, separated, warnings):
 def overview(source,label,root):
     root.mkdir(parents=True,exist_ok=True,mode=0o700)
     model=stems.weights()
-    key=hashlib.sha256(('v1:'+label+':'+str(model is not None)).encode()).hexdigest()[:24]
+    key=hashlib.sha256(('v2:'+label+':'+str(model is not None)).encode()).hexdigest()[:24]
     dest=root/('track-'+key)
     # Concurrent studies share one render. Failed or partial files never become a hit.
     with (root/(key+'.lock')).open('a') as lock:
