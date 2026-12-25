@@ -137,4 +137,4 @@ if __name__ == '__main__':
     phrase = ' '.join(a.terms)
     if a.action == 'find' and len(phrase.split()) > 1 and rows and phrase.casefold() not in rows[0].casefold():
         print(f'No line has the whole phrase {phrase!r}. Closest matches by word:')
-    print(*rows or ['Nothing found. Try one shorter word.'], sep='\n')
+    print(*rows or ['Nothing found. Try one shorter word'+(', or research it on the web.' if a.action == 'find' else '.')], sep='\n')

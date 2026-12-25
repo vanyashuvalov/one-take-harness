@@ -213,7 +213,18 @@ class Structure:
         """Move pitched parts by semitones. Without names the whole song moves with its key."""
         if type(semitones) is not int:
             raise ValueError('Use whole semitones, 12 is an octave')
+        from loops import Loop
         names = [n for n in self._names(parts or None) if n in self.strips and callable(self.strips[n].source)]
+        loops = [n for n in names if isinstance(self.strips[n].source, Loop)]
+        names = [n for n in names if n not in loops]
+        if loops and parts:
+            for name in loops:  # A loop changes pitch itself. Its notes are places in the recording.
+                self.swap(name, self.strips[name].source.transposed(semitones), bar=bar, bars=bars if bar is None else bars or 1)
+            if not names:
+                return self
+        elif loops:
+            from project import say
+            say(f"Loops keep their pitch: {', '.join(loops)}. If one carries the harmony: s.transpose({semitones}, {loops[0]!r})")
         if not names:
             raise ValueError('No pitched parts to transpose')
         a, b = (-inf, inf) if bar is None and bars is None else self._whole(bar or 0, bars or 1)

@@ -1,4 +1,4 @@
-Optional Python helpers in music.py. Read, change or bypass them freely. No automatic mastering.
+Optional Python helpers in music.py. Read, change or bypass them freely. No master processing here. Session adds a [soft clipper](RACK.md#playback-and-master).
 - `from music import Song, load, replace, SR`. SR=44100. `s=Song(bpm)`. Time is absolute beats from zero, intervals [start,end). `s.frames(beats)`. Float stereo arrays (frames,2).
 - `s.sample(part, beat, source, gain=1., pan=0., duration=None, offset=0., rate=1.)`. Source path or array; offset in **source seconds**, duration in output beats (optional cap with 64-frame fade), playback rate >0. Pan -1..1. `load(path)` cached stereo read-only view.
 - `s.note(part, beat, key, duration, synth, gain=1., pan=0.)`. MIDI key. Supply any Python synth(hz, seconds, sr) returning mono or stereo samples including any release. No envelope added.

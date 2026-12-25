@@ -10,7 +10,8 @@ Use expressive presets, sampled instruments and drum samples from the first sket
 
 Read the entire tool guide below. Use `.venv/bin/python` when installed. For new music read [Musical taste](TASTE.md) and [Workflow](WORKFLOW.md) fully, then follow the pipeline in order.
 
-- Originals: run the sketchbook once. Research before choosing a direction. Use supplied sketches without redrawing. Skip sketches for faithful reconstructions.
+- Small tasks (a loop or beat up to 16 bars, a draft, one new part): take the short path at the top of [Workflow](WORKFLOW.md).
+- Other originals: run the sketchbook once. Research before choosing a direction. Use supplied sketches without redrawing. Skip sketches for faithful reconstructions.
 - Edits: preserve the original and its sources. Change only the requested parts on a copy.
 - Production: use Session and its Sound Box. Inspect source cards and plots before choosing. Python may extend the tools. Never substitute a standalone generator.
 - Delivery: run full-rack Scope, decode the export and save an editable version. If a required step fails, use the documented fallback or report the blocker and keep a draft.

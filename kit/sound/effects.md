@@ -25,6 +25,6 @@ Delay time places the answer, feedback sets repetition and a loop filter changes
 
 ## Python
 
-With [Pedalboard](https://github.com/spotify/pedalboard), `board(x.T.copy(), SR).T` passes a channels-first buffer. Pad the input with silence for tails. Preserve state across blocks with `reset=False` and start independent comparisons from equal states. Check seams and the ending. External AU/VST3 plugins execute code. Verify provenance, compatibility and terms separately.
+[Ready effects](../RACK.md#ready-effects) cover EQ, compression, limiting, saturation, tape, space and modulation, and are saved with the song. Below them: With [Pedalboard](https://github.com/spotify/pedalboard), `board(x.T.copy(), SR).T` passes a channels-first buffer. Pad the input with silence for tails. Preserve state across blocks with `reset=False` and start independent comparisons from equal states. Check seams and the ending. External AU/VST3 plugins execute code. Verify provenance, compatibility and terms separately.
 
 [Compressor design, Giannoulis et al.](https://eecs.qmul.ac.uk/~josh/documents/2012/GiannoulisMassbergReiss-dynamicrangecompression-JAES2012.pdf) · [Ableton effects and routing](https://www.ableton.com/en/manual/live-audio-effect-reference/)

@@ -4,7 +4,7 @@ Read the destination, format and platform requirements from the brief. Keep an u
 
 **Scope.** Fix isolated peaks in the part or with automation. Try broad correction for a persistent imbalance. Compare with the original after gain compensation.
 
-**Dynamics.** Check the deepest and longest gain reduction, attack preservation, sustained bass and space. Keep compression, clipping or limiting only where it helps the intended result.
+**Dynamics.** Check the deepest and longest gain reduction, attack preservation, sustained bass and space. Keep compression, clipping or limiting only where it helps the intended result. A new song already has a [soft clipper](../RACK.md#playback-and-master). Set how hard it works with `s.master.set(gain_db=...)` or remove it with `clip=False`.
 
 | Question | Measurement |
 |---|---|

@@ -4,6 +4,7 @@ These pages describe possibilities and trade-offs. Examples and troubleshooting 
 
 - [Context](genres/README.md) · [form](form.md) · [creative alternatives](EDITOR.md) · [evidence](FIELD.md)
 - [Reference interpretation](reference/README.md) · [technical analysis](reference/tools.md) · [listening](EAR.md)
+- [Sound store and cards](SOUND_STORE.md)
 - [Sound](sound/README.md) · [sourcing](sound/source.md) · [timbre](sound/timbre.md) · [performance](sound/performance.md) · [synthesis](sound/synthesis.md)
 - [Effects](sound/effects.md) · [EQ](sound/eq.md) · [mix](sound/mix.md) · [mastering](sound/master.md)
 - [Voice](vocal/README.md) · [rights](vocal/sources.md) · [rendering](vocal/render.md) · [session](vocal/session.md)

@@ -19,6 +19,7 @@ import vsco
 import surge
 import acoustic
 import patchtags
+from patchtags import words
 
 # Named drums skip the broad synth search below. Do not add 808 here. A pitched
 # 808 is also a synth sound, so it must keep that route.
@@ -40,55 +41,62 @@ class LocalHit:
 
 
 def _acoustics(query,limit):
-    def terms(s):
-        return {w.removesuffix('s') for w in re.findall('[a-z0-9]+',s.lower())}
-    wanted=terms(query)-{'acoustic','composer'}
+    wanted=words(query)-{'acoustic','composer'}
     hits=[]
     for row in acoustic.catalog()[1]:
         name=row['name']
-        score=len(wanted & terms(name))*2+len(wanted & terms(row['category']))
+        score=len(wanted & words(name))*2+len(wanted & words(row['category']))
         if score or not wanted:
             hits.append((score,LocalHit(row['id'],name,acoustic.signature(row),'Composer','CC0-1.0')))
     return [h for _,h in sorted(hits,key=lambda x:x[0],reverse=True)[:limit]]
 
 
 def _synths(query,limit):
-    """Metadata only. Expose matched words so partial matches are not timbre claims."""
-    words=set(re.findall(r'[a-z0-9]+',query.lower()))-{'xt','surge','preset','sound','patch'}
-    if len(words)>1:
-        words-= {'synth','synthesizer'}
-    if not words or not (surge.location()/'data').is_file():
+    """Match the words of names, categories and measured tags. Matched tags come first in the title."""
+    wanted=words(query)-{'xt','surge','preset','sound','patch'}
+    if len(wanted)>1:
+        wanted-={'synth','synthesizer'}
+    if not wanted or not (surge.location()/'data').is_file():
         return []
-    def terms(text):
-        return {w.removesuffix('s') for w in re.findall(r'[a-z0-9]+',text.lower())}
-    wanted={w.removesuffix('s') for w in words}
     hits=[]
-    traits=patchtags.terms(query)
     profiles=patchtags.catalog(surge.location())
     rows=surge._bank(surge.location())[1]
-    families=set().union(*(terms(p['category']) for p in rows)) & wanted
+    families=set().union(*(words(p['category']) for p in rows)) & wanted
     for row in rows:
         name,category=row['name'],row['category']
-        controls=' '.join(m['name'] for m in row['macros'])
-        title=terms(name)
+        title,family=words(name),words(category) & wanted
         tags=patchtags.tags(row,profiles)
-        traits_found=traits.intersection(tags)
-        matches=wanted & (title | terms(category))
+        traits=wanted & words(' '.join(tags))
+        matches=wanted & title | family
         if not matches and 'synth' in wanted and category=='Polysynths':
             matches={'synth'}
-        if not matches and not traits_found:
+        if not matches and not traits:
             continue
-        # Keep an explicit instrument family ahead of generic tone matches.
-        family=terms(category) & wanted
+        # Keep an explicit category ahead of matches in tags alone.
         if families and not family and not (families & title):
             continue
-        score=(len(matches|traits_found),bool(family),len(wanted & title),len(wanted & terms(controls)))
+        controls=words(' '.join(m['name'] for m in row['macros']))
+        score=(len(matches|traits),bool(family),len(wanted & title),len(wanted & controls))
         if tags:
-            name+=' ~ '+', '.join(sorted(tags,key=lambda t:t not in traits_found))
+            name+=' ~ '+', '.join(sorted(tags,key=lambda t:not words(t) & wanted))
         hits.append((score,LocalHit(row['id'],f'{category} / {name}',row['sha256'])))
     return [h for _,h in sorted(hits,key=lambda x:x[0],reverse=True)[:limit]]
 
 
+def vocabulary():
+    """Every word that finds a playable instrument. Search matches these words, so choose among them."""
+    out=[]
+    if (surge.location()/'data').is_file():
+        out+=['Surge categories: '+', '.join(surge.categories()),
+              'Surge tags, measured: '+', '.join(patchtags.TAGS)]
+    if rows:=acoustic.catalog()[1]:
+        out.append('Acoustic banks: '+', '.join(sorted(r['name'] for r in rows)))
+    for label,names in (('VSCO',vsco.names),('Web banks',banksearch.names)):
+        try:
+            out.append(f'{label}: '+', '.join(names()))
+        except (OSError,HTTPException,ValueError) as exc:
+            out.append(f'{label}: unavailable now ({type(exc).__name__})')
+    return '\n'.join(out)
 
 
 @dataclass(frozen=True)
@@ -119,6 +127,7 @@ class Results(list):
         self.nearby = ''  # The broader word used when no page names the requested drum
         self.origins = {}
         self.empty = []  # Routes that answered without a usable match
+        self.unmatched = []  # Words of an instrument search that no listed name or tag contains
         self.local_drums = ''  # A drum searched only in the installed banks
 
     def __str__(self):
@@ -130,10 +139,16 @@ class Results(list):
         if self.origins:
             rows.append('Listed one-shots by provider or pack: '+str(self.origins))
             if len(self.origins)==1:
-                rows.append('Single source. Search the web for the requested scene or try box.packs with different terms.')
+                rows.append('All of these come from one library. '+(
+                    'For real kits open a page above: p = box.pack(results.pages[0]), p.find(term), p.pick(name).' if self.pages else
+                    'Search the web for the requested scene or try box.packs with different terms.'))
         if self and self.pages:
             rows.append('Ready to play with box.pick(id):')
         rows.extend([str(x) for x in self] or ['No direct matches. Try a shorter public term or another source.'])
+        if self.unmatched:
+            rows.append(f"No name or tag above contains: {', '.join(self.unmatched)}. "
+                        'Search matches words literally. print(box.words()) lists the words that exist. '
+                        f'Recordings and loops come in publisher packs: print(box.packs("{self.unmatched[0]} loops"))')
         if self.errors:
             rows.append('Partial search: '+' | '.join(dict.fromkeys(
                 key.split('/')[-1]+' '+reason for key,reason in self.errors.items())))
@@ -157,6 +172,16 @@ def _weave(groups):
     # Give each interpretation and source a turn before showing a second page of near names.
     for row in zip_longest(*groups):
         yield from (x for x in row if x is not None)
+
+
+def _said(hit):
+    """The words a result is listed with."""
+    return words(f"{hit.title} {' '.join(getattr(hit,'tags',None) or ())}")
+
+
+def _closest(rows):
+    # More matched words come first. Equal matches keep the turns that sources take.
+    return sorted(rows, key=lambda row: -len(words(row[2]) & _said(row[1])))
 
 
 def _one_shots(query, n, allow_by, similar_to, sources):
@@ -229,7 +254,7 @@ def find(box, queries, *, keys, limit, allow_by, similar_to, max_seconds, source
                     queue(i, 'shot', shots, _one_shots, q, n, allow_by, by_sound,
                           [p for p in providers if p not in local])
                 if use_synth and not by_sound and (notes or sources is not None or
-                        (not drums and len(patchtags.terms(q).intersection(patchtags.ALIASES))>=2) or
+                        (not drums and len(words(q) & set(patchtags.TAGS))>=2) or
                         re.search(r'\b(synth|synthesizer|pad|pluck|lead|keys|surge|arp)s?\b',q,re.I)):
                     queue(i,'surge',banks,_synths,q,n)
                 if not by_sound and (sources is None or 'acoustic' in providers):
@@ -297,7 +322,8 @@ def find(box, queries, *, keys, limit, allow_by, similar_to, max_seconds, source
                 groups[:] = groups[shift:]+groups[:shift]
         seen = set()
         with box._db() as db:
-            for kind,h,q in _weave([_weave(groups) for groups in pools]):
+            named = bool(notes or local_only) and not similar_to
+            for kind,h,q in _weave([_closest(_weave(groups)) if named else _weave(groups) for groups in pools]):
                 if h.id in seen:
                     continue
                 seen.add(h.id)
@@ -317,6 +343,10 @@ def find(box, queries, *, keys, limit, allow_by, similar_to, max_seconds, source
                 if len(out) == limit:
                     break
         out.origins = dict(Counter(o.hit.id.split(':')[0] for o in out if o.kind=='shot'))
+        if named:
+            listed = set().union(*(_said(o.hit) for o in out))
+            out.unmatched = [w for w in dict.fromkeys(re.findall('[a-z]+|[0-9]+',' '.join(terms).lower()))
+                             if not words(w) <= listed]
         log.update(counts=counts, results=[(o.id,o.hit.id) for o in out], errors=out.errors,
                    origins=out.origins,empty=out.empty,web_pages=len(out.pages or ()))
         return out

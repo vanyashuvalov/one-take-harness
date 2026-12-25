@@ -23,7 +23,7 @@ def hear(*sounds, start=0, seconds=None, mode='stereo', box=None):
             lines.append(f'## {sound} | cannot open: {error}')  # The others are still worth reading.
             continue
         lines.append(f"## {sound} | {result['start']:g}-{result['start']+result['seconds']:g}s "
-                     f"{result['channels']}ch {result['rate']}Hz {mode}")
+                     f"{result['channels']}ch {result['rate']}Hz" + ('' if mode == 'stereo' else ' '+mode))
         lines += [f'note: {n}' for n in result['notes']]
         for page in result.get('screens', []):
             lines += [json.dumps(card, ensure_ascii=False, allow_nan=False) for card in page['cards']]

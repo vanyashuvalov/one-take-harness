@@ -51,16 +51,41 @@ def summary(row):
     peaks = ",".join(map(str, row["spectral_peaks_hz"])) or "-"
     return (f'{duration} onset/peak/E95={row["onset_ms"]}/{row["envelope_peak_ms"]}/{row["energy_95_ms"]}ms '
             f'peak/rms={row["peak_dbfs"]}/{row["rms_dbfs"]}dBFS '
-            f'peaks={peaks}Hz >4k={fmt(row["above_4k_pct"])}% {channels}')
+            f'peaks={peaks}Hz '+(f'note={row["steady_note"]} ' if row.get('steady_note') else '')+f'>4k={fmt(row["above_4k_pct"])}% {channels}')
 
 
 def _emit(*parts):
     if _silent.get():
-        return
+        return False
     try:
         print("[Scope]", *parts, file=sys.stderr, flush=True)
+        return True
     except (OSError, ValueError):
         pass  # A closed diagnostic stream must not interrupt a download.
+        return False
+
+
+def compact(row):
+    """The card in one readable line. hear.py shows all of it with the plot."""
+    c = json.loads(summary(row))
+    if c['silent']:
+        return f"{c['seconds']}s silent"
+    pitch = c['steady_note'] or 'peaks '+'/'.join(f'{hz:.0f}' for hz in c['peaks_hz'])+' Hz'
+    bands = ', '.join(f'{k} {v:.0f}%' for k,v in sorted(c['band_pct'].items(), key=lambda x: -x[1])[:3] if v >= 1)
+    return (f"{c['seconds']:.2f}s | {pitch} | attack {c['attack_ms']:.0f} ms, tail {c['tail_ms']:.0f} ms | "
+            f"peak {c['peak_dbfs']:.1f} dB | Hz: {bands}")
+
+
+def introduce(box, uid, label):
+    """Print the card once, when a sound gets its first part. s.status() counts it as shown."""
+    if not uid or _silent.get():
+        return
+    with box._db() as db:
+        if db.execute("SELECT 1 FROM log WHERE op='summary.stderr' AND json_extract(details,'$.id')=?", (uid,)).fetchone():
+            return
+    row = box.info(uid)['analysis']
+    if row and _emit(uid[:12], label, compact(row)):
+        box.event('summary.stderr', 'attempted', id=uid)
 
 
 def announce(path, label=None, *, credit=None):
@@ -91,8 +116,8 @@ def announce(path, label=None, *, credit=None):
         with _lock:
             if _seen.get(resolved, (None,))[0] != stamp:
                 _seen[resolved] = (stamp, row)
-                _emit(name, text)
-                if box:
+                shown = _emit(name, text)
+                if box and shown:
                     box.event('summary.stderr', 'attempted', id=record['id'])
         return row
     except Exception as exc:

@@ -25,6 +25,12 @@ class Hosted(Patch):
 
 
 class GridErrors(ProjectCase):
+    def test_a_sample_root_can_be_a_note_name(self):
+        from session import voice
+        note = np.sin(2*np.pi*55*np.arange(44100)/44100).astype('float32')
+        named, number = (voice(note, root)(110, .5, 44100) for root in ('A1', 33))
+        self.assertTrue(np.array_equal(named, number))
+
     def test_midi_numbers_in_a_grid_name_the_note(self):
         s = Session(120, key='A minor')
         s.add('bass', tone)

@@ -1,39 +1,24 @@
-# Play, compare, keep
+# Session · write, compare, keep
 
-`.venv/bin/python` imports the tools from any folder. In a prepared room without `.venv`, use plain `python3`. Keep a short editable Python sketch. Run it with `.venv/bin/python sketch.py`. A quoted shell heredoc works for multi-line code. No installation, engine scaffolding or initial sound bank is required.
-
-```python
-from session import Session, voice, Pattern
-
-s = Session(tempo, key=tonality)
-# Pick a provisional recording from the results for the part you imagined.
-s.add("lead", s.box.pick(draft_id))
-s.add("hit", s.box.pick(drum_id), align=True)
-s.scene({"lead": melody, "hit": rhythm}, bars=length)
-print(s.listen("lead", bar=i)["file"])         # solo with source cards
-print(s.listen(bar=i)["file"])                 # same passage in the mix
-print(s.audition("lead", within=other_players, bar=i))
-print(s.audition("hit", within=candidates, bar=i))
-print(s.compare("lead", patterns=motifs))
-```
-
-Pass each file to [hear](EAR.md#audio-input). `s.listen("lead")` and `s.listen(solo="lead")` are equivalent. Use `solo=["lead", "hit"]` for a group. Adding `sound=` changes the meaning of the part name. `s.listen("hit", sound=candidate)` plays a [temporary replacement](SOUND_BOX.md#listen-and-revisit) with the backing.
-
-[Editable patterns](PATTERNS.md) work with the same Session. Write a grid or use event rows for free timing. Capture direct playing with `s.pattern(part, bar=i, bars=n)`. Use `vary` or `rewrite` for independent answers and `s.bar(i).sequence(*blocks)` to arrange groups of patterns.
+Run scripts with `.venv/bin/python sketch.py`. A quoted shell heredoc works too. In a prepared room without `.venv` use plain `python3`. All bars and beats count from 0.
 
 ```python
-p = Pattern.notes(note_rows, beats=span)
-p[0].gain *= .8
-s.place("lead", p, bar=i, repeats=count)
-with s.edit("lead", bar=i, bars=span/s.beats_per_bar) as take:
-    take[-1].ms += 9
+from session import Session, Pattern, voice, chord
+
+s = Session(124, key="A minor")
+s.add("lead", s.box.pick(preset_id))               # see Sound Box for finding IDs
+s.add("kick", s.box.pick(hit_id), align=True)
+b = s.bar(0)
+b.phrase("lead", [(0, "A3", 1), (1, 57, .5), (2, "5", 1, .8), (3, chord("Am7"), 1)])
+b.hits("kick", [0, 2, (3.5, .6)])
+s.copy(0, bars=1, to=1, repeats=3)
+print(s.listen(bar=0, bars=2)["file"])
+s.save()
 ```
 
-Inputs come from the session. A percussion pattern uses `x` and rests `.`. A pitched pattern uses space-separated degrees, absolute notes, rests `.`, ties `-` and chords joined by `+`. Default step is a quarter of a beat. A strip's `clip(pattern, step=...)` sets another step. Patterns tile the scene. Use `s.song.loop` for audio loops. All Session bar indices start at zero.
-
-For the quick path see [Sound Box](SOUND_BOX.md). Pick IDs from `print(s.box.find(*phrases, keys=played_pitches))` for instruments and `print(s.box.find(*hit_phrases))` for hits. A single file used for notes needs its checked `root` in `pick`. Map each alternative label to a player in `other_players`. Use a bank, `voice(note_path, root=root_midi)` for a single pitched recording, or your own callable. Audition a bar where the part interacts with other players.
-
-For a full instrument comparison use `takes = s.compare(part, patches=alternatives, bar=i, bars=n)`. Each value is a function of a private strip. It may set a sampled player, change gain or add custom effects with `strip.set(source=player).fx(name, process)`. Use fresh state for each processor. The original session stays unchanged. Apply the chosen function to `s[part]` to keep it. All comparison modes provide Scope for each processed lane and return `stems` keyed by label. Listen to `takes["file"]` for the full mixes in order. `s.audition` matches the instrument against its backing by default. `s.compare` keeps performance dynamics unless passed `match=True`. Matching affects preview copies only.
+- A phrase row is (beat, pitch, length[, gain]), a hit is a beat or (beat, gain). `"5"` and `"#4"` are degrees of the key, `"Eb4"` and `57` are absolute. Beats can be fractional and notes can cross bar lines.
+- `s.bar(i, key=other)` changes the key locally. `b.note` and `b.hit` write one event with `pan`, and `rate` for hits.
+- Reusable phrases, grids such as `"x...x..."`, variations and rolls: [Patterns](PATTERNS.md). Pitch and timing conventions: [Desk](DESK.md). Recorded loops and breaks: [Rack](RACK.md#loops-and-breaks).
 
 ## Continue a song
 
@@ -55,7 +40,7 @@ s.bar(8).automate("pad", "lowpass", [(0, 8000), (16, 300)])
 - An opened song saves itself when the script ends. A script that fails saves nothing, so fix it and run all of it again. A script that already succeeded would write its notes twice and stops with an error instead.
 - Every save and export adds a revision. `s.undo()` goes back one change per call, `s.undo("bass")` only for that part. `Session.open(revision=n)` shows any revision and saves nothing until you change it or call `s.save()`, which makes it current.
 - `s.swing` is a setting over straight notes, so it can be changed or removed at any time. `s.bpm` and `s.transpose` apply to everything written.
-- Custom Python players and effects cannot be stored. Opening names them, and they must be set again. Prefer picks, banks, `voice`, Surge patches, `effects` and `chain` with Pedalboard's own processors.
+- Custom Python players and effects cannot be stored. `fx` says so at once, opening names them, and they must be set again. Prefer picks, banks, `voice`, Surge patches, `effects` and `chain` with Pedalboard's own processors.
 - `Session(bpm)` rebuilds from a script. Its save or export replaces the current song, except for kept material. The replaced revision remains.
 
 ### Variants
@@ -80,37 +65,32 @@ If another session saved in the meantime, its changes merge into yours before th
 
 ### Draft or complete
 
-`s.status()` and every export report `draft` or `complete`. `missing` lists source cards that were never opened, bars that Scope has not checked since the last change, a file shorter than the song, clipping and effects that were not reloaded. Each entry has a `fix`. A draft is a valid file. Exporting again under a name keeps the earlier file in `.takes/earlier`. Takes of other variants and files from elsewhere are never moved. `complete` means the technical evidence is current. It says nothing about the music, which the listener judges.
+`s.status()` and every export report `draft` or `complete`. `missing` lists sounds whose card was never shown, bars that Scope has not checked since the last change, a file shorter than the song, clipping and effects that were not reloaded. Each entry has a `fix`. A draft is a valid file. Export again under the same name: the earlier file moves to `.takes/earlier`. A name taken by another variant or by a file from elsewhere is refused. `complete` means the technical evidence is current. It says nothing about the music, which the listener judges.
 
-## Free timing and generated parts
+## Compare
 
 ```python
-b = s.bar(i)                         # zero-based bar, beats relative to it
-b.note("lead", onset, degree, duration, gain, pan)
-b.hit("hit", onset, gain, rate, pan)
-b.phrase("lead", note_rows, octave=3)
-b.hits("hit", [0, 2, (3.5, .6)])   # beats or (beat, gain) rows
-report = s.scope("lead", "hit", bar=i, bars=1)
-print(report["summary"], report["plots"])
+trial = s.audition("lead", within=other_players, bar=i)      # sounds, levels matched
+trial = s.compare("lead", patterns=motifs, bar=i, bars=2)    # phrases
+trial = s.compare("lead", patches=setups, bar=i)             # sound, level and effects together
+print(trial["file"])
 ```
 
-Use any subset. The rack supplies the current instrument. Gains default to 1, pan to 0 and sample speed to 1. Fractional beats, pickups and held notes can cross bar lines. Pass a pitch or list for a chord. Strings such as `"3"` and `"#4"` follow the key. Use `"Eb4"` or numeric MIDI for absolute pitch. Override harmony locally with `s.bar(i, key=local_key)`. Phrase rows are (beat, pitch, duration[, gain]). Use [Desk](DESK.md) for full pitch and timing conventions.
+Each option plays against the same backing, one after another. Labels are your dictionary keys. A patch is a function that changes a private copy of the part, such as `lambda p: p.set(source=player).fx("room", reverb(size=.4, mix=.2))`. The song stays unchanged. `s.compare` needs at least two options and leaves the current version out, so add it if you want to hear it. Levels stay as played unless `match=True`. Open the file with [hear](EAR.md#audio-input). Larger experiments are [variants](#variants).
 
-To change the sound or notes in some bars only, automate a control or duck one part under another, see [Rack](RACK.md#change-only-some-bars).
+## Check and deliver
 
-## Compare and deliver
+```python
+report = s.scope()                                           # every part and bar
+print(report["summary"], report["plots"])
+print(s.export("take.mp3", tail_beats=4, mono=["bass"]))
+```
 
-Both `s.export` and `deliver` credit One Take Harness in MP3 (ID3 encoded by) and WAV (RIFF software) metadata. Artist and title stay available for the musician.
-
-- `candidates` and `motifs` are dictionaries of label to source or pattern. A source is a path or array for a hit and a playable callback for a pitched lane. `bar=0, bars=1` selects the comparison window by default. A local key can be supplied for new patterns. Source changes include incoming tails, pattern changes replace direct onsets and whole placements starting in that range. Use short windows and small shortlists. Other lanes render once. Use deterministic voices and effects that reset between renders.
-- Each call returns the listening file and labelled start times in seconds. Open that file with [hear](EAR.md#audio-input) to get Scope images, complete cards, the sampled originals and the phrase. Custom players with no sample ID and patch or pattern comparisons show the rendered lanes. `match=True` matches only comparison copies. The original session stays unchanged. The tool does not rank the music.
-- Use [Sound Box](SOUND_BOX.md) to find and hear different sources. After listening, set the chosen path or player in the sketch. Check `s.arrangement()` and [layer an existing phrase](RACK.md) where useful. Keep a motif with `s.scene({"lead": motifs[label]}, bar=0, bars=1, replace=True)`. A different range needs the corresponding bar arguments. [Variants](#variants) hold larger experiments. Shared audio and plug-ins should be treated as immutable.
-- `s.view()` lists instruments. `s.song.view(0)` shows event starts. `s.score().check(mono=["bass"])` reports gate overlaps. [Rack](RACK.md) controls voice modes, inserts and the master bus. `s.preview(bar=0, bars=2)` makes a fresh listening file including the inserts.
-- `print(s.export("take.mp3", tail_beats=tail, mono=["bass"]))` renders the whole song, or its first `bars=n`, checks the decoded file and reports level, ending and timing warnings. WAV is float, MP3 is 320 kbps. No gain changes or automatic fixes. Use a new filename each time. `deliver(path, stereo_audio)` also accepts your own finished 44.1 kHz stereo mix.
+Export renders the song, checks the decoded file and reports level, `lufs`, ending and overlaps. MP3 is 320 kbps, WAV is float. `mono=` names parts whose notes must not overlap. Nothing is changed for you. Files credit One Take Harness as the software, artist and title stay free. `deliver(path, stereo_audio)` accepts your own finished 44.1 kHz mix.
 
 ## Project versions
 
-`song.json` already keeps every revision of the arrangement. Use Versions for a self-contained copy with audio and scripts. From the project root, save once the files are closed. Include `song.json`, `.soundbox`, the working score if any, local modules, needed samples, patches and credits. Give project-relative names. List only the inputs needed to edit the take. Include the local `.soundbox` folder if your script uses Box IDs or pick tokens. This may include extra private media. Keep history local.
+`song.json` already keeps every revision of the arrangement. Use Versions for a self-contained copy with audio and scripts. Include `song.json`, `.soundbox` and any scripts, samples and credits needed to edit the take, with project-relative names. `.soundbox` may hold extra private media, so keep versions local.
 
 ```python
 from versions import Versions
@@ -123,4 +103,4 @@ b = v.save(new_label, source="revision", parent=a, take=new_output, files=update
 print(v.diff(a, b))
 ```
 
-Each save captures a full file selection. Include unchanged dependencies again. Identical bytes occupy one object in `.takes/versions`. Restoring requires a fresh project subfolder. It returns the path of the original audio and never runs code. Use a new destination for each export. Check the restored script for absolute paths and external dependencies. The saved take is exact. Rebuilding custom code, external plug-ins or random sources can sound different. Freeze irreplaceable parts as audio.
+Each save is a full selection, so name unchanged files again. Identical files are stored once. Restoring needs a new subfolder, returns the path of the original audio and never runs code. The saved take is exact, but custom code, plug-ins and random sources can sound different when rebuilt. Freeze irreplaceable parts as audio.

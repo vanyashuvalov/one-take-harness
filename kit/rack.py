@@ -89,6 +89,8 @@ class Strip:
         """Replace a source or set mix controls without rewriting the notes."""
         if changes.keys() - set(_SETTINGS):
             raise hints.setting(changes, _SETTINGS, f's[{self.name!r}]')
+        if changes.get('mode', 'legato') != 'legato':
+            changes.setdefault('glide_ms', 0.)  # A glide left from legato must not block another mode.
         for name,value in changes.items():
             old = getattr(self,name)
             if self._kept and old is not value and (name=='source' or old!=value) and name!='follow':
@@ -119,6 +121,7 @@ class Strip:
         # Cover both first assignment and later swaps from outside the adapters.
         box = getattr(self, '_box', None)
         if box and 'source' in changes:
+            from incoming import introduce, silent
             source = updated.source
             uid = None
             if isinstance(source, (str, Path)):
@@ -133,8 +136,6 @@ class Strip:
                 # Keep the live array editable. Its revision describes the assignment instant.
                 pinned = box.add(source, name=self.name+'.wav', action='generated')
                 uid = pinned.stem
-                from incoming import announce
-                announce(pinned, self.name)
             elif isinstance(source, Bank):
                 from instruments import remember
                 remember(box,source)
@@ -142,9 +143,11 @@ class Strip:
                 pinned = box.path(source.sample_path)
                 uid = pinned.stem
                 if callable(getattr(source, 'with_sample', None)) and pinned != source.sample_path:
-                    changes['source'] = source.with_sample(pinned)
+                    with silent():  # The same recording under its stored name.
+                        changes['source'] = source.with_sample(pinned)
             self._sound_id = uid
-        if isinstance(updated.source, (str, Path)) and Path(updated.source).is_file():
+            introduce(box, uid, self.name)
+        elif isinstance(updated.source, (str, Path)) and Path(updated.source).is_file():
             from incoming import announce
             announce(updated.source)
         if 'source' in changes:
@@ -184,6 +187,7 @@ class Strip:
             self.effects.pop(name)
         else:
             self.effects[name] = effect
+            hints.own_code(name, effect, f's[{self.name!r}]')
             if bypass:
                 self.bypass.add(name)
         if getattr(self, '_box', None):
@@ -251,7 +255,8 @@ class Strip:
         for kind in ('highpass','lowpass'):
             if kind in moves:
                 rest = automation.CONTROLS[kind][2]
-                audio = automation.sweep(audio,automation.curve(moves[kind],song,len(audio),rest,log=True),kind)
+                before,audio = audio,automation.sweep(audio,automation.curve(moves[kind],song,len(audio),rest,log=True),kind)
+                self._swept = {**getattr(self,'_swept',{}), kind:automation.swept(before,audio,kind)}
         if 'pan' in moves:
             pan = automation.curve(moves['pan'],song,len(audio),self.pan)[:,None]
             level = np.float32(10**(self.gain_db/20))*np.minimum(1,np.concatenate([1-pan,1+pan],axis=1))

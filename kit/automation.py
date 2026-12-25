@@ -81,6 +81,19 @@ def sweep(x, log_hz, kind):
     return y
 
 
+def swept(before, after, kind):
+    """The most a filter move takes away in dB. A lowpass is judged on brightness, where the ear notices it."""
+    if kind=='lowpass':
+        before,after = np.diff(before,axis=0),np.diff(after,axis=0)
+    step = SR//5
+    n = len(before)//step*step
+    if not n:
+        return None
+    a,b = (np.sum(x[:n].astype(float)**2,axis=1).reshape(-1,step).sum(1) for x in (before,after))
+    heard = a>a.max()*1e-4
+    return float(np.max(10*np.log10(a[heard]/np.maximum(b[heard],1e-30)))) if heard.any() else None
+
+
 @dataclass(frozen=True)
 class Duck:
     """A level dip after each written hit of another part. It follows the score, so mutes and solos do not change it."""

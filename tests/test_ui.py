@@ -76,6 +76,7 @@ class Sequencer(ProjectCase):
         s['kick'].set(gain_db=-4, pan=-.3)
         s['snare'].fx('dirt', saturate(2))
         s.master.fx('glue', saturate(3))
+        s.master.set(clip=False)  # The page bends the sum itself, see app.js.
         s.save()
         mix = s.render(8, final=True)
         _, song = self.ask('api/song')

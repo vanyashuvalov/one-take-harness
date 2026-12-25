@@ -51,7 +51,7 @@ function save(action, data, done) {
 
 // Sound
 
-let audio, output, voices = new Map()  // stem key → playing voice
+let audio, bus, bend, output, voices = new Map()  // stem key → playing voice
 const chunks = new Map()
 function context() {
   if (!audio) {
@@ -59,6 +59,16 @@ function context() {
     output = audio.createGain()
     output.gain.value = $('volume').value ** 2
     output.connect(audio.destination)
+    // The soft clipper of kit/dsp.py, on the sum. A shaper reads -1..1, so the mix passes it at an eighth.
+    bus = audio.createGain()
+    bend = audio.createWaveShaper()
+    const back = audio.createGain()
+    bus.gain.value = 1 / 8
+    back.gain.value = 8
+    bend.oversample = '4x'
+    bus.connect(bend)
+    bend.connect(back)
+    back.connect(output)
   }
   return audio
 }
@@ -81,6 +91,10 @@ function chunk(key, i) {
   for (const old of chunks.keys()) if (chunks.size > 240) chunks.delete(old)
   return job
 }
+const CLIP = Float32Array.from({length: 65537}, (_, i) => {
+  const x = (i / 32768 - 1) * 8, over = Math.abs(x) - .5
+  return (over <= 0 ? x : Math.sign(x) * (.5 + .4 * Math.tanh(over * (1 + 3 * over ** 2 / (over ** 2 + .09)) / .4))) / 8
+})
 /** What should be heard now: stem key → [left, right]. */
 function wanted(song) {
   const out = new Map(), all = 10 ** (song.master_db / 20)
@@ -100,7 +114,7 @@ function voice(key) {
   input.channelCountMode = 'explicit'
   input.connect(split)
   sides.forEach((side, i) => { side.gain.value = 0; split.connect(side, i); side.connect(merge, 0, i) })
-  merge.connect(output)
+  merge.connect(bus)
   return {key, input, sides, merge, sources: new Set(), next: 0, live: true}
 }
 function level(v, target, slow = .012) {
@@ -133,6 +147,7 @@ function pump(v) {
 function mix() {
   if (!playing) return
   const want = wanted(song)
+  if (Boolean(bend.curve) !== song.clip) bend.curve = song.clip ? CLIP : null
   for (const [key, target] of want) {
     let v = voices.get(key)
     if (!v) {
@@ -299,7 +314,7 @@ function editing(name, strip) {
   const hint = (beat, pitch, width) => {
     const t = track(name), {top, thick} = staff(t.notes, t.pitched), unit = bar / song.beats
     ghost.style.cssText = `left:${beat * unit}px;width:${width * unit}px;height:${thick}px;top:${svg.getBoundingClientRect().top - strip.getBoundingClientRect().top + top(pitch)}px`
-    ghost.dataset.note = pitch == null ? '' : pitchName(Math.round(pitch))
+    ghost.dataset.note = pitch == null ? '' : t.loop ? 'From beat ' + Math.round(pitch) : pitchName(Math.round(pitch))
     ghost.hidden = false
   }
   const busy = () => track(name).fixed || trial?.part === name
@@ -421,8 +436,8 @@ function paint() {
     r.lock.hidden = !t.kept
     r.box.classList.toggle('silent', solo.size ? !solo.has(t.name) : t.mute)
     put(r.sound, short(trial?.part === t.name ? trial.sound : t.sound))
-    r.sound.disabled = t.fixed
-    r.sound.title = t.fixed ? '' : 'Replace the sound'
+    r.sound.disabled = t.fixed || t.loop
+    r.sound.title = t.fixed || t.loop ? '' : 'Replace the sound'
     r.box.classList.toggle('open', picking === t.name)
     r.mute.disabled = r.gain.range.disabled = r.pan.range.disabled = t.fixed
     if (t.moving.includes('pan')) r.pan.range.disabled = true
@@ -609,6 +624,8 @@ $('slower').onclick = () => tempo(typed() - 1, 350)
 $('faster').onclick = () => tempo(typed() + 1, 350)
 $('bpm').onchange = () => tempo(typed())
 $('bpm').onfocus = () => $('bpm').select()
+// The browser would put its caret into the number and drop that selection.
+$('bpm').onmousedown = e => { if (!e.button && document.activeElement !== $('bpm')) { e.preventDefault(); $('bpm').focus() } }
 $('bpm').onkeydown = e => {
   const step = {ArrowUp: 1, ArrowDown: -1}[e.key]
   if (step) { e.preventDefault(); tempo(typed() + step * (e.shiftKey ? 10 : 1), 350) }

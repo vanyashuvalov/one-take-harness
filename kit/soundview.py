@@ -20,7 +20,7 @@ def card(data):
     return dict(seconds=data['file_seconds'], rate=data['rate'], channels=data['channels'],
                 **{k: p[k] for k in fields},
                 band_pct={k: round(100*v, 2) for k,v in p['band_energy'].items()} if not p['silent'] else None,
-                stereo=p['stereo'], peaks_hz=data['spectral_peaks_hz'],
+                stereo=p['stereo'], peaks_hz=data['spectral_peaks_hz'], steady_note=data.get('steady_note'),
                 envelope_peak_ms=data['envelope_peak_ms'],
                 peaks_first_s=4 if data['prefix_only'] else None, **extra)
 

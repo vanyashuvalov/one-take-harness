@@ -1,8 +1,10 @@
 # Desk
 
-One musical clock. Positions and lengths use quarter-note beats from zero. Audio arrays are stereo float at 44.1 kHz. No automatic mastering or fixed palette. With `kit` on PYTHONPATH, the main entry point is `desk.Song`. Its underlying [events](API.md) remain editable.
+One musical clock. Positions and lengths use quarter-note beats from zero. Audio arrays are stereo float at 44.1 kHz. `desk.Song` adds no master processing or fixed palette. With `kit` on PYTHONPATH, the main entry point is `desk.Song`. Its underlying [events](API.md) remain editable.
 
-[Instrument list, patch controls and insert effects](RACK.md) · [Scope](EAR.md)
+[Instrument list and effects](RACK.md) · [Scope](EAR.md)
+
+**Use [Session](SESSION.md) for a song.** It wraps this layer, saves the work and adds undo, variants and checks. `s.song` is the `Song` described here. Call it directly only for something Session lacks. Without Session, `Rack(song)` from `rack` plays its strips through `rack.render(end=...)`, since `song.render` skips the strips' effects and levels.
 
 ## Patterns and scenes
 

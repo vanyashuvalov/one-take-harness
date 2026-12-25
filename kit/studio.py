@@ -88,6 +88,9 @@ def landmarks(onsets,anchors):
 
 def voice(path,root,attack=.003,release=.12,*,align=False):
     """Pitched one-shot with release after note-off. File duration limits sustain."""
+    if isinstance(root, str):
+        from score import pitch
+        root = pitch(root)
     if isinstance(path, (str, Path)) and Path(path).is_file():
         from incoming import announce
         row = announce(path)

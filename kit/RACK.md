@@ -1,56 +1,39 @@
-# Instruments and inserts
+# Rack · parts, movement, effects
 
-`Rack(song)` is a live instrument list for a Desk timeline. One name identifies one playable source across its scenes. A source can be a finished file, a mono or stereo array at 44.1 kHz built from any number of layers, or a pitched player callback. Use separate strips when layers need independent timing or automation. Keep multisource or fitted loop lanes on the underlying score if their individual events use different sources. Those lanes appear as "score only" and play through unchanged.
-
-```python
-from desk import Song, voice, chain
-from rack import Rack
-from pedalboard import Delay
-
-song = Song(bpm, key=key)
-rack = Rack(song)
-drum = rack.add("rim", hit_path, align=True)
-keys = rack.add("keys", voice(note_path, root=60))
-song.scene(drum.clip("x..."), keys.clip("1 - 3 ."), bars=4)
-print(rack.view(bar=0, bars=4))
-print(rack["keys"].settings())
-keys.patch(voice, path=note_path, root=60, release=.1)
-keys.tweak(release=.25).set(gain_db=-2, pan=.1)
-keys.fx("echo", chain(Delay(delay_seconds=.3, mix=.15)))
-audio = rack.render(end=song.bar(4))
-```
-
-For a pitched one-shot with an unwanted quiet lead-in, use `voice(path, root, align=True)`. This trims to the first crossing at −30 dB relative to peak before pitch changes. Check the waveform first. Leave alignment off for intentional soft attacks. For hit samples the switch belongs on `add`.
-
-Names, paths and musical values are session inputs. `view` counts starts, including each note of a chord. It does not measure loudness or sustain.
+`s["bass"]` is one part: a sound, notes, effects, level and place. `print(s)` lists all of them. Every row below also works inside an opened song.
 
 | Operation | Effect |
 |---|---|
-| `rack.add(name, source)` | New or restored strip. An existing same-name lane uses this source on playback. Source type must match |
-| `strip.set(source=other)` | Replace the instrument across the lane while keeping notes and effects. Clears any old parameter recipe |
-| `strip.patch(factory, **params)` · `strip.tweak(**changes)` | Create or adjust a playable callback. `settings()` exposes the named parameters passed via patch. Arbitrary callbacks have no inferred knobs |
-| `strip.fx(name, fn)` · `strip.fx(name, None)` | Add or replace a stereo processor in place, or delete it. Named effects run in order before strip gain and balance. Replace a slot to change its parameters |
-| `strip.bypass.add(name)` · `strip.bypass.discard(name)` | Disable or enable one effect |
-| `strip.set(mute=True)` · `rack.render(end, solo="keys")` | Mute or isolate. Explicit mute wins over solo |
-| `rack.remove(name)` | Remove the strip and silence its lane. Dry events remain. Re-adding starts with fresh controls |
-| `rack.score().check(mono=["bass"])` | Check events with active sources. Release tails and effects need an audio check |
+| `s.add(name, source)` | New part. A source is a hit path, an array at 44.1 kHz or a player for notes. `align=True` trims leading silence of a hit. For a pitched recording use `voice(path, root, align=True)`. Leave it off for a soft attack |
+| `s.swap(name, source)` | Another sound, same notes and effects. `s.undo_swap(name)` goes back |
+| `s.shorten(name, 300)` | A hit ends 300 ms after its attack with a soft fade, so a kick stops ringing under the bass. `s.undo_swap(name)` brings the tail back |
+| `s[name].set(gain_db=-3, pan=.2, mute=True)` | Level, place, mute |
+| `s[name].fx("space", reverb(...))`, `.fx("space", None)` | Add or replace an effect by its slot name, or remove it. They run in the order added |
+| `s[name].bypass.add("space")`, `.discard("space")` | Turn one effect off and on |
+| `s[name].settings()` | The current sound, its card and parameters |
+| `s.remove(name)` | Remove the part |
 
-Use `rack.render` for previews and export when using a rack. A direct `song.render` bypasses rack controls, source changes and removals. Render past the last attack for effect tails. [Desk](DESK.md) · [Listening](EAR.md)
+A layer that needs its own timing, effects or automation is a separate part.
 
-## Inspect and double a part in Session
+## Loops and breaks
 
 ```python
-print(s.arrangement(bar=0, bars=8))
-second = s.layer("lead", "second", voice(other_path, root=60), gain=.5, bar=2, bars=2)
-second.set(pan=.2)
-print(s.arrangement(bar=2, bars=2))
+from session import loop
+s.add("break", loop(path, bars=2))                      # prints its tempo, hits and strongest notes
+s.bar(0).phrase("break", [(0, 0, 32)])                  # from the loop's beat 0 for 32 beats, it repeats itself
+s.bar(8).phrase("break", [(0, 0, 1.5), (1.5, 4, .5), (2, 1, 1), (3, 5, .25), (3.25, 5, .75)])   # chopped
 ```
 
-`s.layer(part, name, source, *, gain=1., pan=0., bar=0, bars=None, transpose=0, align=None)` copies the current performance into a new strip. Use a player for notes or a sample for hits. A range includes starts up to the next boundary, excluding that boundary. Without a length, copy through the end. The default whole-part copy includes pickups before zero. Later edits are independent.
+A row is (beat, beat inside the loop, length[, gain]): the place in the recording stands where a pitch would. Everything else is an ordinary part: `s.edit`, `s.copy`, effects, `swap`, the sequencer. The loop follows `s.bpm`. A cut near a hit moves onto it, so pieces keep their attack and groove, and neighbours join without a seam.
 
-Timing, gate, per-event gain and pan, rate and offsets stay intact. Transpose notes in semitones. The new strip starts unmuted with its own linear gain (positive), balance and empty effects chain. Hit alignment follows the original strip unless overridden. When enabled, it replaces event offsets with the new sample's detected onset at playback.
+- Length: `bars=` of 4 beats, `beats=` in other meters, or `bpm=` for a file that rings past its last bar. A tempo in the file name is enough. `start=12.4` with `bpm=` takes a passage from a longer recording.
+- `fit="stretch"` keeps the pitch and suits melodic loops. `"hits"` moves every drum hit untouched, best for breaks. `"speed"` changes pitch with tempo like a turntable. `"free"` ignores tempo and hides the seam: rain, vinyl noise, crowds.
+- Fit bass and chords to the printed notes of a melodic loop. `semitones=3` moves it into your key, later `s.transpose(3, "sample")`. A whole-song transpose leaves loops alone.
+- Find them with `box.packs("drum breaks")` or `box.packs("soul loops")`, then `p.find(...)`. To duck by a loop write its kicks on a muted part.
 
-`s.arrangement()` counts attacks per bar. A dash means a written gate continues, a dot means no starts or known gates. Check actual tails and levels by ear. Shared sources use Sound Box assignment IDs, otherwise file paths or the same array or player object. The same recording may sound different through two patches. "Same attacks" groups unmuted parts with identical starts and pitch intervals in a bar. Signed offsets show transposition from the first part in semitones. This comparison ignores gain, duration and processing. Score-only lanes show occupancy without a single assigned instrument.
+## Double a part
+
+`s.layer("lead", "second", voice(other_path, root=60), gain=.5, bar=2, bars=2, transpose=12)` copies the notes into a new part. Effects, ducking and mono mode are not copied, set them on the new part. Without `bars` it copies to the end. Later edits are independent. `s.arrangement(bar=0, bars=8)` shows attacks per bar, held notes and parts that move together.
 
 ## Change only some bars
 
@@ -75,48 +58,53 @@ s.duck("bass", "kick", depth_db=6, attack_ms=3, hold_ms=0, release_ms=150)
 
 Controls are `gain_db` (added to the fader, -120 to 24), `pan` (-1 to 1), `lowpass` and `highpass` (20 to 20000 Hz, 12 dB per octave). Nothing changes before the first point. Values move in a line, cutoffs by octave. The last value holds until the next move, so write the return explicitly. 20000 turns a lowpass off and 20 a highpass. A move starting inside an older one takes over from there. A jump takes 5 ms. `automate(control, None)` clears it. Order: inserts, filters, fader and pan, ducking.
 
-`duck` follows the written hits of the other part, not its audio level. It works with that part muted or in a solo, and every hit dips by the full depth. For a recorded loop write its hits on a muted guide part. `depth_db=0` removes the link. The master has no automation. Use its inserts.
+`duck` follows the written hits of the other part, not its audio level. It works with that part muted or in a solo, and every hit dips by the full depth. `depth_db=0` removes the link. The master has no automation. Use its inserts.
 
 ## Playback and master
 
-Polyphony is the default. `s["bass"].set(mode="mono")` retriggers and cuts the previous dry sound, including its release, before each new onset. `"retrigger"` is an alias. Simultaneous notes are ambiguous in mono. `mode="legato", glide_ms=65` joins touching or overlapping notes with one attack and a continuous pitch transition. Set `glide_ms=0` for an immediate change. A gap starts a new attack. Each connected group uses its first recording with varying playback speed. It cannot extend an exhausted sample. Effects can ring past the cut. A gate overlap from `score().check` describes notation, not the printed tails. Surge patches support poly only. For a mono line end each note before the next.
+Samples and sampled banks have three modes. Polyphony is the default. `s[name].set(mode="mono")` cuts the previous note at each new one. `mode="legato", glide_ms=65` joins touching notes with one attack and a pitch glide. A gap starts a new attack.
 
-```python
-from effects import highpass, lowpass, delay, reverb, saturate
+**Surge patches are poly only** and control their own voicing. For a mono line end each note before the next one starts. `s.score().check(mono=[name])` finds overlaps.
 
-s[part].fx("space", reverb(size=size, mix=amount))
-s[part].fx("echo", delay(beats=interval, bpm=s.song.bpm, mix=amount))
-s.master.fx("color", saturate(drive=drive))
-s.master.fade_out(seconds=fade_length)
-```
+Master effects process the whole signal, also in a solo. `s.master.fade_out(seconds=n)` fades the ending on export. `s.render(end, master=False)` gives audio before the master.
 
-All inserts are optional. A named slot can be replaced or removed with `.fx(name, None)`. A standalone `.fx(processor)` appends a slot. `lowpass(hz)` and `highpass(hz)` accept an optional filter order. Custom stereo functions must preserve length and reset their state for each call. The master processes the combined signal even on a solo render. Use `s.render(end, master=False)` for pre-master audio. Scope captures post-insert, pre-master stems and the processed mix from a single pass. Only export and explicit `final=True` calls to render, listen or Scope apply the requested ending fade. No default limiter, normalization or fade.
+**Soft clipper.** A new song ends with one, as in One Take Composer: effects, `gain_db`, fade, clipper. Below -6 dBFS audio passes unchanged. Louder peaks bend and settle near -0.9 dBFS, so a hot mix gains crunch instead of breaking up. `s.master.set(gain_db=...)` decides how hard it works, `clip=False` removes it. Quiet acoustic or wide-dynamic music may not need it. Scope and export say how much it takes and in which bars. Songs saved with 1.2 or earlier open without it.
 
-Session reuses unchanged dry audio for banks, pinned hits and arrays within a bounded memory cache. Edits to notes, sources, timing or voice modes invalidate that lane. Surge lanes are reused by patch, macros and notes. Custom players and effects run again. Use the same Session for repeated previews. `s.branch()` shares cached dry audio but keeps its own controls.
+### Ready effects
+
+A slot is a name: the same name replaces it, `None` removes it. A compressor lowers the level, so bring it back with its `gain_db`. To make a mix louder raise `s.master.set(gain_db=...)` and read `lufs` in the export report.
+
+Import them from `effects`. `song.json` stores their settings, so the next script opens the song with them. A hand-written function or an outside plug-in is not stored and must be added again in every script.
+
+| Effect | Settings and defaults |
+|---|---|
+| `eq` | `low_cut=hz`, `high_cut=hz`, `bells=[(hz, db[, q])]`, `low_shelf=(hz, db)`, `high_shelf=(hz, db)` |
+| `compress` | `threshold_db=-18, ratio=4, attack_ms=10, release_ms=120, gain_db=0, mix=1`. `gain_db` restores the level, a lower `mix` is parallel compression |
+| `limit` | `ceiling_db=-1, gain_db=0, release_ms=100`. Look-ahead, no gain of its own |
+| `saturate` | `drive, mix=1`. 1 is soft, 4 is heavy. It reacts to the level coming in, so a quiet sound needs more. The level stays close to the original |
+| `tape` | `amount=.4, tone=.5`. Warm colour from One Take Composer. Lower tone is darker |
+| `reverb` | `size, mix, damping=.5, width=1` |
+| `delay` | `beats, bpm=s.bpm` or `seconds`, then `mix, feedback=0` |
+| `chorus`, `phaser` | `rate_hz, depth, mix`, phaser also `feedback` |
+| `crush` | `bits=8, rate_hz=44100, mix=1` |
+| `width` | `amount`. 0 is mono, 1 unchanged, 2 doubles the sides. Narrow a bass or a pad that vanishes in mono |
+| `lowpass`, `highpass` | `hz, order=2` |
+
+A custom stereo function must keep the length and reset its state on each call. Use the same Session for repeated previews: unchanged sounds are cached.
 
 ## Surge XT · optional local bank
 
-Use an existing One Take Composer checkout with the macOS arm64 TaktSurge library, headers and preset resources. Once per trusted workspace on Apple Silicon with Xcode command line tools, run `.venv/bin/python kit/surge.py install /path/to/Takt`. The local host in `.surge` reads Composer's bank in place. To share an installation set `ONE_TAKE_SURGE` to its absolute directory. Keep this directory private. No binaries or factory patches ship with the kit.
+The full install brings Surge XT presets and CC0 acoustic recordings. Search them by role and tone together:
 
 ```python
-import surge
-print(surge.categories())  # names to search for
-print(surge.find(*terms))  # case-insensitive substrings of category, name, author or macro
-source = surge.Patch(preset_id)
-s.add(part, source)
-# Once the part has notes, compare the same performance over the same backing.
-options = {p: surge.Patch(p) for p in candidate_ids}
-trial = s.compare(part, sources=options, bar=i, bars=n, match=True)
-print(trial['file'], trial['stems'])
-s[part].set(source=options[chosen_id])
+print(s.box.find("dark wide pad", keys=[50, 57], sources="surge"))   # tags after ~ come from measurements
+s.add("pad", s.box.pick(pick_id))
 ```
 
-Use the actual phrase, register and context. Inspect the played stems in Sound Box. Match levels for previews only. Check the chosen patch level in the mix. Some patches are much louder than others. Use `surge.Patch(preset_id, macros={control_name: value}, voices=count)` for macro values 0–1 and 1–16 voices. A unique macro name or index 0–7 works. `source.identity()` records the patch hash and settings.
+- Inspect `hear(pick_id)` or play the part before deciding. Tags and names are search clues. Some patches are much louder than others, so check the level in the mix.
+- `import surge`: `surge.categories()` names the groups, `surge.find("bass", "sub")` filters names. `surge.Patch(preset_id, macros={name: value}, voices=8)` sets macros from 0 to 1 and the number of voices. Swap it in with `s.swap`.
+- Gain is velocity from 0 to 1 here. To go louder raise `gain_db`. Keys are whole MIDI notes. Notes at the same moment share one pan, so use separate parts for separate places. Leave space for release tails.
+- Tuning is checked on first use and corrected when an offset is certain. `source.tuning()` shows it, `surge.Patch(preset_id, tune=False)` keeps an intentional detune.
+- `surge.profile(preset_id)` gives measured rise, held level, release and brightness.
 
-Keep the strip in poly mode. Patch voicing, internal effects and modulation run continuously on the session clock. Use whole MIDI keys and nonnegative starts. Gain is velocity from 0 to 1, more plays as 1. An invalid key or voice mode is rejected as you write it, and the part stays unchanged. Note changes can lag by a DSP block. Simultaneous pans are averaged on the shared output. For independent panning use separate strips. Leave space for release tails. Preserve the exact audio alongside the score when saving versions. See the [Surge FAQ](https://surge-synthesizer.github.io/faq/) for music and software terms.
-
-Reinstall after upgrading the host. The installer also links Composer's optional CC0 acoustic recordings. Sound Box maps each recording to its closest register and compensates its measured tuning. No recording enters a project until picked.
-
-A live Surge patch checks three pitches on first use per setting. A consistent offset is corrected inside the synth only if replay confirms it. The patch keeps its octave and modulation. Inspect `source.tuning()`. Uncertain estimates keep the original. For intentional detuning use `surge.Patch(preset_id,tune=False)`.
-
-Installation measures two registers per patch at velocity 0.8, one second held plus one second released. Rebuild just the private search metadata with `.venv/bin/python kit/patchtags.py`. `surge.profile(preset_id)` gives rise to half peak, held level, observed release above 5% of peak (capped at one second), spectral centroid, top-three bin share, spectral movement and channel correlation. A tag is a search clue. Pitch, tempo, macro changes and playing style can change the sound. Search aliases such as warm for dark are approximate.
+Installation problems: [INSTALL.md](../INSTALL.md). `ONE_TAKE_SURGE` points to a shared installation folder.

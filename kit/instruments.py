@@ -77,6 +77,8 @@ def sample_items(bank, keys, label, **extra):
 
 
 def _identity(player):
+    if hasattr(player, 'cuts'):  # A loop
+        return player.cache_key()
     import surge
     if isinstance(player,surge.Patch):
         return ('surge',player.row['sha256'],tuple(player.values),player.voices,player.tune)
@@ -98,6 +100,8 @@ def _pitched(box, current, query, within, keys, limit, diverse, errors):
     if within is None:
         if not query:
             raise ValueError('Supply public instrument terms or within={label: player}')
+        if hasattr(current, 'cuts'):
+            raise ValueError('This part plays a loop. Compare loops: within={"other": loop(path, bars=2)}')
         options = {h.id:h for h in box.instruments(query,limit=limit+2)}
     else:
         if not isinstance(within, Mapping):
@@ -199,7 +203,8 @@ def audition(s, part, query=None, *, within=None, bar=0, bars=1, limit=None,
             from blind import session_trial
             return session_trial(s, part, options, start, end, errors, _reel)
         report = s.compare(part, sources=options, bar=bar, bars=bars, match=match,
-                           folder=box.root/'.takes')
+                           folder=box.root/'.takes', _errors=errors)
+        options = {k:v for k,v in options.items() if k in report['starts_s']}
         result = Audition(s,part,options,report,errors)
         log.update(clip=Path(report['file']).parent.name, recall=result['recall'])
         return result

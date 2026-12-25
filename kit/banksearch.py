@@ -15,6 +15,7 @@ import warnings
 
 import soundfile as sf
 
+from patchtags import words as _terms
 from soundbox import active
 
 
@@ -94,14 +95,17 @@ def _index(source):
     return index
 
 
-def _terms(text):
-    # Normalize naming differences across libraries without prescribing a patch.
-    text = re.sub(r'\b(?:double|upright)[ -]bass\b', 'contrabass', text.lower())
-    aliases = {'fingered': 'finger', 'fingerstyle': 'finger', 'picked': 'pick',
-               'pizz': 'pizzicato', 'saxophone': 'sax', 'guitars': 'guitar',
-               'strings': 'string', 'synthesizer': 'synth', 'distorted': 'distortion',
-               'overdrive': 'overdriven', 'keys': 'piano'}
-    return {aliases.get(w, w) for w in re.findall('[a-z]+|[0-9]+', text)}
+def names():
+    """Instrument names of every bank that answers."""
+    found, failures = set(), []
+    for source in _LICENSE:
+        try:
+            found.update(re.sub('[-_]', ' ', slug) for slug in _index(source))
+        except _FAILURES as exc:
+            failures.append(exc)
+    if not found:
+        raise failures[0]
+    return sorted(found)
 
 
 def search(query, *, limit=6) -> list[Hit]:
@@ -125,7 +129,7 @@ def search(query, *, limit=6) -> list[Hit]:
                     words = _terms(hit.title)
                     matches = words & terms
                     if matches:
-                        ranked.append((len(matches), len(words - terms), hit.title, hit))
+                        ranked.append((len(matches), sum(w.isalpha() for w in words - terms), hit.title, hit))
         log['failures'] = failures
         if len(failures) == len(jobs):
             raise OSError(f'No bank metadata available: {failures}')

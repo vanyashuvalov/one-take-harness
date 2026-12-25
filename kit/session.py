@@ -11,9 +11,10 @@ import time
 from tempfile import TemporaryDirectory, mkdtemp
 
 import numpy as np
+from pyloudnorm import Meter
 import soundfile as sf
 
-from music import accepts
+from music import accepts, load, stereo
 from desk import Song, Clip, SR, voice, chain, fork, sounds
 from rack import Rack, Range, Strip, _label
 from automation import Duck
@@ -25,10 +26,12 @@ from pattern import Pattern, PatternEditor
 from arranger import Arranger
 from phrase_tools import usage
 import hints
+from loops import Loop, loop
 from score import chord, ownership
 from structure import Structure
 from soundbox import SoundBox, active
-from project import Project, fingerprint, state
+from incoming import silent
+from project import Project, fingerprint, say, state
 
 
 def _track(method):
@@ -119,7 +122,9 @@ def _write_take(path, audio):
         # Same filesystem, atomic no-clobber link. Neither previews nor delivery change gain.
         os.link(draft,path)
     peak = float(np.max(abs(decoded)))
+    loud = float(Meter(SR).integrated_loudness(decoded)) if len(decoded) > .4*SR else -np.inf
     return dict(path=str(path), seconds=round(len(decoded)/SR,3), peak_dbfs=round(20*np.log10(peak),2),
+                lufs=round(loud,1) if np.isfinite(loud) else None,
                 over_full_scale=peak>1, rms_lr=np.sqrt(np.mean(decoded**2,axis=0)).round(5).tolist(),
                 last_50ms_peak=float(np.max(abs(decoded[-SR//20:]))))
 
@@ -143,6 +148,9 @@ class Bar(Arranger):
         source = self.session[part].source
         if not callable(source):
             raise ValueError(f'{part} is a sample. Use hit or hits.')
+        if 'bars' in options:
+            raise ValueError('phrase writes its rows once. Then repeat them: '
+                             f's.copy({self.index:g}, bars=1, to={self.index+1:g}, repeats=3, parts=[{part!r}])')
         self.session._hold(part, 'notes')
         song = self.session.song
         count = len(song.events)
@@ -165,6 +173,9 @@ class Bar(Arranger):
 
     def hits(self, part, beats, **options):
         source = self.session[part].source
+        if isinstance(source, Loop):
+            raise ValueError(f'{part} is a loop, its rows also say where in it to start: '
+                             f's.bar({self.index:g}).phrase({part!r}, [(beat, beat inside the loop, length)])')
         if callable(source):
             raise ValueError(f'{part} is pitched. Use note or phrase.')
         self.session._hold(part, 'notes')
@@ -247,7 +258,16 @@ class Session(Project, Structure, PatternEditor, Rack):
 
     @_track
     def add(self, name, source, **settings):
-        return super().add(name, source, **settings)
+        strip = super().add(name, source, **settings)
+        self._tell(strip)
+        return strip
+
+    def _tell(self, strip):
+        """What to know before writing for this sound: how a loop is cut, what one key plays."""
+        if isinstance(strip.source, Loop):
+            say(f'{strip.name}: {strip.source.describe(self.bpm)}')
+        elif getattr(strip.source, 'row', {}).get('category') == 'Chords':
+            say(f'{strip.name}: one key of this preset already plays a whole chord. Write single notes, chord() would stack chords')
 
     @_track
     def layer(self, part, name, source, *, gain=1., pan=0., bar=0, bars=None,
@@ -462,7 +482,33 @@ class Session(Project, Structure, PatternEditor, Rack):
         if self._box:
             self._box.event('source.swap', session=self._session, part=part,
                             previous=before[2], current=strip._sound_id)
+        self._tell(strip)
         return strip
+
+    @_track
+    def shorten(self, part, ms, *, bar=None, bars=None):
+        """Make a hit end sooner: s.shorten('kick', 300). It fades out over the second half of that time.
+
+        Undo with undo_swap. Notes end by their own length instead."""
+        strip = self[part]
+        if callable(strip.source):
+            raise ValueError(f'{part} plays notes, so shorten the notes: with s.edit({part!r}, bar=0, bars=1) as p: '
+                             'p[0].duration = .5. For a sampled voice also pass a smaller release')
+        if isinstance(ms, bool) or not np.isfinite(ms) or not 5 <= ms <= 60000:
+            raise ValueError('Give the new length in milliseconds, such as 300')
+        from desk import onset_ms
+        x = stereo(strip.source) if isinstance(strip.source, np.ndarray) else load(strip.source)
+        start = round(onset_ms(strip.source)*SR/1000)  # The length counts from the attack, not from leading silence.
+        length = round(ms*SR/1000)
+        if start+length >= len(x):
+            raise ValueError(f'{part} already ends within {ms:g} ms: its sound lasts {(len(x)-start)*1000/SR:.0f} ms')
+        y = x[:start+length].copy()
+        fade = length-length//2
+        y[-fade:] *= np.cos(np.linspace(0, np.pi/2, fade, dtype=np.float32))[:, None]**2
+        name = f'{Path(_label(strip).rsplit(" (", 1)[0]).stem} {ms:g} ms.wav'
+        parent = getattr(strip, '_sound_id', None)
+        short = self.box.add(y, name=name, action='trim', **({'parent': self.box.path(parent)} if parent else {}))
+        return self.swap(part, short, bar=bar, bars=bars)
 
     @_track
     def isolate(self, part, *, bar, bars=1):
@@ -585,7 +631,8 @@ class Session(Project, Structure, PatternEditor, Rack):
         variant = self.branch() if replace_source else self
         if replace_source:
             variant[part].ranges = ()  # Hear the candidate itself in every bar.
-            variant[part].set(source=sound)
+            with silent():
+                variant[part].set(source=sound)
         audio = variant.render(end, start, solo=solo or (), final=final)
         clip = prepare(audio, folder=box.clips, mode=mode, rate=rate)
         from soundview import bind
@@ -632,6 +679,8 @@ class Session(Project, Structure, PatternEditor, Rack):
         """Inspect the mix and stems: every part and the whole song unless you name parts or bars."""
         self.box  # Record what was inspected, for s.status().
         from scope import inspect_audio, brief
+        if len(parts) == 1 and isinstance(parts[0], (list, tuple)):
+            parts = tuple(parts[0])
         parts = parts or tuple(self.strips)
         start,end = self._span(bar,max(1,self.bars-bar) if bars is None else bars)
         if len(set(parts))!=len(parts):
@@ -672,11 +721,40 @@ class Session(Project, Structure, PatternEditor, Rack):
         for name,d in spans.items():
             if d['short_gates']:
                 summary += f"\n{name}: {d['short_gates']} gates exceed available audio across the score. First: {d['first_short'][0]}"
+        for text in self._remarks(rows,parts):
+            summary += '\n'+text
+        clipping = self._clipping(start)
+        if clipping:
+            summary += '\n'+clipping
         self._box.event('song.scope', session=self._session, state=fingerprint(state(self)),
                         parts=list(self._assigned(parts)), start=float(start), end=float(end))
         return dict(folder=str(dest), summary=summary, coverage=spans,
                     stems={name:str(path) for name,path in stems.items()},
                     mix=str(mix_path), plot=plots[0], plots=plots, data=str(dest/'scope.json'))
+
+    def _remarks(self, rows, parts):
+        """Facts that the table shows but a reader misses."""
+        def low(row):
+            return row['bands_pct'] and int(row['bands_pct'].split('/')[0])
+        if (low(rows[0]) or 0) >= 85:
+            yield (f'mix: {low(rows[0])}% of the energy is below 80 Hz. Phones and laptops play almost none of it. '
+                   'Give the bass overtones or raise the other parts')
+        loudest = max(((row['lufs'],name) for name,row in zip(parts,rows[1:]) if row['lufs'] is not None), default=None)
+        for name,row in zip(parts,rows[1:]):
+            strip = self[name]
+            if (low(row) or 0) >= 60 and row['lufs'] is not None and loudest[0]-row['lufs'] >= 10:
+                yield (f"{name}: carries the low end but is {loudest[0]-row['lufs']:.0f} dB quieter than {loudest[1]}, so it is hardly "
+                       f'heard. Try s[{name!r}].set(gain_db={min(24, strip.gain_db+loudest[0]-row["lufs"]-4):.0f})')
+            if callable(strip.source) and (low(row) or 0) >= 95:
+                yield (f'{name}: {low(row)}% is below 80 Hz, so small speakers lose this part. Swap it for a bass with '
+                       f'overtones or double it: s.layer({name!r}, {name+" top"!r}, brighter_sound, transpose=12). '
+                       'Saturation adds little to a pure sub')
+            for kind in strip.automation.keys() & {'lowpass','highpass'}:
+                taken = getattr(strip,'_swept',{}).get(kind)
+                if taken is not None and taken < 1:
+                    way = 'dark, go to a lower' if kind == 'lowpass' else 'thin, go to a higher'
+                    yield (f'{name}: the {kind} move is hardly audible, it takes {taken:.1f} dB at most. '
+                           f'This sound is already {way} cutoff')
 
     def branch(self, name=None):
         """Try an idea beside the song: a = s.branch('softer bass'), then change and export a.
@@ -752,7 +830,7 @@ class Session(Project, Structure, PatternEditor, Rack):
 
     @_track
     def compare(self,part,*,sources=None,patterns=None,patches=None,bar=0,bars=1,key=None,
-                match=False,folder='.takes'):
+                match=False,folder='.takes',_errors=None):
         """Compare one lane, keeping all other parts identical across takes."""
         choices = [x for x in (sources, patterns, patches) if x is not None]
         if len(choices)!=1:
@@ -777,7 +855,7 @@ class Session(Project, Structure, PatternEditor, Rack):
         # A processor on the master needs the real history of the summed signal.
         begin = 0 if self.master.effects else start
         at = self.song.frames(start)-self.song.frames(begin)
-        for label,value in options.items():
+        def play(label,value):
             variant = self.branch()
             if patterns is not None:
                 variant.scene({part:value},bar=bar,bars=bars,key=key,replace=True)
@@ -786,14 +864,25 @@ class Session(Project, Structure, PatternEditor, Rack):
                 value(variant[part])
             else:
                 variant[part].ranges = ()
-                variant[part].set(source=value)
+                with silent():  # A trial. Its card comes with the listening file.
+                    variant[part].set(source=value)
             if sources is not None and self._box is not None:
                 originals[label] = variant._ids([part])[part]
             lane = variant.render(end,begin,solo=part,master=False)
+            if not np.any(lane[at:]):
+                raise ValueError(f'{label}: no sound from {part} in this range')
+            return variant,lane
+        for label,value in options.items():
+            try:
+                variant,lane = play(label,value)
+            except (OSError,KeyError,ValueError) as exc:
+                if _errors is None or label=='current':
+                    raise
+                _errors[label] = str(exc)  # One unsuitable candidate leaves the others playable.
+                originals.pop(label,None)
+                continue
             played[label] = variant[part].source
             lanes[label] = lane[at:]
-            if not np.any(lanes[label]):
-                raise ValueError(f'{label}: no sound from {part} in this range')
             factor = 1.
             if match:
                 # Compare the selected instrument against an unchanged accompaniment.
@@ -813,6 +902,8 @@ class Session(Project, Structure, PatternEditor, Rack):
                         cache[name] = self.render(end,begin,solo=name,master=False)
                     audio += cache[name]
             renders[label] = self.master.process(audio)[at:]
+        if _errors is not None and len(lanes)<2:
+            raise ValueError(f'None of the alternatives can play {part}. {_errors}')
         reel = _reel(renders,folder,match)
         reel['lane_gain_db'] = gains
         # Measure just the changed part before any audition gain. The reel keeps full context.
@@ -854,6 +945,9 @@ class Session(Project, Structure, PatternEditor, Rack):
         self._taken(path)  # Say so before a long render
         bars = self.bars if bars is None else bars
         _,end = self._span(0,bars)
+        # One call finishes the song: measure what has not been measured and hand the numbers over.
+        checked = bars >= self.bars and any(m['fix'].startswith('s.scope(') for m in self.status()['missing'])
+        checked = self.scope()['summary'] if checked else None
         score = self.score()
         issues = score.check(mono=mono)
         audio = _audio(self.render(end+tail_beats,final=True))
@@ -862,6 +956,8 @@ class Session(Project, Structure, PatternEditor, Rack):
                          assigned=self._assigned(self.strips))
         report.update(issues=len(issues),first_issues=issues[:5],
                       starts_after_end=sum(e.beat>=end+tail_beats for e in score.events))
+        if checked:
+            report['scope'] = checked
         return self._delivered(report, bars)
 
 

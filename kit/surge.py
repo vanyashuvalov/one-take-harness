@@ -102,7 +102,8 @@ def find(*terms):
         row={k:p[k] for k in ('id','category','name','author')}
         text=' '.join([*row.values(),*controls]).casefold()
         tags=patchtags.tags(p,profiles)
-        if all(q.casefold() in text or (words:=patchtags.terms(q)) and words<=set(tags) for q in terms):
+        known=patchtags.words(text+' '+' '.join(tags))
+        if all(q.casefold() in text or (w:=patchtags.words(q)) and w<=known for q in terms):
             rows.append(dict(row,controls=controls,tags=tags))
     return rows
 

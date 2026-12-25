@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import numpy as np
+from pyloudnorm import Meter
 import soundfile as sf
 from PIL import Image, ImageDraw, ImageFont
 from scipy.signal import correlate, find_peaks
@@ -107,7 +108,7 @@ def analyze(path, start=0, end=None):
                 energy_05_ms=quantile(.05), energy_95_ms=quantile(.95),
                 power_centroid_hz=round(float(hz@avg/avg.sum())) if rms else None,
                 above_4k_pct=round(float(100*avg[hz>=4000].sum()/avg.sum()),2) if rms and sr>8000 else None,
-                spectral_peaks_hz=[round(float(hz[k])) for k in strong])
+                **_low(x, sr, onset, [float(hz[k]) for k in strong]))
     return meta, x, onset, hz, spec, avg
 
 
@@ -320,7 +321,7 @@ def _inspect(paths, out, start, end, fit, box, labels):
             rows = []
             for k,src in enumerate(sources[offset:offset+ROWS_PER_PAGE],offset):
                 row = analyze(src,start,end)
-                row[0].update(file=Path(paths[k]).name, plot=png.name)
+                row[0].update(file=Path(paths[k]).name, plot=png.name, **_balance(row))
                 if labels is not None:
                     row[0]['part'] = str(labels[k])
                 rows.append(row)
@@ -333,18 +334,58 @@ def _inspect(paths, out, start, end, fit, box, labels):
     return meta
 
 
+def _balance(row):
+    """What a mix decision needs: loudness and where the energy sits."""
+    meta, x, _, hz, _, avg = row
+    if meta['rms_dbfs'] is None:
+        return dict(lufs=None, bands_pct=None)
+    loud = Meter(meta['rate']).integrated_loudness(x) if len(x) > .4*meta['rate'] else -np.inf
+    part = np.bincount(np.searchsorted((80, 250, 1000, 4000), hz, side='right'), weights=avg, minlength=5)/avg.sum()
+    return dict(lufs=round(float(loud), 1) if np.isfinite(loud) else None, bands_pct='/'.join(f'{100*v:.0f}' for v in part))
+
+
+_NOTES = 'C C# D Eb E F F# G Ab A Bb B'.split()
+
+
+def _low(x, sr, onset, peaks):
+    """The plot's FFT is 20 Hz coarse, two semitones at 40 Hz. Measure low peaks on a longer window.
+
+    steady_note names a low tone that holds its pitch, so a bass sample can be given its root."""
+    def near(at, seconds, hz):
+        y = x[at:at+round(seconds*sr)].astype(float)
+        if len(y) < sr*.08:
+            return None
+        n = max(1 << 17, 2*len(y))
+        power = np.sum(np.abs(np.fft.rfft(y*np.hanning(len(y))[:, None], n, axis=0))**2, axis=1)
+        f = np.fft.rfftfreq(n, 1/sr)
+        wide = sr/2048
+        band = np.flatnonzero((f >= max(20, hz-wide)) & (f <= hz+wide))
+        k = band[power[band].argmax()]
+        a, b, c = np.log(power[k-1:k+2]+1e-30)
+        return float(f[k]+(.5*(a-c)/(a-2*b+c) if a-2*b+c else 0)*f[1])
+    fine = [(near(onset, 1, hz) or hz) if 20 < hz < 500 else hz for hz in peaks]
+    note = None
+    if peaks and peaks[0] < 200:
+        early, late = near(onset+round(.1*sr), .4, peaks[0]), near(onset+round(.3*sr), .4, peaks[0])
+        if early and late and abs(12*np.log2(late/early)) < .3:
+            midi = 69+12*np.log2(late/440)
+            key = round(midi)
+            note = f'{_NOTES[key % 12]}{key//12-1} {round(100*(midi-key)):+d}c'
+    return dict(spectral_peaks_hz=[round(f, 1) if f < 500 else round(f) for f in fine], steady_note=note)
+
+
 def brief(rows, bpm=None):
     """Compact measurements, one row per original file or time selection."""
     if bpm is not None and (not np.isfinite(bpm) or bpm<=0):
         raise ValueError('BPM must be positive')
-    header = 'file | onset_ms | peak_at_ms | energy95_ms | peak_dBFS | >4k_% | R-L_dB | LR_corr'
+    header = 'file | onset_ms | peak_at_ms | energy95_ms | peak_dBFS | LUFS | <80/80-250/250-1k/1-4k/>4k_% | R-L_dB | LR_corr'
     if bpm is not None:
         header += ' | energy95_beats'
     lines = [header]
     for m in rows:
         balance = m['stereo']['full'] or {}
         values = [m.get('part',m['file']), m['onset_ms'], m['envelope_peak_ms'], m['energy_95_ms'],
-                  m['peak_dbfs'], m['above_4k_pct'], balance.get('right_minus_left_db'),
+                  m['peak_dbfs'], m['lufs'], m['bands_pct'], balance.get('right_minus_left_db'),
                   m['lr_correlation']]
         if bpm is not None:
             end = m['energy_95_ms']

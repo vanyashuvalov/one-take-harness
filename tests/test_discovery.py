@@ -20,6 +20,27 @@ def pages(*rows):
     return out
 
 
+class Names(unittest.TestCase):
+    ROWS = [dict(id=n, sha256=n, name=n, category=c, author='', macros=[])
+            for n, c in (('Sub 1', 'Bass'), ('Dirty', 'Bass'), ('EP 1', 'Keys'), ('Warm Air', 'Pads'))]
+    TAGS = dict(Dirty=['dark', 'dense'], **{'EP 1': ['bright'], 'Warm Air': ['bright', 'wide']})
+
+    def titles(self, query):
+        profiles = {n: dict(sha256=n, tags=t) for n, t in self.TAGS.items()}
+        with (patch.object(surge, '_bank', return_value=(None, self.ROWS)), patch('pathlib.Path.is_file', return_value=True),
+              patch('patchtags.catalog', return_value=profiles)):
+            found = [h.title for h in discovery._synths(query, 9)]
+            self.assertEqual({r['id'] for r in surge.find(query)} <= set(r['id'] for r in self.ROWS), True)
+        return found
+
+    def test_only_literal_names_and_measured_tags_match(self):
+        self.assertEqual(self.titles('dark bass'), ['Bass / Dirty ~ dark, dense', 'Bass / Sub 1'])
+        self.assertEqual(self.titles('warm'), ['Pads / Warm Air ~ bright, wide'])  # A name, not a guess at dark
+        self.assertEqual(self.titles('wide pad'), ['Pads / Warm Air ~ wide, bright'])
+        for guess in ('rhodes', '808', 'mellow', 'lofi'):
+            self.assertEqual(self.titles(guess), [], guess)
+
+
 class Routing(ProjectCase):
     def setUp(self):
         super().setUp()
@@ -54,10 +75,10 @@ class Routing(ProjectCase):
 
     def test_pitched_808_keeps_the_synth_route(self):
         with patch.object(discovery, '_synths', return_value=[]) as synths:
-            self.box.find('dark evolving 808')
+            self.box.find('dark animated 808')
             self.assertTrue(synths.called)
             synths.reset_mock()
-            self.box.find('dark evolving kick')
+            self.box.find('dark animated kick')
             self.assertFalse(synths.called)
 
     def test_empty_result_explains_itself(self):
@@ -87,6 +108,19 @@ class Routing(ProjectCase):
         self.packs.side_effect = lambda *q, **k: self.leads
         self.assertEqual(self.box.find('shaker').nearby, '')
 
+    def test_a_word_without_a_match_is_named(self):
+        with patch.object(discovery, '_synths', return_value=[discovery.LocalHit('x', 'Keys / EP 1 ~ dark', 'x')]):
+            found = self.box.find('dark rhodes', sources='surge')
+        self.assertEqual(found.unmatched, ['rhodes'])
+        self.assertIn('box.words()', str(found))
+
+    def test_more_matched_words_come_first(self):
+        rows = [discovery.LocalHit(t, t, 'x') for t in ('Bass / Piano Bass', 'Keys / Electric Piano')]
+        with patch.object(discovery, '_synths', return_value=rows):
+            found = self.box.find('electric piano', sources='surge')
+        self.assertEqual([o.hit.title for o in found], ['Keys / Electric Piano', 'Bass / Piano Bass'])
+        self.assertEqual(found.unmatched, [])
+
     def test_missing_bank_is_not_reported_as_searched(self):
         found = self.box.find('warm lead')
         self.assertIn('Surge XT (not installed)', found.empty)
@@ -98,7 +132,11 @@ class Packs(ProjectCase):
         with ZipFile('kit.zip', 'w') as z:
             z.write('sub.wav', 'Kit/808s/808 Deep.wav')
         with SoundBox(self.root).pack('kit.zip') as pack:
-            path = pack.pick(pack.find('808')[0])
+            full = pack.find('808')[0]
+            path = pack.pick(full.split('/')[-1].upper())  # The end of one path is enough
+            self.assertEqual(path, pack.pick(full))
+            with self.assertRaisesRegex(ValueError, 'not one file of this pack'):
+                pack.pick('missing.wav')
         self.assertEqual(sf.info(path).frames, 8000)
 
     def test_plural_and_singular_find_the_same_kit(self):

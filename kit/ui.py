@@ -18,6 +18,7 @@ from urllib.request import urlopen
 
 import numpy as np
 
+from loops import Loop
 from music import Event, accepts
 
 HERE = Path(__file__).resolve().parent
@@ -78,7 +79,7 @@ class Player:
             names = [*data['parts'], *data['loose']]
             tracks = [self._track(s, data, name, events.get(name, []), head) for name in names]
             out = dict(title=self.root.name, revision=head['revision'], bpm=head['bpm'], key=head['key'], beats=unit,
-                       bars=s.bars, seconds=self._frames(s)/44100, tracks=tracks, master_db=s.master.gain_db, rest=None,
+                       bars=s.bars, seconds=self._frames(s)/44100, tracks=tracks, master_db=s.master.gain_db, clip=s.master.clip, rest=None,
                        undo=head.get('previous') is not None)
             if s.master.effects:
                 # What the effects on the whole mix add beyond the separate parts.
@@ -100,7 +101,7 @@ class Player:
         sound = part['sound'] if part else {}
         fixed = strip is None
         return dict(
-            name=name, fixed=fixed, sound=sound.get('name') or sound.get('custom') or 'loop', pitched=bool(strip and callable(strip.source)),
+            name=name, fixed=fixed, loop=isinstance(getattr(strip, 'source', None), Loop), sound=sound.get('name') or sound.get('custom') or 'loop', pitched=bool(strip and callable(strip.source)),
             gain_db=0 if fixed else strip.gain_db, pan=0 if fixed else strip.pan, mute=False if fixed else strip.mute,
             moving=[] if fixed else sorted({'gain_db', 'pan'} & strip.automation.keys()),
             kept=bool(head['kept'].get(name)), notes=self._notes(s, events),
@@ -174,7 +175,7 @@ class Player:
         s = self._session(recipe['revision'], recipe.get('part'), recipe.get('sound'))
         s._settling = True  # A newer save must not flow into this revision.
         end = (s.bars+1)*s.beats_per_bar
-        s.master.gain_db = 0
+        s.master.gain_db, s.master.clip = 0, False  # The page adds both to the sum.
         if 'rest' in recipe:
             rest = s.render(end, final=True)
             for name, stem in recipe['rest']:

@@ -2,6 +2,14 @@
 
 For new music follow these stages in order. Revisit decisions freely. Keep short evidence in the sketch. Disclose unavailable material or checks. Never invent a listening result.
 
+**Small task: take the short path.** A loop or beat up to 16 bars, a quick draft or one new part does not need the whole pipeline. A full song, a faithful reconstruction or a request for depth does.
+
+1. Skip the sketchbook. Write the direction in one sentence.
+2. If the brief names an artist or a style, [study](reference/tools.md#study-a-passage) one authentic recording for at least 30 seconds. Skip the lessons. When you cannot reach one, say so.
+3. Choose real sounds with [Sound Box](SOUND_BOX.md) and compare two or three options for the defining part in the groove. If the style lives on a recording, such as a drum break or a phrase from an old record, find one with `box.packs` and play it as a [loop](RACK.md#loops-and-breaks). A synth preset does not replace it.
+4. Write, mix and export. Export measures the whole song if you have not and returns the table as `scope`. Read it, including the remarks under it, fix what it shows and export again under the same name.
+5. Tell the listener you took the short path and offer to go deeper.
+
 ## 1. Open the brief
 
 What does the listener want to recognize? What have they left open? Stay with the request beyond your first impulse. A familiar sound can carry a fresh composition. If the listener wants a surprise, explore further while keeping what drew them to this music.

@@ -6,9 +6,11 @@ from numbers import Real
 
 # What people and models type in place of a parameter. The first name the method accepts wins.
 _PARAMS = dict(
+    threshold='threshold_db', makeup='gain_db', makeup_db='gain_db', ceiling='ceiling_db', rate='rate_hz', wet='mix', bit_depth='bits',
+    lowcut='low_cut', highpass='low_cut', lowpass='high_cut', peaks='bells', bands='bells', room_size='size',
     length='bars duration beats', num_bars='bars', count='repeats bars', times='repeats', repeat='repeats', n='repeats bars',
     start='bar beat start', at='bar beat', start_bar='bar', from_bar='bar', position='bar beat', index='bar',
-    time='beat', end_bar='bars', end='bars', dest='to', target='to part', destination='to', to_bar='to',
+    time='beat beats seconds', end_bar='bars', end='bars', dest='to', target='to part', destination='to', to_bar='to',
     volume='gain gain_db', level='gain gain_db', velocity='gain', vel='gain', gain='gain_db gain', db='gain_db depth_db',
     pitch='value', note='value pitch', key='value', notes='notes rows', dur='duration', len='duration bars',
     depth='depth_db', amount='amount depth_db', attack='attack_ms', release='release_ms', hold='hold_ms',
@@ -30,12 +32,13 @@ _NAMES = dict(
         pan='s[part].set(pan=.2)', mute='s[part].set(mute=True)', solo='s.listen(part)',
         fx="s[part].fx('space', reverb(size=.4, mix=.2))", effect="s[part].fx('space', reverb(size=.4, mix=.2))",
         automate="s.bar(i).automate(part, 'gain_db', [(0, -6), (4, 0)])",
-        sidechain='s.duck(part, by)', compress='s[part].fx(name, chain(Compressor(...)))',
-        repeat='s.copy(bar, bars=n, to=bar)', loop='s.copy(bar, bars=n, to=bar)', duplicate='s.copy(bar, bars=n, to=bar)',
+        sidechain='s.duck(part, by)', compress="s[part].fx('glue', compress(threshold_db=-18, ratio=4))", eq="s[part].fx('eq', eq(low_cut=35, bells=[(300, -3)]))",
+        repeat='s.copy(bar, bars=n, to=bar)', loop="s.copy(bar, bars=n, to=bar) repeats bars. A recording: s.add('break', loop(path, bars=4)), then s.bar(0).phrase('break', [(0, 0, 16)])", duplicate='s.copy(bar, bars=n, to=bar)',
         extend='s.copy(bar, bars=n, to=bar)', delete='s.cut(bar, bars=n) for bars, s.remove(part) for a part',
         clear='s.bar(i).remove(part, bars=n)', delete_bars='s.cut(bar, bars=n)', insert_bars='s.insert(bar, bars=n)',
         revert='s.undo(), or s.undo(part)', restore='s.undo(), s.undo(part) or Session.open(revision=n)', rollback='s.undo()', redo='Session.open(revision=n)',
         replace='s.swap(part, sound)', change='s.swap(part, sound)', change_sound='s.swap(part, sound)',
+        trim='s.shorten(part, ms)', decay='s.shorten(part, ms)', cut_hit='s.shorten(part, ms)',
         track='s.add(part, sound)', add_part='s.add(part, sound)', add_track='s.add(part, sound)',
         play='s.listen(bar=i, bars=n)', bounce="s.export('take.mp3')", mixdown="s.export('take.mp3')",
         write="s.export('take.mp3')", export_mp3="s.export('take.mp3')", check='s.scope(), then s.status()',
@@ -54,7 +57,8 @@ _NAMES = dict(
         highpass="automate('highpass', [(beat, hz)]), or fx('tone', highpass(hz))",
         note='s.bar(i).note(part, beat, pitch, length)', hit='s.bar(i).hit(part, beat)', notes='s.pattern(part, bar=i, bars=n)',
         duck='s.duck(part, by)', sidechain='s.duck(part, by)', swap='s.swap(part, sound)', effect='fx(name, effect)',
-        add_effect='fx(name, effect)', eq="fx('eq', chain(...)), see kit/sound/eq.md"),
+        add_effect='fx(name, effect)', eq="fx('eq', eq(low_cut=35, bells=[(300, -3)]))", compress="fx('glue', compress(threshold_db=-18, ratio=4))",
+        saturate="fx('dirt', saturate(2))", chorus="fx('chorus', chorus())", delay="fx('echo', delay(beats=.5, bpm=s.bpm, mix=.2))"),
     Bar=dict(
         clear='b.remove(part)', delete='b.remove(part)', add='b.note(part, beat, pitch, length) or b.hit(part, beat)',
         notes='b.phrase(part, [(beat, pitch, length)])', chord="b.note(part, beat, chord('Am7'), length)",
@@ -67,7 +71,8 @@ _NAMES = dict(
     SoundBox=dict(search='box.find(text)', load='box.pick(id)', get='box.pick(id)', open='box.pick(id)',
                   play='box.listen(id)', hear='box.listen(id)', download='box.pick(id)', card='box.listen(id)'),
     Master=dict(volume='gain_db', gain='gain_db', level='gain_db', volume_db='gain_db',
-                fade='fade_out(seconds)', limiter="fx('limit', chain(Limiter(...)))"))
+                fade='fade_out(seconds)', limiter="fx('limit', limit(ceiling_db=-1))", eq="fx('eq', eq(low_cut=30))",
+                compress="fx('glue', compress(threshold_db=-12, ratio=2))", clipper='clip', softclip='clip', soft_clip='clip'))
 _LETTER = dict(Session='s.', Strip='s[part].', Bar='b.', Pattern='p.', Point='p[i].', SoundBox='box.', Master='s.master.')
 
 
@@ -150,6 +155,11 @@ def _wrapped(cls, name, method):
     return call
 
 
+def explained(function):
+    """The same help for a plain function."""
+    return _wrapped(type('', (), {}), function.__name__, function)
+
+
 def guard(cls, *, settable=None):
     """Explain unknown names and bad arguments. With settable, refuse to assign anything else."""
     for name in _public(cls):
@@ -223,9 +233,9 @@ def gain(value, where):
 def effect(name, options, where, have):
     """fx('reverb', mix=.2) names an effect instead of passing one."""
     import effects
-    if name in ('lowpass', 'highpass', 'saturate', 'reverb', 'delay'):
-        sample = dict(lowpass='1200', highpass='200', saturate='2', reverb='size=.4, mix=.2',
-                      delay='beats=.5, bpm=s.bpm, mix=.2')[name]
+    if name in effects.READY:
+        sample = dict(lowpass='1200', highpass='200', saturate='2', tape='.4', reverb='size=.4, mix=.2',
+                      delay='beats=.5, bpm=s.bpm, mix=.2', eq='low_cut=35, bells=[(300, -3)]', width='.5').get(name, '')
         known = inspect.signature(getattr(effects, name)).parameters
         if options and options.keys() <= known.keys():
             sample = ', '.join(f'{k}={v!r}' for k, v in options.items())
@@ -233,7 +243,16 @@ def effect(name, options, where, have):
             sample += ''.join(f', {k}=.4' for k in left)
         return ValueError(f"Pass the effect itself: from effects import {name}, then {where}.fx({name!r}, {name}({sample}))")
     return ValueError(f'{where} has no effect {name!r} to remove (it has: {", ".join(have) or "none"}). '
-                      f'To add one pass it: {where}.fx({name!r}, effect). See effects.py and desk.chain')
+                      f'To add one pass it: {where}.fx({name!r}, effect). Ready ones in effects: {", ".join(effects.READY)}')
+
+
+def own_code(name, effect, where):
+    """Say at once that song.json cannot rebuild a hand-written effect. Later it would only be missing."""
+    import effects
+    import project
+    if 'custom' in project.effect_state(effect):
+        project.say(f'{where} effect {name!r} is custom code. song.json cannot store it, so every later script must add it again. '
+                    f'These are stored: {", ".join(effects.READY)} from effects, and desk.chain of Pedalboard effects')
 
 
 def control(name, controls):

@@ -205,6 +205,13 @@ class Pack:
     def pick(self, name):
         if isinstance(name,(list,tuple)):
             return {n:self.pick(n) for n in dict.fromkeys(name)}
+        if name not in self.names:
+            ends = [n for n in self.names if n.casefold().endswith(str(name).casefold())]
+            if len(ends) != 1:
+                near = ends or self.find(Path(str(name)).stem, limit=6)
+                raise ValueError(f'{name} is not one file of this pack. '+(
+                    'Choose one: '+', '.join(near[:6]) if near else 'List them with p.find(term) or p.names'))
+            name = ends[0]
         with self.box.operation('pack.pick',source=self.source) as log:
             data = self.archive.read(name)
             # Nothing from the archive is extracted into a caller-supplied

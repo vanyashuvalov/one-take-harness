@@ -17,7 +17,7 @@ from tempfile import NamedTemporaryFile
 from time import monotonic, time
 from uuid import uuid4
 
-VERSION = 'box-1.6'
+VERSION = 'box-1.7'
 AUDIO = {'.wav', '.wave', '.flac', '.aif', '.aiff', '.ogg', '.mp3', '.opus', '.m4a', '.caf'}
 SKIP = {'.git', '.venv', '__pycache__', 'node_modules', 'kit', 'deps', 'home', '.takes', '.soundbox', '.study'}
 ROOM = Path(__file__).resolve().parents[1]
@@ -411,6 +411,11 @@ class SoundBox:
         from discovery import find
         return find(self, queries, keys=keys, limit=limit, allow_by=allow_by,
                     similar_to=similar_to, max_seconds=max_seconds, sources=sources, web=web)
+
+    def words(self):
+        """The names, categories and tags that find() can match. Pick search words from here."""
+        from discovery import vocabulary
+        return vocabulary()
 
     def pick(self, token, *, root=None, retry=False):
         """Fetch one result, then recall it offline. A shot with a known root becomes a player."""

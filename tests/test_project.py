@@ -210,10 +210,15 @@ class Listener(Case):
 class Status(Case):
     def test_draft_lists_fixes_until_checks_are_current(self):
         s = self.song()
-        report = s.export('a.wav', bars=4)
+        report = s.export('a.wav', bars=2)  # An excerpt leaves the check open, the whole song runs it.
         self.assertEqual((report['status'], report['revision']), ('draft', 2))
         self.assertTrue(any('s.scope(' in m['fix'] for m in report['missing']))
-        for m in report['missing']:  # An agent only has to run what the report says.
+        self.assertNotIn('scope', report)
+        whole = s.export('whole.wav')
+        self.assertEqual(whole['missing'], [])
+        self.assertIn('LUFS', whole['scope'])
+        s['kick'].set(gain_db=-2)
+        for m in s.status()['missing']:  # An agent only has to run what the report says.
             eval(m['fix'], dict(s=s, i=0))
         self.assertEqual(s.status()['status'], 'complete')
         # The same evidence counts in a later process.
@@ -226,6 +231,7 @@ class Status(Case):
     def test_clipped_file_is_a_draft_and_the_fix_works(self):
         s = self.song()
         s['kick'].set(gain_db=20)
+        s.master.set(clip=False)
         report = s.export('loud.wav', bars=1)
         self.assertEqual(report['status'], 'draft')
         fix = next(m['fix'] for m in report['missing'] if 'clips at +' in m['what'])
@@ -295,7 +301,7 @@ class Trials(Case):
     def test_an_export_keeps_the_earlier_file_and_leaves_other_takes_alone(self):
         s = self.song()
         first = s.export('take.wav')
-        self.assertEqual(first['status'], 'draft')
+        self.assertEqual(first['status'], 'complete')
         data = Path('take.wav').read_bytes()
         s['kick'].set(gain_db=-4)
         s.scope()
@@ -351,6 +357,7 @@ class Trials(Case):
 
     def test_the_mix_has_a_level_and_isolation_is_not_a_new_sound(self):
         s = self.song()
+        s.master.set(clip=False)
         before = s.render(8)
         s.save()
         s.master.set(gain_db=-6)

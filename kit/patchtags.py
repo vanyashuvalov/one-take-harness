@@ -62,18 +62,21 @@ def build():
     return len(rows)
 
 
+_TRAITS=(('rise_ms',20,110,('immediate','rounded','swelling')),
+         ('held_pct',30,65,('decaying','fading','sustained')),
+         ('tail_ms',100,700,('tight','lingering','trailing')),
+         ('centroid_hz',320,900,('dark','midrange','bright')),
+         ('correlation',.6,.96,('wide','stereo','narrow')),
+         ('top3_pct',48,80,('dense','balanced-peaks','focused')),
+         ('change',.16,.59,('steady','shifting','animated')))
+TAGS=[t for *_,labels in _TRAITS for t in labels]+['register-sensitive']
+
+
 def describe(notes):
     # Broad traits are retrieval hints. Keep register disagreement visible and
     # avoid inferring instruments, genres or production techniques from spectra.
     tags=[]
-    for key,low,high,labels in [
-        ('rise_ms',20,110,('immediate','rounded','swelling')),
-        ('held_pct',30,65,('decaying','fading','sustained')),
-        ('tail_ms',100,700,('tight','lingering','trailing')),
-        ('centroid_hz',320,900,('dark','midrange','bright')),
-        ('correlation',.6,.96,('wide','stereo','narrow')),
-        ('top3_pct',48,80,('dense','balanced-peaks','focused')),
-        ('change',.16,.59,('steady','shifting','animated'))]:
+    for key,low,high,labels in _TRAITS:
         values=[m[key] for m in notes.values() if m and m[key] is not None]
         if not values:
             continue
@@ -85,31 +88,9 @@ def describe(notes):
     return list(dict.fromkeys(tags))
 
 
-# Map production vocabulary to broad evidence, not to curated preset names.
-ALIASES={
-    'immediate':'fast sharp snappy punchy instant',
-    'swelling':'slow swell fadein blooming gradual softattack',
-    'rounded':'round gentle',
-    'decaying':'pluck plucky percussive staccato',
-    'sustained':'sustain held holding continuous',
-    'tight':'short abrupt',
-    'trailing':'long spacious wash washed lingeringtail washy',
-    'bright':'brilliant sparkling sparkly shiny treble',
-    'dark':'warm muted mellow soft subdued deep',
-    'dense':'rich thick complex',
-    'focused':'pure simple clear thin',
-    'wide':'broad spread expansive',
-    'narrow':'centered',
-    'steady':'stable still static',
-    'animated':'moving motion evolving restless lively',
-}
-
-
-def terms(query):
-    text=re.sub(r'\b(soft|slow) attack\b','swelling',query.lower())
-    text=re.sub(r'\b(quick|fast) attack\b','immediate',text)
-    words=set(re.findall('[a-z0-9]+',text))-{'attack','tail','release','with','a','and','the'}
-    return {next((k for k,v in ALIASES.items() if w in v.split()),w) for w in words}
+def words(text):
+    """The literal words of a name or a question. Only a plural s is ignored. Meaning is the reader's job."""
+    return {w.removesuffix('s') for w in re.findall('[a-z]+|[0-9]+',text.lower())}
 
 
 def catalog(folder):

@@ -51,6 +51,8 @@ class MissingEffect:
 def _num(x):
     if x is None or isinstance(x, (str, bool)):
         return x
+    if isinstance(x, (list, tuple)):
+        return [_num(v) for v in x]
     x = float(x)
     return int(x) if x == int(x) else x
 
@@ -74,9 +76,15 @@ def source_state(box, source, part):
                     macros=[_num(v) for v in source.values], tune=source.tune)
     recipe = getattr(source, 'recipe', None)
     if isinstance(recipe, dict):
+        from loops import Loop
         path = getattr(source, 'sample_path', None)
-        path = box.add(source.samples, name=part+'.wav', action='generated') if path is None else box.path(path)
-        return dict(_recording(box, path), voice=recipe)
+        if path is None:
+            path = box.add(source.samples, name=part+'.wav', action='generated')
+            from incoming import introduce
+            introduce(box, path.stem, part)  # A voice made from an array gets its file, and card, only here.
+        else:
+            path = box.path(path)
+        return dict(_recording(box, path), **{'loop' if isinstance(source, Loop) else 'voice': recipe})
     return dict(custom=getattr(source, '__name__', type(source).__name__))
 
 
@@ -105,6 +113,9 @@ def load_source(box, state):
         path = box.path(state['sound'])
     except (KeyError, OSError):
         raise ValueError(f"{state['name']} is not in this project's .soundbox. Restore that folder with song.json") from None
+    if 'loop' in state:
+        from loops import Loop
+        return Loop(path, **state['loop'])
     if 'voice' in state:
         from studio import voice
         return voice(path, **state['voice'])
@@ -147,9 +158,9 @@ def load_effect(state):
         import pedalboard
         from desk import chain
         return chain(*(getattr(pedalboard, name)(**values) for name, values in value))
-    if kind in ('lowpass', 'highpass', 'saturate', 'reverb', 'delay'):
-        import effects
-        return getattr(effects, kind)(**value)
+    import effects
+    if kind in effects.READY:
+        return effects.load(kind, value)
     return MissingEffect(state)
 
 
@@ -234,7 +245,8 @@ def state(s):
     data = dict(bpm=_num(s.song.bpm), key=s.song.key, beats_per_bar=_num(s.song.beats_per_bar),
                 order=[n for n in dict.fromkeys(e.part for e in s.song.events) if n not in s.removed],
                 master=dict(effects=_effects(s.master), fade_seconds=_num(s.master.fade_seconds),
-                            **({'gain_db': _num(s.master.gain_db)} if s.master.gain_db else {})),
+                            **({'gain_db': _num(s.master.gain_db)} if s.master.gain_db else {}),
+                            **({'clip': True} if s.master.clip else {})),
                 parts={name: part_state(s, name) for name in s.strips}, loose=lanes)
     return json.loads(json.dumps(data, allow_nan=False))
 
@@ -292,6 +304,7 @@ def _put_shared(s, field, value):
         _set_effects(s.master, value['effects'])
         s.master.fade_seconds = value['fade_seconds']
         s.master.gain_db = value.get('gain_db', 0)
+        s.master.clip = value.get('clip', False)  # Songs from 1.2 and earlier keep their sound.
     elif field == 'loose':
         s.song.events = [e for e in s.song.events if e.part in s.strips or e.part in s.removed]
         for name, lane in value.items():
@@ -844,11 +857,13 @@ class Project:
         parts = set(self._assigned(self.strips))
         seen, scoped, spans, run = set(), False, [], None
         with self._box._db() as db:
-            for op, text in db.execute("""SELECT op,details FROM log WHERE status='ok' AND op IN
+            for op, text in db.execute("""SELECT op,details FROM log WHERE op='summary.stderr' OR status='ok' AND op IN
                     ('scope.page','song.scope','managed.begin','managed.research') ORDER BY seq"""):
                 row = json.loads(text)
                 if op == 'scope.page':
                     seen.update(row['ids'])
+                elif op == 'summary.stderr':
+                    seen.add(row['id'])  # The card was printed when the sound arrived.
                 elif op == 'song.scope':
                     scoped = True
                     if row['state'] == mark and parts <= set(row['parts']) and 'end' in row:
@@ -894,8 +909,11 @@ class Project:
         lines = [f"{number} | "
                  f'{self.song.bpm:g} BPM | {self.song.key or "no key"} | {bars} bars (0..{bars-1}, the first is bar 0), {self.song.beats_per_bar:g} beats each',
                  self.arrangement(bar=0, bars=bars)]
-        if self.master.gain_db:
-            lines.append(f'mix | master: {self.master.gain_db:+g} dB')
+        master = [f'{self.master.gain_db:+g} dB'] if self.master.gain_db else []
+        master += [k+(' (off)' if k in self.master.bypass else '') for k in self.master.effects]
+        master += ['soft clipper'] if self.master.clip else []
+        if master:
+            lines.append(f"mix | master: {', '.join(master)}")
         for name, strip in self.strips.items():
             more = [f'{strip.gain_db:+g} dB'] if strip.gain_db else []
             more += [f'pan {strip.pan:+g}'] if strip.pan else []
@@ -952,6 +970,24 @@ class Project:
         os.replace(path, old)
         say(f'The earlier {path.name} is now {old}')
 
+    def _clipping(self, start=0):
+        """Where and how hard the soft clipper worked in the last render, which began at beat 0."""
+        loss = self.master.loss.copy()
+        beats = np.arange(len(loss))*.1*self.bpm/60
+        loss[beats < start-.05] = 0
+        top = loss.max(initial=0)
+        if top < .5:
+            return ''
+        bars = (beats/self.beats_per_bar).astype(int)  # Counted from 0, like everywhere.
+        worst = sorted({int(b) for b in bars[loss > top*.8]})
+        text = f"master: the soft clipper takes up to {top:.1f} dB off the peaks, {np.mean(loss[loss.nonzero()[0][0]:] > .5):.0%} of the time, most in bar "
+        text += ', '.join(map(str, worst[:6]))+(' and more' if len(worst) > 6 else '')
+        text += ' (from 0)'
+        if top >= 3:
+            text += (f'. That adds crunch. If it is not wanted: s.master.set(gain_db={self.master.gain_db-np.ceil(top-1):g}) '
+                     'or lower the loudest part')
+        return text
+
     def _delivered(self, report, bars):
         """Every export keeps the exact arrangement that made it."""
         result = self.status()
@@ -959,6 +995,8 @@ class Project:
             result['missing'].append(dict(what=f"The file clips at {report['peak_dbfs']:+g} dBFS",
                                           fix=f"s.master.set(gain_db={self.master.gain_db-np.ceil(report['peak_dbfs']+1):g}) or lower the loud parts, then export again"))
             result['status'] = 'draft'
+        if self.master.loss.max(initial=0) >= 3:
+            result['notes'].append(self._clipping())
         if bars < self.bars:
             result['missing'].append(dict(what=f'The file holds {bars:g} of {self.bars} bars',
                                           fix=f's.export(new_name) without bars= for the whole song'))
@@ -967,6 +1005,9 @@ class Project:
         self._box.event('song.take', id=_digest(report['path']), take=result['status'])
         saved = self._save_variant(take) if self._branched else self._save(take=take)
         report.update(revision=saved['revision'], **result)
+        if result['status'] == 'complete' and self._variant is None:
+            report['next'] = ('Offer the listener the sequencer to change notes and sounds by hand: .venv/bin/python kit/ui.py '
+                              'prints its link. When they like something, call s.keep(part, said=their words)')
         return report
 
 

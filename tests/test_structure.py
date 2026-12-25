@@ -279,7 +279,94 @@ class Variants(Case):
         self.assertIn('lead: echo', text.getvalue())
 
 
+class Hits(Case):
+    def test_shorten_ends_a_hit_and_the_tail_comes_back(self):
+        import soundfile as sf
+        s = self.song()
+        long = np.zeros((44100, 2), np.float32)
+        long[2000:] = .5
+        s.add('ring', long, align=True)
+        s.bar(0).hits('ring', [0])
+        before = s.render(4, solo='ring')
+        s.shorten('ring', 300)
+        after = s.render(4, solo='ring')
+        self.assertGreater(abs(after[:4000]).max(), .4)
+        np.testing.assert_allclose(after[:6000], before[:6000], atol=1e-4)
+        self.assertEqual(abs(after[round(.301*44100):]).max(), 0)
+        s.undo_swap('ring')
+        np.testing.assert_array_equal(s.render(4, solo='ring'), before)
+        with self.assertRaisesRegex(ValueError, 'already ends'):
+            s.shorten('ring', 5000)
+        with self.assertRaisesRegex(ValueError, 'shorten the notes'):
+            s.shorten('lead', 300)
+
+    def test_one_unsuitable_sound_leaves_the_others_in_an_audition(self):
+        from support import tone
+        s = self.song()
+        def poly(*a):
+            return tone(*a)
+        poly.modes = ('poly',)
+        s.add('low', lambda *a: tone(*a), mode='mono')
+        s.bar(0).phrase('low', [(0, 48, 1), (1, 50, 1)])
+        trial = s.audition('low', within={'synth': poly, 'good': lambda *a: .5*tone(*a)}, bar=0)
+        self.assertEqual(list(trial['starts_s']), ['current', 'good'])
+        self.assertIn('poly only', trial['errors']['synth'])
+        with self.assertRaisesRegex(ValueError, 'None of the alternatives'):
+            s.audition('low', within={'synth': poly}, bar=0)
+
+    def test_scope_names_a_lost_bass_and_a_silent_filter_move(self):
+        s = Session(120)
+        def sine(hz, seconds, sr):
+            x = .5*np.sin(2*np.pi*hz*np.arange(round(seconds*sr))/sr)
+            return np.column_stack([x, x]).astype('float32')
+        s.add('sub', sine)
+        s.bar(0).phrase('sub', [(0, 'E1', 4), (4, 'E1', 4)])
+        s.bar(1).automate('sub', 'lowpass', [(0, 20000), (3, 2000)])
+        text = s.scope()['summary']
+        self.assertIn('small speakers lose this part', text)
+        self.assertIn('lowpass move is hardly audible', text)
+        s['sub'].automate('lowpass', None)
+        s.bar(1).automate('sub', 'lowpass', [(0, 20000), (1, 20)])
+        self.assertNotIn('hardly audible', s.scope()['summary'])
+
+    def test_scope_names_a_bass_that_is_too_quiet(self):
+        s = Session(120)
+        s.add('sub', lambda hz, seconds, sr: (.3*np.sin(2*np.pi*hz*np.arange(round(seconds*sr))/sr)).astype('float32')).set(gain_db=-24)
+        s.add('lead', lambda hz, seconds, sr: (.3*np.sin(2*np.pi*hz*np.arange(round(seconds*sr))/sr)).astype('float32'))
+        s.bar(0).phrase('sub', [(0, 'E1', 4)]).phrase('lead', [(0, 'A4', 4)])
+        text = s.scope()['summary']
+        self.assertIn('quieter than lead', text)
+        self.assertIn('sub', s.scope(['sub', 'lead'])['summary'])
+        with self.assertRaisesRegex(ValueError, 'phrase writes its rows once'):
+            s.bar(1).phrase('sub', [(0, 'E1', 4)], bars=2)
+
+    def test_a_card_printed_on_arrival_counts_as_shown(self):
+        import contextlib, io
+        s = self.song()
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said):
+            s.add('new', hit(420))
+        self.assertRegex(said.getvalue(), r'tail \d+ ms')
+        s.bar(0).hits('new', [0])
+        self.assertFalse([m for m in s.status()['missing'] if m['what'].startswith('new')])
+
+
 class Guide(Case):
+    def test_links_between_the_guides_lead_somewhere(self):
+        import re
+        def anchors(path):
+            heads = re.findall(r'^#+ (.+)$', path.read_text(), re.M)
+            return {re.sub(r'[^\w\- ]', '', h.strip().lower()).replace(' ', '-') for h in heads}
+        for page in [*ROOT.glob('*.md'), *(ROOT/'kit').rglob('*.md')]:
+            for link in re.findall(r'\]\(([^)\s]+)\)', page.read_text()):
+                if '://' in link or link.startswith('mailto:'):
+                    continue
+                name, _, anchor = link.partition('#')
+                target = (page.parent/name).resolve() if name else page
+                self.assertTrue(target.exists(), f'{page.name}: {link}')
+                if anchor and target.suffix == '.md':
+                    self.assertIn(anchor, anchors(target), f'{page.name}: {link}')
+
     def test_the_short_guide_is_one_text_and_its_calls_work(self):
         guide = (ROOT/'AGENTS.md').read_text()
         guide = guide[guide.index('## Tool guide'):]

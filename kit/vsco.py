@@ -19,6 +19,7 @@ import soundfile as sf
 
 from instruments import remember
 from multisample import Bank
+from patchtags import words
 from score import key
 from soundbox import active
 
@@ -187,7 +188,7 @@ def _patches():
             continue
         patch = name[:-4]
         terms = set(_title(patch).lower().split())
-        result[patch] = terms.union(*(groups.get(w, set()) for w in terms))
+        result[patch] = words(' '.join(terms.union(*(groups.get(w, set()) for w in terms))))
     return result
 
 
@@ -218,6 +219,11 @@ def _hit(patch, velocity, take):
                'VSCO', 'CC0', PAGE+patch+'.sfz')
 
 
+def names():
+    """Instruments and articulations, as the library spells them."""
+    return sorted({_title(p) for p in _patches()})
+
+
 def search(query, *, keys, limit=4):
     """Find relevant articulations and velocity layers without requesting audio."""
     notes = _keys(keys)
@@ -228,18 +234,14 @@ def search(query, *, keys, limit=4):
                 'loud':112, 'hard':112, 'forte':112, 'ff':120}
     velocity = next((v for w,v in dynamics.items() if w in terms), 64)
     take = 2 if 'rr2' in terms else 1
-    aliases = {'stac':'staccato','stab':'staccato','short':'staccato','sus':'sustain',
-               'sustained':'sustain','long':'sustain','section':'ensemble','string':'strings',
-               'pizz':'pizzicato','plucked':'pizzicato','muted':'mute','vib':'vibrato',
-               'violins':'violin','horns':'horn','bass':'contrabass'}
-    words = {aliases.get(w,w) for w in terms}
+    asked = words(query)
     # Match the instrument before the articulation. An ensemble of strings must not
     # satisfy a brass section request simply because both names contain 'section'.
-    qualifiers = set('solo ensemble sustain vibrato staccato pizzicato tremolo spiccato mute '
-                     'quiet loud expressive straight harmon nonvibrato'.split())
-    instruments = words - qualifiers
-    ranked = {p: (len(tags & instruments), len(tags & words)) for p,tags in _patches().items()
-              if tags & (instruments or words)}
+    qualifiers = words('solo ensemble sustain vibrato staccato pizzicato tremolo spiccato mute '
+                     'quiet loud expressive straight harmon nonvibrato')
+    instruments = asked - qualifiers
+    ranked = {p: (len(tags & instruments), len(tags & asked)) for p,tags in _patches().items()
+              if tags & (instruments or asked)}
     if not ranked:
         return []
     best = max(ranked.values())
@@ -247,7 +249,7 @@ def search(query, *, keys, limit=4):
     seen, patches, extra = set(), [], []
     for name, rank in sorted(ranked.items()):
         if rank == best:
-            family = frozenset(_title(name).lower().split()) - qualifiers
+            family = frozenset(words(_title(name)) - qualifiers)
             (extra if family in seen else patches).append(name)
             seen.add(family)
     patches = (patches+extra)[:max(4,limit)]

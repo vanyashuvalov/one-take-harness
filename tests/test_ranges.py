@@ -218,6 +218,9 @@ class Rules(Case):
         np.testing.assert_array_equal(x[b:], before[b:])
         self.assertFalse(np.array_equal(x[a:b], before[a:b]))
         s.add('bass', tone, mode='legato', glide_ms=20)
+        s['bass'].set(mode='mono')
+        self.assertEqual(s['bass'].glide_ms, 0)
+        s['bass'].set(mode='legato', glide_ms=20)
         s.bar(1).phrase('bass', [(0, 40, 4), (4, 43, 4)])
         s.swap('bass', lambda *v: tone(*v)*.1, bar=2, bars=1)
         y = self.lane(s, 'bass')
@@ -261,7 +264,7 @@ class Automation(Case):
         s.add('dc', np.ones(SR*8, np.float32))
         s.bar(0).hit('dc', 0)
         s['dc'].automate('gain_db', [(4, 0), (8, -20)]).automate('gain_db', [(12, 6)])
-        x = s.render(16)[:, 0]
+        x = s.render(16, master=False)[:, 0]
         f = s.song.frames
         self.assertAlmostEqual(20*np.log10(x[f(6)]), -10, delta=.01)
         self.assertAlmostEqual(20*np.log10(x[f(12)-1]), -20, delta=.01)

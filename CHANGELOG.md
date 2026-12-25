@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.2.1 · 2026-12-25
+
+- **Shorter guides.** The Sound Box guide is a quarter of its former length, Session and Rack are shorter too, with one way to do each thing. Storage details, card reading and blind comparison moved to `kit/SOUND_STORE.md`.
+- **Short path for small tasks:** no sketchbook, one reference recording instead of three and no lessons.
+- **Shorter hits.** `s.shorten("kick", 300)` ends a hit sooner with a soft fade.
+- **Loops.** `loop(path, bars=2)` plays a recorded loop or break in the song tempo. Rows choose the place in the recording, so repeating and chopping are ordinary notes.
+- **Scope speaks up.** It says when a bass will vanish on small speakers and when a filter move cannot be heard.
+- **One call to finish.** `s.export` runs the whole-song Scope itself if it is out of date and returns the table.
+- **Fewer false drafts.** A sound whose card was printed when it was added no longer needs to be opened again before export.
+- A search without a match points to publisher packs of recordings and loops. `p.pick` takes the end of a file path.
+- A preset that plays a whole chord from one key says so when it is added.
+- An audition skips a sound that cannot play the part and says why, instead of stopping.
+- Sound search matches the words of names, categories and measured tags, with no synonyms. `box.words()` lists the words that exist, and a search names the ones it did not find.
+- **Soft clipper on the master.** New songs end with the clipper from One Take Composer. Loud peaks bend instead of breaking up, quiet sound is untouched. `s.master.set(clip=False)` removes it. Songs you already have keep their sound.
+- **Ready effects.** `eq`, `compress`, `limit`, `tape`, `chorus`, `phaser`, `crush` and `width` join `reverb`, `delay`, `saturate` and the filters. All of them are saved with the song.
+- **Cleaner saturation.** `saturate` holds the level and no longer folds high harmonics back into the sound.
+- **Loudness in every report.** Export and Scope show LUFS, and Scope shows how each part spreads over the frequency bands.
+- **True pitch of low samples.** Cards measured bass notes 20 Hz coarsely. Now they give the exact frequency and the note of a steady 808.
+- Export and Scope say how much the clipper takes and where. An effect that cannot be saved is reported when it is added.
+
 ## 1.2.0 · 2026-12-24
 
 Songs now stay editable from one session to the next, and there is a sequencer where you can change them yourself.
