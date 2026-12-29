@@ -196,14 +196,48 @@ class Bar(Arranger):
         return self
 
 
+def _require_reference_ready(box):
+    """Block creating a brand-new Session until reference pool/choose (or prepare) has completed."""
+    import json
+    if os.environ.get('ONETAKE_SKIP_REF_GATE') == '1':
+        return
+    root = box.root if box is not None else Path.cwd()
+    if (root / 'song.json').is_file():
+        return
+    ready_file = root / '.study' / 'reference_ready.json'
+    if ready_file.is_file():
+        try:
+            meta = json.loads(ready_file.read_text())
+            report_rel = meta.get('report') or ''
+            report_path = (root / report_rel) if not Path(report_rel).is_absolute() else Path(report_rel)
+            total = int(meta.get('recordings_analyzed', 0)) + int(meta.get('lessons_analyzed', 0))
+            if total > 0 and report_path.is_file():
+                return
+        except (OSError, ValueError, TypeError):
+            pass
+    if (root / '.study' / 'pool.json').is_file():
+        raise RuntimeError(
+            'Reference study is required before creating a new Session. '
+            'Run: .venv/bin/python kit/refs.py choose --recordings R01,R02 --lessons L01 '
+            '(or --skip if unable to choose).'
+        )
+    raise RuntimeError(
+        'Reference study is required before creating a new Session. '
+        'Run: .venv/bin/python kit/refs.py pool "<brief>" first, '
+        'then choose IDs (or --skip).'
+    )
+
+
 class Session(Project, Structure, PatternEditor, Rack):
-    def __init__(self,bpm,*,key=None,beats_per_bar=4,box=None):
+    def __init__(self,bpm,*,key=None,beats_per_bar=4,box=None,_opening=False):
         from uuid import uuid4
         super().__init__(Song(bpm,key=key,beats_per_bar=beats_per_bar))
         self._session = uuid4().hex
         self._swaps = {}
         self._start_project()
         self._box = active() if box is None else box
+        if not _opening:
+            _require_reference_ready(self._box)
         if self._box is not None:
             self._box.event('session.open', session=self._session)
             self._box.start()

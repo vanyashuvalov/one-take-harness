@@ -221,7 +221,8 @@ def prepare(box, brief, *, recordings=3, lessons=2, seconds=60, start=0, lesson_
             ch = ' '.join((row.get('artist') or row.get('context') or '').casefold().split())
             if distinct_channels and ch and ch in channels:
                 continue
-            lead = dict(row, credit=row.get('artist') or row.get('context') or '')
+            base = row.get('raw') if isinstance(row.get('raw'), dict) else dict(row, duration=row.get('duration_s'))
+            lead = dict(base, kind=base.get('kind') or role, provider=base.get('provider') or 'YouTube', credit=base.get('artist') or base.get('context') or '')
             out_dir = bundle_dir / f"{role}-{hashlib.sha256(src.encode()).hexdigest()[:10]}"
             try:
                 if (out_dir / resolver.NAME).is_file():
@@ -252,8 +253,275 @@ def prepare(box, brief, *, recordings=3, lessons=2, seconds=60, start=0, lesson_
     if len(staged_les) < lessons:
         gaps.append(f"Lessons prepared: {len(staged_les)}/{lessons} (candidates checked: {len(les_cands)})")
 
-    return build(box, [*staged_rec, *staged_les], lessons=staged_les,
-                 start=start, seconds=seconds, gaps=gaps)
+    packet = build(box, [*staged_rec, *staged_les], lessons=staged_les,
+                   start=start, seconds=seconds, gaps=gaps)
+    _write_ready_manifest(box.box.root, brief=text, selection_mode='auto_prepare',
+                          selected_ids=[*staged_rec, *staged_les], packet=packet,
+                          recordings_analyzed=len(staged_rec), lessons_analyzed=len(staged_les))
+    return packet
+
+
+def _downloadable_candidate(row):
+    from reference import commons, download
+    src = row.get('source', '')
+    return bool(download.YOUTUBE.fullmatch(src) or src.startswith(commons.BASE))
+
+
+def _fmt_dur(seconds):
+    if seconds is None:
+        return '??:??'
+    try:
+        total = max(0, int(round(float(seconds))))
+    except (TypeError, ValueError):
+        return '??:??'
+    m, s = divmod(total, 60)
+    return f'{m}:{s:02d}'
+
+
+def _write_ready_manifest(root, *, brief, selection_mode, selected_ids, packet,
+                          recordings_analyzed, lessons_analyzed):
+    root = Path(root)
+    study_dir = root / '.study'
+    study_dir.mkdir(exist_ok=True)
+    report_path = Path(packet['report']).resolve()
+    try:
+        report_rel = str(report_path.relative_to(root.resolve()))
+    except ValueError:
+        report_rel = str(report_path)
+    manifest = {
+        'brief': brief,
+        'selection_mode': selection_mode,
+        'selected_ids': list(selected_ids),
+        'report': report_rel,
+        'recordings_analyzed': int(recordings_analyzed),
+        'lessons_analyzed': int(lessons_analyzed),
+    }
+    out = study_dir / 'reference_ready.json'
+    out.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
+    return manifest
+
+
+def pool(box, brief, *, limit=24, lesson_query=None):
+    """Search recordings and lessons, store private pool.json, and return a blind candidate list."""
+    text = ' '.join(str(brief).split())
+    if not text:
+        raise ValueError('Provide a brief for pool')
+    box.begin()
+
+    rec_res = box.find(text, lesson=False, limit=limit)
+    lesson_q = lesson_query or (text if re.search(r'\b(?:tutorial|lesson|how to)\b', text, re.I) else text + ' tutorial')
+    les_res = box.find(lesson_q, lesson=True, limit=limit)
+
+    def _is_rec(row):
+        if not _downloadable_candidate(row):
+            return False
+        t = (row.get('title') or '').lower()
+        return not re.search(r'\b(?:reaction|interview|acapella|concert|live)\b', t)
+
+    def _is_les(row):
+        if not _downloadable_candidate(row):
+            return False
+        t = (row.get('title') or '').lower()
+        return not re.search(r'\b(?:reaction|type beat)\b', t)
+
+    rec_cands = [r for r in rec_res['candidates'] if _is_rec(r)]
+    les_cands = [r for r in les_res['candidates'] if _is_les(r)]
+
+    box.chapter_hints(les_cands[:8])
+
+    recordings = []
+    seen = set()
+    for row in rec_cands:
+        src = row.get('source', '')
+        if src in seen:
+            continue
+        seen.add(src)
+        rid = f'R{len(recordings) + 1:02d}'
+        recordings.append({
+            'id': rid,
+            'title': (row.get('title') or '').strip(),
+            'duration_s': row.get('duration_s') or row.get('duration'),
+            'source': src,
+            'kind': 'recording',
+            'provider': row.get('provider') or 'YouTube',
+            'artist': row.get('artist') or row.get('context') or '',
+            'context': row.get('context') or '',
+            'raw': row,
+        })
+
+    lessons = []
+    for row in les_cands:
+        src = row.get('source', '')
+        if src in seen:
+            continue
+        seen.add(src)
+        lid = f'L{len(lessons) + 1:02d}'
+        chapters = row.get('public_chapters') or []
+        lessons.append({
+            'id': lid,
+            'title': (row.get('title') or '').strip(),
+            'duration_s': row.get('duration_s') or row.get('duration'),
+            'chapters': len(chapters),
+            'source': src,
+            'kind': 'lesson',
+            'provider': row.get('provider') or 'YouTube',
+            'artist': row.get('artist') or row.get('context') or '',
+            'context': row.get('context') or '',
+            'raw': row,
+        })
+
+    root = box.box.root / '.study'
+    if root.is_symlink():
+        raise ValueError('Reference storage must be project-local')
+    root.mkdir(exist_ok=True)
+    pool_data = {'brief': text, 'recordings': recordings, 'lessons': lessons}
+    (root / 'pool.json').write_text(json.dumps(pool_data, ensure_ascii=False, indent=2) + '\n')
+    return pool_data
+
+
+def format_blind_pool(pool_data):
+    """Render opaque IDs, titles, durations and chapter counts with zero URLs or metadata leaks."""
+    lines = [
+        f"POOL ready for: {pool_data['brief']}",
+        'Choose recordings and lessons by ID:',
+        '',
+        'Recordings:',
+    ]
+    for r in pool_data['recordings']:
+        lines.append(f"{r['id']} | {r['title']} | {_fmt_dur(r.get('duration_s'))}")
+    if not pool_data['recordings']:
+        lines.append('(none found)')
+    lines += ['', 'Lessons:']
+    for r in pool_data['lessons']:
+        ch = f" | {r.get('chapters', 0)} ch" if r.get('chapters') else ''
+        lines.append(f"{r['id']} | {r['title']} | {_fmt_dur(r.get('duration_s'))}{ch}")
+    if not pool_data['lessons']:
+        lines.append('(none found)')
+    lines += [
+        '',
+        'Next: .venv/bin/python kit/refs.py choose --recordings R01,R02 --lessons L01',
+        'Fallback (only if unable to choose): .venv/bin/python kit/refs.py choose --skip',
+    ]
+    return '\n'.join(lines)
+
+
+def _split_ids(values):
+    out = []
+    for v in values or ():
+        for part in str(v).split(','):
+            part = part.strip().upper()
+            if part and part not in out:
+                out.append(part)
+    return out
+
+
+def choose(box, *, recordings=(), lessons=(), skip=False,
+           target_recordings=2, target_lessons=1, seconds=60, start=0):
+    """Download and analyze chosen opaque IDs (or auto-fallback on --skip) and write reference_ready.json."""
+    from tempfile import TemporaryDirectory
+    from reference import commons, download, resolver
+    from reference.review import build
+
+    root = box.box.root / '.study'
+    pool_file = root / 'pool.json'
+    if not pool_file.is_file():
+        raise ValueError('No candidate pool yet. Run .venv/bin/python kit/refs.py pool "<brief>" first')
+    pool_data = json.loads(pool_file.read_text())
+    rec_map = {r['id']: r for r in pool_data.get('recordings', [])}
+    les_map = {r['id']: r for r in pool_data.get('lessons', [])}
+
+    if skip:
+        selection_mode = 'fallback_skip'
+        chosen_rec = [r for r in pool_data.get('recordings', [])][:max(0, target_recordings)]
+        les_sorted = sorted(pool_data.get('lessons', []), key=lambda r: (0 if r.get('chapters') else 1))
+        chosen_les = les_sorted[:max(0, target_lessons)]
+    else:
+        rec_ids = _split_ids(recordings)
+        les_ids = _split_ids(lessons)
+        if not rec_ids and not les_ids:
+            raise ValueError('Pass --recordings R01,R02 and/or --lessons L01, or --skip to let the harness pick')
+        bad = [x for x in rec_ids if x not in rec_map] + [x for x in les_ids if x not in les_map]
+        if bad:
+            raise ValueError(f"Unknown pool ID(s): {', '.join(bad)}. Use exact IDs from refs.py pool")
+        selection_mode = 'agent'
+        chosen_rec = [rec_map[x] for x in rec_ids]
+        chosen_les = [les_map[x] for x in les_ids]
+
+    rec_queue = [*chosen_rec, *[r for r in pool_data.get('recordings', []) if r not in chosen_rec]]
+    les_queue = [*chosen_les, *[r for r in pool_data.get('lessons', []) if r not in chosen_les]]
+    need_rec = len(chosen_rec)
+    need_les = len(chosen_les)
+
+    bundle_dir = root / 'prepared'
+    bundle_dir.mkdir(parents=True, exist_ok=True)
+    gaps = []
+    seen_sources = set()
+
+    def _fetch(queue, target, role):
+        picked = []
+        picked_ids = []
+        for row in queue:
+            if len(picked) >= target:
+                break
+            src = row.get('source', '')
+            if src in seen_sources:
+                continue
+            base = row.get('raw') if isinstance(row.get('raw'), dict) else dict(row, duration=row.get('duration_s'))
+            lead = dict(base, kind=base.get('kind') or role, provider=base.get('provider') or 'YouTube', credit=base.get('artist') or base.get('context') or '')
+            out_dir = bundle_dir / f"{role}-{hashlib.sha256(src.encode()).hexdigest()[:10]}"
+            try:
+                if (out_dir / resolver.NAME).is_file():
+                    item, _ = resolver.load(out_dir / resolver.NAME)
+                    manifest = out_dir / resolver.NAME
+                else:
+                    if out_dir.exists():
+                        import shutil
+                        shutil.rmtree(out_dir)
+                    with TemporaryDirectory(prefix='one-take-pick-', dir=root) as tmp:
+                        item = download.acquire(src, tmp, role, lead=lead)
+                        manifest = resolver.stage(item, out_dir)
+                rel = str(manifest.relative_to(box.box.root))
+                picked.append(rel)
+                picked_ids.append(row['id'])
+                seen_sources.add(src)
+                box.box.event('refs.staged', kind=role, sha256=item.sha256, seconds=item.available)
+            except (*commons.ERRORS, OverflowError, subprocess.TimeoutExpired) as exc:
+                gaps.append(f"{row['id']} ({role}) · {str(exc)[:100]}")
+        return picked, picked_ids
+
+    staged_rec, got_rec = _fetch(rec_queue, need_rec, 'recording')
+    staged_les, got_les = _fetch(les_queue, need_les, 'lesson')
+
+    if not staged_rec and not staged_les:
+        raise ValueError('Could not download any reference from the pool: ' + '; '.join(gaps[:4]))
+
+    packet = build(box, [*staged_rec, *staged_les], lessons=staged_les,
+                   start=start, seconds=seconds, gaps=gaps)
+    manifest = _write_ready_manifest(
+        box.box.root,
+        brief=pool_data['brief'],
+        selection_mode=selection_mode,
+        selected_ids=[*got_rec, *got_les],
+        packet=packet,
+        recordings_analyzed=len(staged_rec),
+        lessons_analyzed=len(staged_les),
+    )
+    return packet, manifest
+
+
+def format_digest(packet, manifest):
+    """Print a compact summary directly to stdout so key reference stats enter agent context."""
+    path = Path(packet['report'])
+    lines = [
+        f"REFERENCE READY ({manifest['selection_mode']}) | IDs: {', '.join(manifest['selected_ids'])}",
+        f"Report: {path}",
+        packet['header'],
+    ]
+    for chapter in packet['chapters']:
+        lines.append(chapter['text'])
+        for name in chapter['images']:
+            lines.append(f"Image: {path.parent / name}")
+    return '\n'.join(lines)
 
 
 def main():
@@ -273,6 +541,20 @@ def main():
     prep.add_argument('--start',type=float,default=0)
     prep.add_argument('--lesson-query',dest='lesson_query')
     prep.add_argument('--json',action='store_true')
+    pl=commands.add_parser('pool',help='Search recordings and lessons and print a blind ID list (no URLs)')
+    pl.add_argument('brief',help='Music brief or artist/style query')
+    pl.add_argument('--limit',type=int,default=24)
+    pl.add_argument('--lesson-query',dest='lesson_query')
+    pl.add_argument('--json',action='store_true')
+    ch=commands.add_parser('choose',help='Fetch and analyze selected pool IDs (or --skip for harness fallback)')
+    ch.add_argument('--recordings',action='append',default=[])
+    ch.add_argument('--lessons',action='append',default=[])
+    ch.add_argument('--skip',action='store_true',help='Let the harness pick from the pool automatically')
+    ch.add_argument('--target-recordings',type=int,default=2,dest='target_recordings')
+    ch.add_argument('--target-lessons',type=int,default=1,dest='target_lessons')
+    ch.add_argument('--seconds',type=float,default=60)
+    ch.add_argument('--start',type=float,default=0)
+    ch.add_argument('--json',action='store_true')
     find=commands.add_parser('find',help='Search recordings and/or a practical lesson topic')
     find.add_argument('query',nargs='?')
     find.add_argument('--lesson',metavar='TOPIC')
@@ -316,6 +598,25 @@ def main():
         print(json.dumps(result,ensure_ascii=False,indent=2))
         return
     box=ReferenceBox()
+    if a.action=='pool':
+        data=pool(box,a.brief,limit=a.limit,lesson_query=a.lesson_query)
+        if a.json:
+            blind={'brief':data['brief'],
+                   'recordings':[{'id':r['id'],'title':r['title'],'duration_s':r.get('duration_s')} for r in data['recordings']],
+                   'lessons':[{'id':r['id'],'title':r['title'],'duration_s':r.get('duration_s'),'chapters':r.get('chapters',0)} for r in data['lessons']]}
+            print(json.dumps(blind,ensure_ascii=False,indent=2))
+        else:
+            print(format_blind_pool(data))
+        return 0
+    if a.action=='choose':
+        packet,manifest=choose(box,recordings=a.recordings,lessons=a.lessons,skip=a.skip,
+                               target_recordings=a.target_recordings,target_lessons=a.target_lessons,
+                               seconds=a.seconds,start=a.start)
+        if a.json:
+            print(json.dumps({'manifest':manifest,'packet':packet},ensure_ascii=False))
+        else:
+            print(format_digest(packet,manifest))
+        return 0
     if a.action=='prepare':
         packet=prepare(box,a.brief,recordings=a.recordings,lessons=a.lessons,
                        seconds=a.seconds,start=a.start,lesson_query=a.lesson_query)
@@ -367,8 +668,8 @@ def main():
         if not a.query and not a.lesson:p.error('Provide a search or --lesson TOPIC')
         if a.short and not a.new:p.error('Use --short with --new')
         if a.new:box.begin(short=a.short)
-        with ThreadPoolExecutor(2) as pool:
-            jobs=[pool.submit(box.find,q,lesson=lesson,local=a.local,limit=a.limit)
+        with ThreadPoolExecutor(2) as executor:
+            jobs=[executor.submit(box.find,q,lesson=lesson,local=a.local,limit=a.limit)
                   for lesson,q in [(False,a.query),(True,a.lesson)] if q]
             for job in jobs:
                 result=job.result()

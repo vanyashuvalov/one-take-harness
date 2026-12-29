@@ -478,7 +478,7 @@ class Project:
         box.quiet = True
         head = Store(box.root).read()
         data = head if revision is None else Store(box.root).read(revision)
-        s = cls(data['bpm'], key=data['key'], beats_per_bar=data['beats_per_bar'], box=box)
+        s = cls(data['bpm'], key=data['key'], beats_per_bar=data['beats_per_bar'], box=box, _opening=True)
         s._by = by
         import incoming
         with incoming.silent():  # The sounds were measured when they first came in.
