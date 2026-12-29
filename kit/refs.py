@@ -521,6 +521,13 @@ def format_digest(packet, manifest):
         lines.append(chapter['text'])
         for name in chapter['images']:
             lines.append(f"Image: {path.parent / name}")
+    lines += [
+        '',
+        'Starter (no manual synth needed):',
+        '  from session import Session, Pattern, voice',
+        '  s = Session(148, key="F# minor"); box = s.box',
+        '  print(box.find("808", "kick", "clap", "hat"))',
+    ]
     return '\n'.join(lines)
 
 

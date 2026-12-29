@@ -759,6 +759,13 @@ class Session(Project, Structure, PatternEditor, Rack):
                 summary += f"\n{name}: {d['short_gates']} gates exceed available audio across the score. First: {d['first_short'][0]}"
         for text in self._remarks(rows,parts):
             summary += '\n'+text
+        if self._box is not None:
+            with self._box._db() as db:
+                used_lib = db.execute(
+                    "SELECT COUNT(*) FROM log WHERE status='ok' AND op IN ('discovery.pick','pack.pick')"
+                ).fetchone()[0]
+            if not used_lib and self.strips:
+                summary += '\nnote: no sample-search or pack sounds were used yet. Try box.find("808", "kick", "clap", "hat") or box.packs("...") if you want real hits/presets.'
         clipping = self._clipping(start)
         if clipping:
             summary += '\n'+clipping

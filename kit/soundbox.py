@@ -397,7 +397,9 @@ class SoundBox:
         return result
 
     def reference_checkpoint(self):
-        # One project can launch many short scripts. Avoid repeating the same prompt on every call.
+        # Skip repeated nagging once the real reference_ready.json gate has already passed.
+        if (self.root / '.study' / 'reference_ready.json').is_file():
+            return
         from reference.evidence import remind
         remind(self)
 
