@@ -19,7 +19,7 @@ from uuid import uuid4
 
 VERSION = 'box-1.7'
 AUDIO = {'.wav', '.wave', '.flac', '.aif', '.aiff', '.ogg', '.mp3', '.opus', '.m4a', '.caf'}
-SKIP = {'.git', '.venv', '__pycache__', 'node_modules', 'kit', 'deps', 'home', '.takes', '.soundbox', '.study'}
+SKIP = {'.git', '.venv', '__pycache__', 'node_modules', 'kit', 'deps', 'home', '.takes', '.soundbox', '.study', 'References'}
 ROOM = Path(__file__).resolve().parents[1]
 RUN = uuid4().hex
 # Keep encoded chunks below common 1 MiB shell output caps and align base64 triplets.
@@ -396,9 +396,15 @@ class SoundBox:
         self.event('cards', 'returned', count=len(result), ids=[r['id'] for r in result])
         return result
 
+    def reference_checkpoint(self):
+        # One project can launch many short scripts. Avoid repeating the same prompt on every call.
+        from reference.evidence import remind
+        remind(self)
+
     def packs(self, *queries, indexes=None, limit=8):
         """Rank live publisher pages, or search a supplied public index."""
         import webpacks
+        self.reference_checkpoint()
         return webpacks.search(self, queries, indexes, limit)
 
     def pack_links(self, page):
@@ -414,6 +420,7 @@ class SoundBox:
     def find(self, *queries, keys=None, limit=12, allow_by=False, similar_to=None, max_seconds=12,
              sources=None, web=True):
         """Explore public phrases together. Supply keys for banks and Surge alongside one-shots."""
+        self.reference_checkpoint()
         from discovery import find
         return find(self, queries, keys=keys, limit=limit, allow_by=allow_by,
                     similar_to=similar_to, max_seconds=max_seconds, sources=sources, web=web)

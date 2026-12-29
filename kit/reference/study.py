@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 import re
 import secrets
+import sys
 import subprocess
 from urllib.parse import parse_qs, urlsplit
 
@@ -36,13 +37,23 @@ def identity(source):
     return ('tiktok:' if tiktok else 'youtube:')+code
 
 
-def prepare(source, start=0, seconds=60, tutorial=False, root=Path('.study'), *, overview=True, bpm=None):
+def prepare(source, start=0, seconds=60, tutorial=False, root=Path('.study'), *, overview=True, bpm=None, analysis_only=False):
     if not (0<=start<86400 and .25<=seconds<=60):
         raise ValueError('Choose a nonnegative offset and a window of 0.25 to 60 seconds')
     if bpm is not None and not 30<=bpm<=300:
         raise ValueError('Use a tempo of 30 to 300 BPM')
+    if root.is_symlink():
+        raise ValueError('Reference storage must be project-local')
     # A short explicit ID avoids per-session URL wrappers. Bare paths stay local.
     source=video.full(source)
+    staged=video.bundle(source)
+    if staged:
+        # Resolve once so the map, passage and receipt all use the same local sample clock.
+        item,metadata=staged
+        if tutorial!=(item.kind=='lesson'):
+            raise ValueError('Use the source role recorded in the reference packet')
+        source=str(item.path)
+        analysis_only=True
     label=identity(source)
     out=root/secrets.token_hex(6)
     out.mkdir(parents=True,mode=0o700)
@@ -51,7 +62,7 @@ def prepare(source, start=0, seconds=60, tutorial=False, root=Path('.study'), *,
     view=None
     if overview and not tutorial:
         try:
-            view=track.overview(source,label,root)
+            view=track.overview(source,label,root,analysis_only=True) if analysis_only else track.overview(source,label,root)
             path=Path(view['folder'])/'mix.wav'
         except Exception as e:
             # A blocked full download or optional model must leave passage study usable.
@@ -62,7 +73,7 @@ def prepare(source, start=0, seconds=60, tutorial=False, root=Path('.study'), *,
                     '-f',fmt,'--merge-output-format','mp4','-o',str(out/'source.%(ext)s'))
         path,=out.glob('source.*')
         offset=0
-    ff=('ffmpeg','-nostdin','-v','error','-n')
+    ff=('ffmpeg','-nostdin','-v','error','-n',*video.LOCAL_INPUT)
     raw=out/'passage.wav'
     video.run(*ff,'-ss',str(offset),'-i',str(path),'-t',str(seconds),'-map','0:a:0',
               '-ar','44100','-ac','2',str(raw))
@@ -93,12 +104,13 @@ def prepare(source, start=0, seconds=60, tutorial=False, root=Path('.study'), *,
         for i in range(n):
             at=(i+.5)*length/n
             f=out/f'v{i}.jpg'
-            video.run(*ff,'-ss',str(offset+at),'-i',str(path),'-frames:v','1',
+            video.run(*ff,'-ss',str(offset+at),'-i',str(path),'-map','0:V:0','-frames:v','1',
                       '-vf','scale=min(800\\,iw):-2','-q:v','3',str(f))
-            if f.is_file():
-                frames.append(dict(at=round(start+at,6),file=f.name,sha256=digest(f)))
+            if not f.is_file() or not f.stat().st_size:
+                raise ValueError('Missing tutorial frame')
+            frames.append(dict(at=round(start+at,6),file=f.name,sha256=digest(f)))
     notes=[]
-    if not tutorial:
+    if not tutorial and not analysis_only:
         try:
             whole=Path(view['folder']) if (view or {}).get('folder') else None
             if whole is None:
@@ -113,8 +125,26 @@ def prepare(source, start=0, seconds=60, tutorial=False, root=Path('.study'), *,
         except Exception as e:
             notes=['Unavailable. '+type(e).__name__+' '+str(e)[:120]]
     result=dict(overview=view,notes=notes,bpm=bpm,source=label,folder=str(out),start=start,seconds=round(len(samples)/rate,6),
-                requested=seconds,audio=audio,frames=frames,timeline=timeline,
+                requested=seconds,tutorial=bool(tutorial),audio=audio,frames=frames,timeline=timeline,
                 pulse_candidates=report['pulse_candidates_bpm'])
+    # Readers can reuse a verified stereo passage without resolving the original path again.
+    result['integrity']={name:digest(out/name) for name in ('passage.wav','analysis.json')}
+    if label.startswith('local:'):
+        result['display_name']=Path(source).name
+    if staged:
+        result.update(display_name=item.title,public_source=item.work,channel=item.author,
+                      chapters=metadata['chapters'])
+        if not item.complete:
+            result['archive_offset']=item.offset
+    if (view or {}).get('folder'):
+        for name in ('map.png','hits.csv','notes.csv','notes.mid','texture.json','registers.json',
+                     'mix.wav','drums.wav','bass.wav','other.wav','vocals.wav'):
+            asset=Path(view['folder'])/name
+            if asset.is_file() and not asset.is_symlink():
+                result['integrity'][name]=digest(asset)
+    if staged and {'registers.json','texture.json','hits.csv','map.png'}<=result['integrity'].keys():
+        # Only show per-part evidence when the actual tracks and measurements survived.
+        result['deep']=bool(json.loads((Path(view['folder'])/'registers.json').read_bytes()))
     (out/'receipt.json').write_text(json.dumps(result,indent=2))
     return result
 
@@ -163,8 +193,15 @@ if __name__=='__main__':
     parser.add_argument('--bpm',type=float,help='Write the notes in beats of this tempo')
     parser.add_argument('--json',action='store_true',help='Machine-readable result for study.js')
     a=parser.parse_args()
+    # Legacy CLI and host JS enter here. Failures have no passage receipt, so log the attempt too.
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+    from soundbox import SoundBox
+    box = SoundBox()
     try:
-        result=prepare(a.source,a.start,a.seconds,a.tutorial,bpm=a.bpm)
+        from reference.evidence import study_attempt
+        with study_attempt(box,'lesson' if a.tutorial else 'recording') as log:
+            result=prepare(a.source,a.start,a.seconds,a.tutorial,bpm=a.bpm)
+            log.update(source=result['source'],seconds=result['seconds'],frames=len(result['frames']))
         print(json.dumps(dict(result,heard=heard(result))) if a.json else describe(result))
     except (ValueError,OSError,RuntimeError,subprocess.TimeoutExpired) as e:
         parser.exit(1,f'Passage unavailable: {e}\n')

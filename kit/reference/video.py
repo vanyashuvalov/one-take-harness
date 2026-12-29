@@ -9,6 +9,11 @@ import sys
 import secrets
 from urllib.parse import urlsplit
 
+if __package__:
+    from .resolver import LOCAL_INPUT
+else:
+    from resolver import LOCAL_INPUT
+
 ROOTS = ('youtube.com', 'youtu.be', 'tiktok.com')
 
 
@@ -37,6 +42,8 @@ def run(*args, timeout=60):
                        text=True, errors='replace', timeout=timeout)
     if p.returncode:
         # Signed CDN links are short-lived and must stay out of author notes.
+        if re.search(r'(?:tunnel connection failed|proxy CONNECT aborted|CONNECT [^\n]*?)[: ]+403\b',p.stderr,re.I):
+            raise ValueError('Proxy denied CONNECT (403) before TLS. No media was obtained.')
         error = re.sub(r'https?://\S+', '[url]', p.stderr)
         raise ValueError(error.strip()[-500:] or 'Media tool failed')
     return p.stdout
@@ -52,14 +59,28 @@ def fetch(url, *args):
                '--match-filter', '!is_live', *args, '--', url, timeout=150)
 
 
+def bundle(source):
+    # Only explicit One Take sidecars can bind assets. Never infer paths from web metadata.
+    if not urlsplit(str(source)).scheme and Path(source).name=='source.info.json':
+        if __package__:
+            from . import resolver
+        else:
+            import resolver
+        return resolver.load(source)
+    return None
+
+
 def info(source):
+    staged=bundle(source)
+    if staged:
+        return staged[1]
     if remote(source):
         raw = fetch(source, '--simulate', '--print',
                     '%(.{id,title,channel,duration,chapters})j')
         if not raw.strip():
             raise ValueError('No playable video found')
         return json.loads(raw)
-    return json.loads(run('ffprobe','-v','error','-show_entries',
+    return json.loads(run('ffprobe','-v','error',*LOCAL_INPUT,'-show_entries',
                           'format=duration:stream=codec_type,width,height','-of','json',
                           str(Path(source).resolve())))
 
@@ -71,6 +92,11 @@ class Limit(ValueError):
 def clip(source, start, seconds, out, frames=3):
     if not (0 <= start < 86400 and 0.25 <= seconds <= 60 and 1 <= frames <= 10):
         raise Limit('Nothing was loaded. Use a nonnegative start, 0.25–60 seconds and 1–10 frames')
+    staged=bundle(source)
+    if staged:
+        if staged[0].kind!='lesson':
+            raise ValueError('The packet contains a recording, not a video lesson')
+        source=str(staged[0].path)
     online = remote(source)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=False)
@@ -84,7 +110,8 @@ def clip(source, start, seconds, out, frames=3):
         offset = 0
     else:
         path = Path(source).resolve()
-    ff = ('ffmpeg','-nostdin','-v','error','-n')
+    origin=start+(staged[0].offset if staged else 0)
+    ff = ('ffmpeg','-nostdin','-v','error','-n',*LOCAL_INPUT)
     wav = out/'audio.wav'
     run(*ff,'-ss',str(offset),'-i',str(path),'-t',str(seconds),
         '-map','0:a:0','-ar','44100','-ac','2',str(wav))
@@ -95,13 +122,13 @@ def clip(source, start, seconds, out, frames=3):
     for i in range(frames):
         t = seconds*(i+.5)/frames
         name = f'frame-{i+1}.jpg'
-        run(*ff,'-ss',str(offset+t),'-i',str(path),'-map','0:v:0',
+        run(*ff,'-ss',str(offset+t),'-i',str(path),'-map','0:V:0',
             '-frames:v','1','-q:v','2',str(out/name))
         if not (out/name).is_file():
             raise ValueError('Missing frame. Check the requested range')
-        times[name] = round(start+t,3)
+        times[name] = round(origin+t,3)
     # A manifest marks a complete inspection window. The times are requested source times.
-    result = dict(source=source,start=start,seconds=seconds,frames=times,audio=wav.name)
+    result = dict(source=staged[0].work if staged else source,start=origin,seconds=seconds,frames=times,audio=wav.name)
     (out/'window.json').write_text(json.dumps(result,indent=2))
     return result
 

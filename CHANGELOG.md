@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Reference Box.** Search recordings and lessons for the current brief. Open the analysis, charts and timed video frames together in one review.
+- **Workflow C.** A researcher prepares the material and the producer studies it before writing. The project log tracks catalog results, analyzed passages and confirmed reviews separately.
+
 - **Shorter guides.** The reference guide is less than half as long and says first what the agent does with the result.
 - **References come with their notes.** A study now prints the notes of the passage as text: start, pitches and length, in seconds or in beats with `--bpm`. Bass, vocals and the other instruments come as separate lists, and the drums as kick, snare and hat strokes with their strength. Before, only a small picture and a MIDI file held them. Repeated notes no longer merge into one long note.
 - **Sound plugins.** The agent checks whether ChatGPT Sound, Splice, ElevenLabs or Suno are connected and knows from `kit/PLUGINS.md` what to take from each. They supply hits and loops, the agent still writes the song. A whole generated track is made only when you ask for one.

@@ -258,6 +258,8 @@ class Session(Project, Structure, PatternEditor, Rack):
 
     @_track
     def add(self, name, source, **settings):
+        if not self.strips and self._box is not None:
+            self._box.reference_checkpoint()
         strip = super().add(name, source, **settings)
         self._tell(strip)
         return strip

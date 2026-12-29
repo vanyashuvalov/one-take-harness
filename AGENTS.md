@@ -31,10 +31,23 @@ When something blocks you, tell the listener in their language and in two or thr
 
 ## Required for music work
 
+For full originals use workflow C by default. If the host runs C, use its researcher and review. Otherwise delegate stage 2 to a fresh researcher when available. Give it the brief and any explicit attachments. Have it prepare one Reference Box review, return the report path and describe gaps. The producer opens the report and all its images before making musical decisions. A research worker must never delegate again or compose. In a single-session host, separate research from production and disclose the limitation.
+
+For new tracks, study references and practical lessons before choosing the music. A supplied file or link never replaces online discovery unless the listener explicitly requests offline work. In managed C, use fresh web discovery. Never scan local libraries, References/ or past projects for substitutes. Only study local files if the listener explicitly supplied them for this request. Read every chapter and image, report the musical observations and wait for the host to confirm the review before composing. Missing evidence goes back to research.
+
 Read the entire tool guide below. Use `.venv/bin/python` for every command and script. Plain `python3` lacks the packages. Only in a prepared room without `.venv` use `python3`. For new music read [Musical taste](kit/TASTE.md) and [Workflow](kit/WORKFLOW.md) fully, then follow the pipeline in order.
 
-- Small tasks (a loop or beat up to 16 bars, a draft, one new part): take the short path at the top of [Workflow](kit/WORKFLOW.md).
+- Explicitly small tasks (a short loop, a beat requested at up to 16 bars, a draft, one new part): take the short path at the top of [Workflow](kit/WORKFLOW.md).
 - Other originals: run the sketchbook once. Research before choosing a direction. Use supplied sketches without redrawing. Skip sketches for faithful reconstructions.
+- For recordings or lessons supplied by the listener, use their exact paths. If the review is already attached, study it directly. Otherwise send the matching chapters and figures together. In a JS host with image support, run this call once with the actual paths, one argument per string. Use `--lesson` for each video.
+
+```js
+await eval((await tools.exec_command({cmd:"cat kit/reference/review.js"})).output)("--new","References/song.wav","--lesson","References/lesson.mp4")
+```
+
+- Other hosts run `.venv/bin/python kit/refs.py review` with the same arguments and open every printed image. No arguments reuse current studies. For a missing figure reopen its chapter with `--report PATH --chapter N`. Report any gaps. Use `--new` only once per brief.
+- For public artist or style searches, use Reference Box before choosing the music. Run `.venv/bin/python kit/refs.py find "artist or work" --lesson "production question"`. Add `--new` if this starts the brief. Choose your own searches. Inspect relevant sources and study permitted media. Keep text and direct evidence distinct. Use the full workflow when length is unspecified.
+- Inspect public results with `.venv/bin/python kit/refs.py open ID`. Only claim direct analysis after opening the matching study. The diagnostic `test` command never counts as research.
 - Edits: open the song with `Session.open()`. Change only the requested parts. Earlier revisions stay available. Without `song.json`, work on a copy.
 - Production: use Session and its Sound Box. Inspect source cards and plots before choosing. Python may extend the tools. Never substitute a standalone generator.
 - Delivery: run full-rack Scope and `s.export`, which decodes the file, saves the song and names missing checks. If a required step fails, use the documented fallback or report the blocker and keep a draft.
@@ -52,7 +65,8 @@ Before choosing, bring full cards and legible plots into context. For comparison
 
 ### Explore and hear
 
-- Use host web search. [Study](kit/reference/tools.md#study-a-passage) · `.venv/bin/python kit/reference/study.py SOURCE --start SECONDS` takes a URL, path or `yt:VIDEO_ID`. It prints the whole recording map with estimated stems and MIDI when available, a timeline and the images and audio to open. Add `--tutorial` for video frames.
+- [Reference Box](kit/reference/tools.md) · `kit/refs.py open ID ...` checks recording matches and lesson chapters. Use `kit/refs.py review` for one document with all current verified passages. See the image instructions above. Search the web for other sources. Report direct coverage separately from a successful export.
+- Use host web search. [Study](kit/reference/tools.md#study-a-passage) · `.venv/bin/python kit/reference/study.py SOURCE --start SECONDS` accepts an authorized video page, `yt:VIDEO_ID`, a prepared packet or a project file. Managed C matches public results to media supplied by the host. A listing alone proves no study. Inspect the recording map, stems, pitch estimates, timeline and images. Add `--tutorial` for video frames.
 - [References](kit/reference/tools.md) · `.venv/bin/python kit/reference/video.py URL` lists chapters. Select a passage for frames and audio. In the same folder, `analyze.py` maps pulse, grid, bands and stereo. `pitches.py` estimates notes or compares a reference and aligned draft.
 - [Listening](kit/EAR.md#audio-input) · `.venv/bin/python kit/hear.py FILE_OR_ID ... --start 0 --seconds 8` prints cards, then the plots to open with your image tool and the audio to attach if your host accepts it. "hear" below means this command. In Codex the [JS helpers](kit/EAR.md#audio-input) deliver plots and native audio in one call.
 - [Knowledge](kit/KNOWLEDGE.md) · `.venv/bin/python kit/desk.py find "topic"` searches genres, form, technique, synthesis, effects, mix and [vocals](kit/vocal/render.md). Voice scores and stem mixing are local. Singing requires a separate engine.

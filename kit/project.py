@@ -1021,9 +1021,20 @@ class Project:
                                           fix=f's.export(new_name) without bars= for the whole song'))
             result['status'] = 'draft'
         take = dict(file=str(report['path']), **result)
-        self._box.event('song.take', id=_digest(report['path']), take=result['status'])
+        take_id = _digest(report['path'])
+        self._box.event('song.take', id=take_id, take=result['status'])
         saved = self._save_variant(take) if self._branched else self._save(take=take)
         report.update(revision=saved['revision'], **result)
+        # The take and song are committed. Optional evidence must never invalidate either.
+        try:
+            from pipeline_audit import record
+            report['pipeline'] = record(self._box, self._session, take_id, report)
+            # A completed render says nothing about research, including in an unmanaged chat.
+            report['research'] = report['pipeline']['research']
+            from reference.evidence import describe
+            say('Export '+report['status']+'. Reference Box: '+describe(report['research']))
+        except Exception as exc:
+            report['pipeline'] = dict(unavailable=type(exc).__name__)
         if result['status'] == 'complete' and self._variant is None:
             report['next'] = ('Offer the listener the sequencer to change notes and sounds by hand: .venv/bin/python kit/ui.py '
                               'prints its link. When they like something, call s.keep(part, said=their words)')

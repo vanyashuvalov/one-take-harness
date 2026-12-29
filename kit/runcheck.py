@@ -80,7 +80,7 @@ def check(root, token, version):
     opened, cards, scopes = set(), set(), {}
     candidate = None
     reason = 'Missing Session export for this version'
-    for op, data in events:
+    for index,(op, data) in enumerate(events):
         sid = data.get('session')
         if op == 'managed.research' and data.get('token') == token:
             ready = data['digest'] == sha256(raw).hexdigest()
@@ -102,11 +102,16 @@ def check(root, token, version):
             if not cards or any(uid and uid not in cards for uid in assigned.values()):
                 reason = 'Inspect Sound Box cards for the selected sources before export'
                 continue
-            candidate = sid, len(assigned)
+            candidate = sid, len(assigned), index
         # A lower-level deliver() also logs take.saved. Require the Session boundary.
         if (op == 'session.export' and candidate and sid == candidate[0]
                 and data.get('output') == path.name):
-            return dict(take=take, version=version, sha256=digest, scope_parts=candidate[1])
+            # Report independent technical evidence even when all written observations are present.
+            # Use the event tied to this file rather than studies added after export.
+            coverage = next((v.get('research') for name,v in events[candidate[2]+1:index]
+                             if name=='pipeline.summary' and v.get('id')==digest and v.get('session')==sid), None)
+            return dict(take=take, version=version, sha256=digest, scope_parts=candidate[1],
+                        research=coverage, observations='self_reported')
     raise ValueError(reason if ready else 'Missing or changed research record')
 
 

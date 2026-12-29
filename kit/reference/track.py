@@ -252,6 +252,26 @@ def plot(folder, names, notes, length):
         for j,a in enumerate(np.minimum(1,env)**.6*21):
             draw.line((left+j,y-a,left+j,y+a),fill='#89d4ca')
     top=250+50*len(names)
+    # Library studies show aggregate pitch ranges instead of an empty piano roll.
+    ranges=folder/'registers.json'
+    if not notes and ranges.is_file():
+        regs=json.loads(ranges.read_bytes())
+        for i in range(11):
+            x=left+i*WIDTH//10
+            draw.line((x,60,x,top-7),fill='#536075')
+            label(x-12,38,f'{secs*i/10:.1f}')
+        label(14,top+8,'Estimated MIDI registers    /    p10 to p90     |     median     /     frequent notes, unordered')
+        for j,(name,row) in enumerate(regs.items()):
+            y=top+58+j*46
+            label(14,y-9,name)
+            lo,mid,hi=row['midi']
+            axis=lambda v: left+round((v-21)*9)
+            draw.line((left,y,axis(108),y),fill='#354459',width=2)
+            draw.line((axis(lo),y,axis(hi),y),fill='#89d4ca',width=6)
+            draw.line((axis(mid),y-8,axis(mid),y+8),fill='white',width=3)
+            label(left+815,y-9,f'{lo} / {mid} / {hi}        '+', '.join(row['frequent']))
+        im.quantize(128).save(folder/'map.png')
+        return
     label(14,top,'Note estimates, shape only. Read the notes as text    /    amber = accompaniment or mix     blue = bass     green = vocals' if notes else 'No note estimates')
     for n in (24,48,72,96):
         y=top+25+2*(108-n)
@@ -303,24 +323,37 @@ def present(folder, names):
     return [n for n in names if power(n)>floor]
 
 
-def describe(folder, separated, warnings):
+def describe(folder, separated, warnings, *, analysis_only=False):
     length=sf.info(folder/'mix.wav').frames
     duration=length/SR
     names=['mix',*stems.NAMES] if separated else ['mix']
     src='drums' if separated else 'mix'
     pulse=attacks(folder/(src+'.wav'),folder)
+    extra=[]
     try:
-        notes=transcribe(folder,present(folder,['bass','other','vocals']) if separated else ['mix'],duration)
+        melodic=present(folder,['bass','other','vocals']) if separated else ['mix']
+        if analysis_only:
+            from reference import depth
+            depth.registers(folder,melodic,duration)
+            extra.append('registers.json')
+            notes=[]
+        else:
+            notes=transcribe(folder,melodic,duration)
     except Exception as e:
         warnings.append('MIDI unavailable: '+type(e).__name__+' '+str(e)[:120])
         notes=[]
-    if separated and present(folder,['drums']):
+    if separated:
+        has_drums = present(folder,['drums'])
         with (folder/'hits.csv').open('w') as f:
             w=csv.writer(f)
             w.writerow(['second','drum','strength','open'])
-            w.writerows((t,lane,force,int(still)) for t,lane,force,still in hits(folder/'drums.wav'))
+            if has_drums:
+                w.writerows((t,lane,force,int(still)) for t,lane,force,still in hits(folder/'drums.wav'))
     plot(folder,names,notes,length)
-    files=[n+'.wav' for n in names]+['map.png','rises.csv']
+    if analysis_only and separated:
+        depth.colors(folder)
+        extra.append('texture.json')
+    files=[n+'.wav' for n in names]+['map.png','rises.csv']+extra
     if (folder/'hits.csv').is_file():
         files.append('hits.csv')
     if notes:
@@ -329,20 +362,33 @@ def describe(folder, separated, warnings):
                 rises_from=src,note_candidates=len(notes),warnings=warnings)
 
 
-def overview(source,label,root):
+def overview(source,label,root,*,analysis_only=False):
     root.mkdir(parents=True,exist_ok=True,mode=0o700)
     model=stems.weights()
-    key=hashlib.sha256(('v2:'+label+':'+str(model is not None)).encode()).hexdigest()[:24]
+    mode='activity-v3:' if analysis_only else 'v3:'
+    key=hashlib.sha256((mode+label+':'+str(model is not None)).encode()).hexdigest()[:24]
     dest=root/('track-'+key)
     # Concurrent studies share one render. Failed or partial files never become a hit.
     with (root/(key+'.lock')).open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         summary=dest/'summary.json'
+        def digest(file):
+            with file.open('rb') as stream:
+                return hashlib.file_digest(stream,'sha256').hexdigest()
+        if dest.is_symlink() or summary.is_symlink():
+            raise ValueError('Unexpected track cache link')
         if summary.is_file():
             data=json.loads(summary.read_text())
-            if all((dest/f).is_file() for f in data['files']):
-                return data
-            raise ValueError('Incomplete track cache. Remove '+str(dest)+' and retry')
+            # Validate against the original analysis, before minting another passage receipt.
+            # The study CLI uses a relative root and Reference Box uses an absolute
+            # one. Both must hit the same verified render, never another project's cache.
+            saved=data.get('folder')
+            if (data.get('source')==label and isinstance(saved,str)
+                    and Path(saved).absolute()==dest.absolute() and data.get('files')
+                    and all(Path(f).name==f and not (dest/f).is_symlink() and (dest/f).is_file()
+                            and digest(dest/f)==data.get('hashes',{}).get(f) for f in data['files'])):
+                return dict(data,folder=str(dest))
+            raise ValueError('Incomplete track cache. Check '+dest.name+' and retry')
         with tempfile.TemporaryDirectory(dir=root) as tmp:
             folder=Path(tmp)
             path=source
@@ -352,7 +398,7 @@ def overview(source,label,root):
                 path,=folder.glob('input.*')
             wav=folder/'mix.wav'
             # Protect the host against live sets and unusually long uploads.
-            video.run('ffmpeg','-nostdin','-v','error','-i',str(path),'-map','0:a:0',
+            video.run('ffmpeg','-nostdin','-v','error',*video.LOCAL_INPUT,'-i',str(path),'-map','0:a:0',
                       '-t','1201','-ar',str(SR),'-ac','2','-c:a','pcm_f32le',str(wav),timeout=120)
             if not .25<=sf.info(wav).duration<=1200:
                 raise ValueError('Automatic maps cover recordings from 0.25 s to 20 min. Using passage only.')
@@ -376,7 +422,8 @@ def overview(source,label,root):
                         (folder/(n+'.wav')).unlink(missing_ok=True)
             else:
                 warnings.append('Stem separation is not installed, so this covers the mix alone. sh install.sh adds it')
-            data=dict(folder=str(dest),**describe(folder,separated,warnings))
+            data=dict(folder=str(dest),**describe(folder,separated,warnings,analysis_only=analysis_only))
+            data.update(source=label,hashes={f:digest(folder/f) for f in data['files']})
             (folder/'summary.json').write_text(json.dumps(data,indent=2))
             folder.rename(dest)
             return data

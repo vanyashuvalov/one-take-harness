@@ -17,16 +17,17 @@ sys.path.insert(0, str((_root if (_root/'kit').is_dir() else _root.parent)/'kit'
 from sketchbook import draw
 
 SKETCH = """Private sketch worker. Do not delegate or draw. The host handles the draw. Read TASTE and WORKFLOW, write twenty different one-sentence musical ideas in ideas.json, then stop. No choice, searches, sound inspection or music production. Materials will be available to the production session."""
-PRODUCE = """Stage 1 is complete. The two sketches below are optional. Begin with stage 2 research, including any named recording. Choose a musical direction only after completing that research, in stage 3. Continue through delivery."""
+PRODUCE = """Stage 1 is complete. The two sketches below are optional. Use workflow C in AGENTS.md. Start with an independent stage 2 researcher when available and inspect its report and images, including any named recording. Choose a musical direction only after completing that research, in stage 3. Continue through delivery."""
 
 
 def author(room, prompt, *, sketch):
     # Never resume a prior thread or import sketchbook history into production.
-    args = ['codex','exec','--ephemeral','--no-subagents','--skip-git-repo-check',
+    args = ['codex','exec','--ephemeral','--skip-git-repo-check',
             '--disable','memories','-c','memories.use_memories=false',
             '-c','memories.generate_memories=false','--sandbox','workspace-write']
     if sketch:
-        args += ['-c','web_search="disabled"']
+        # Only the producer may start the workflow C researcher. Sketches stay private.
+        args += ['--no-subagents','-c','web_search="disabled"']
     # A chat host must only see the pair, including when the sketchbook fails.
     sink=subprocess.DEVNULL if sketch else None
     subprocess.run(args+['-'], input=prompt, cwd=room, text=True, check=True, stdout=sink, stderr=sink)
