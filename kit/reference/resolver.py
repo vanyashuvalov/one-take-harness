@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import re
 import shutil
@@ -30,9 +31,15 @@ def digest(path):
 
 
 def probe(path):
+    env=os.environ.copy()
+    parts=[x for x in env.get('PATH','').split(os.pathsep) if x]
+    for extra in ('/opt/homebrew/bin','/usr/local/bin'):
+        if extra not in parts and Path(extra).is_dir():
+            parts.append(extra)
+    env['PATH']=os.pathsep.join(parts)
     data=subprocess.run(['ffprobe','-v','error',*LOCAL_INPUT,'-show_entries',
                          'format=duration:stream=codec_type,width,height','-of','json',str(path.resolve())],
-                        stdin=subprocess.DEVNULL,capture_output=True,timeout=20)
+                        stdin=subprocess.DEVNULL,capture_output=True,timeout=20,env=env)
     if data.returncode or len(data.stdout)>100_000:
         raise ValueError('Cannot probe reference asset')
     return json.loads(data.stdout)
@@ -119,6 +126,7 @@ class Session:
         self.cache={}
         self.outcomes={}
         self.linked={}
+        self.youtube_blocked=False
 
     def acquire(self,key,download):
         if key not in self.cache:
@@ -178,6 +186,8 @@ class Session:
                 return 'media_available'
             if not download.YOUTUBE.fullmatch(page):
                 return None
+            if self.youtube_blocked:
+                return 'proxy_denied'
             if self.outcomes.get(page) in ('unsupported_media',):
                 return self.outcomes[page]
             try:
@@ -216,6 +226,8 @@ class Session:
                         raise ValueError('Wrong role for this media')
                 except (*commons.ERRORS,OverflowError,subprocess.TimeoutExpired) as error:
                     reason=str(error) if isinstance(error,download.Unavailable) else 'acquisition_failed'
+                    if reason=='proxy_denied' and download.YOUTUBE.fullmatch(page):
+                        self.youtube_blocked=True
                     self.outcomes[page]=reason
                     box.event('refs.acquisition_failed',**event,reason=reason,error=type(error).__name__)
                     continue

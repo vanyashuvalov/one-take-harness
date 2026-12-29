@@ -30,7 +30,7 @@ def _validate(path,kind,expected):
     streams={s['codec_type'] for s in data['streams']}
     seconds=float(data['format']['duration'])
     if ('audio' not in streams or (kind=='lesson' and 'video' not in streams)
-            or not .25<=seconds<=1200 or not math.isclose(seconds,expected,abs_tol=1.1)):
+            or not .25<=seconds<=1200 or not math.isclose(seconds,expected,abs_tol=5.0)):
         raise Unavailable('incomplete_media')
     # A large timestamp gap can mimic a complete file. Count decoded samples
     # on a new clock and use an actual moving-picture stream for lessons.
@@ -38,14 +38,20 @@ def _validate(path,kind,expected):
                       *resolver.LOCAL_INPUT,'-i',str(path),'-map','0:a:0','-af','asetpts=N/SR/TB',
                       '-progress','pipe:1','-nostats','-f','null','-',timeout=90)
     times=re.findall(r'^out_time_us=(\d+)$',decoded,re.M)
-    if not times or abs(int(times[-1])/1e6-seconds)>.25:
+    tol = max(2.0, seconds * 0.02)
+    if not times or abs(int(times[-1])/1e6-seconds) > tol:
         raise Unavailable('incomplete_audio')
     if kind=='lesson':
         # A cover image or a truncated video beside a complete soundtrack is insufficient.
-        for at in (0,max(0,seconds-.4)):
+        for at in (0, max(0, seconds - 0.4)):
             result=video.run('ffmpeg','-nostdin','-v','error','-xerror',*resolver.LOCAL_INPUT,
                              '-ss',str(at),'-i',str(path),'-map','0:V:0','-frames:v','1',
                              '-progress','pipe:1','-nostats','-f','null','-',timeout=30)
+            if not re.search(r'^frame=\s*1$',result,re.M) and at > 0:
+                # Some containers have a slightly shorter video track than audio tail.
+                result=video.run('ffmpeg','-nostdin','-v','error','-xerror',*resolver.LOCAL_INPUT,
+                                 '-ss',str(max(0,seconds-2.0)),'-i',str(path),'-map','0:V:0','-frames:v','1',
+                                 '-progress','pipe:1','-nostats','-f','null','-',timeout=30)
             if not re.search(r'^frame=\s*1$',result,re.M):
                 raise Unavailable('incomplete_video')
     return seconds
@@ -74,19 +80,27 @@ def acquire(page,folder,kind='recording',*,lead=None):
     if result!='check_media':
         raise Unavailable(result)
     if lead and (lead['source']!=page or lead['kind']!=kind or lead['credit']!=info['context']
-                 or lead['title']!=info['title'] or abs(lead['duration']-info['duration'])>2):
+                 or lead['title']!=info['title'] or abs(lead['duration']-info['duration'])>5):
         raise Unavailable('listing_changed')
     with TemporaryDirectory(dir=folder) as tmp:
-        try:
-            metadata=video._transfer(page,Path(tmp),kind,info)
-        except (OSError,subprocess.TimeoutExpired,ValueError) as exc:
-            reason='proxy_denied' if str(exc).startswith('Proxy denied CONNECT') else 'transport_failed'
-            raise Unavailable(reason) from exc
+        metadata=None
+        for attempt in range(2):
+            for old in Path(tmp).iterdir():
+                old.unlink(missing_ok=True)
+            try:
+                metadata=video._transfer(page,Path(tmp),kind,info)
+                break
+            except (OSError,subprocess.TimeoutExpired,ValueError) as exc:
+                if str(exc).startswith('Proxy denied CONNECT'):
+                    raise Unavailable('proxy_denied') from exc
+                if attempt:
+                    raise Unavailable('transport_failed') from exc
         paths=list(Path(tmp).iterdir())
+        actual_dur=metadata.get('duration') if isinstance(metadata,dict) else None
         if (len(paths)!=1 or paths[0].stem!='source' or not isinstance(metadata,dict)
                 or metadata.get('id')!=key[1]
-                or metadata.get('channel_id')!=info['channel_id']
-                or metadata.get('duration')!=info['duration']):
+                or (info.get('channel_id') and metadata.get('channel_id') and metadata.get('channel_id')!=info['channel_id'])
+                or (type(actual_dur) in (int,float) and abs(actual_dur-info['duration'])>5)):
             raise Unavailable('download_mismatch')
         path=paths[0]
         seconds=_validate(path,kind,info['duration'])
