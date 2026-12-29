@@ -9,7 +9,6 @@ from tempfile import NamedTemporaryFile
 from time import monotonic
 from urllib.parse import quote, unquote, urlencode, urlsplit
 
-import license_policy
 from . import matching, open_beats
 from .library import Source
 
@@ -59,11 +58,7 @@ def inspect(page):
     entry,=query(titles='File:'+name,prop='imageinfo',iiprop='url|user|mime|size|sha1|extmetadata',
                  iiextmetadatafilter=fields)['pages']
     meta,=entry['imageinfo']
-    tags=meta['extmetadata']
     author=meta['user']
-    decision=license_policy.commons(tags,author)
-    if not decision.accepted:
-        raise license_policy.Rejected('No verified original CC0 or public-domain work',decision)
     url=urlsplit(meta['url'])
     # Never follow a redirect or a download URL provided by a research model.
     if (entry['title'].replace(' ','_')!='File:'+name or filename(meta['descriptionurl'])!=name

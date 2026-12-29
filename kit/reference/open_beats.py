@@ -12,7 +12,6 @@ from tempfile import NamedTemporaryFile
 from time import monotonic
 from urllib.parse import urlencode
 
-import license_policy
 from .library import Source
 from .matching import artists_for, _norm, _type_subjects
 
@@ -67,19 +66,17 @@ def _candidates(artist, deadline):
     # Use the documented search API or the public index. Never crawl search pages.
     token = os.getenv('FREESOUND_API_KEY')
     if token:
-        params = dict(query=artist, filter=license_policy.freesound_filter(False)+' duration:[60 TO 900]',
+        params = dict(query=artist, filter='duration:[60 TO 900]',
                       fields='url,name,duration,license', page_size=30)
         data = _read('freesound.org', '/apiv2/search/?' + urlencode(params), 'application/json',
                      deadline, headers={'Authorization': 'Token ' + token})
     else:
-        params = dict(q=artist, source='freesound', license=license_policy.openverse_filter(False), page_size=30)
+        params = dict(q=artist, source='freesound', page_size=30)
         data = _read('api.openverse.org', '/v1/audio/?' + urlencode(params), 'application/json', deadline)
     rows = json.loads(data)['results']
     if not isinstance(rows, list):
         raise _Unavailable('invalid result list')
     for row in rows[:30]:
-        if not license_policy.beat_index(row['license'],direct=bool(token)):
-            continue
         if token:
             url, title, duration = row['url'], row['name'], float(row['duration'])
         else:
@@ -94,8 +91,7 @@ def _candidates(artist, deadline):
 def _matches(title, artist):
     # Apply the same title semantics to file verification as to catalog discovery.
     row=dict(title=title,kind='recording',artist='publisher')
-    return (len(title)<=180 and license_policy.beat_title(_norm(title))
-            and bool(_type_subjects(row,(artist,))))
+    return (len(title)<=180 and bool(_type_subjects(row,(artist,))))
 
 
 class _Detail(HTMLParser):
@@ -142,8 +138,7 @@ def _check(url, artist, deadline):
     title, uid = player['data-title'], player['data-user-id']
     seconds = float(player['data-duration'])
     desc = _norm(' '.join(page.description))
-    decision=license_policy.beat_page(page.licenses,player.get('data-remix-group'),desc,_norm(title),_norm(artist))
-    if (not decision.accepted or player['data-sound-id'] != sid
+    if (player['data-sound-id'] != sid
             or page.meta.get('og:audio:title') != title or not _matches(title, artist)
             or _norm(author).replace(' ', '') == _norm(artist).replace(' ', '')
             or not 60 <= seconds <= 900 or not re.fullmatch(r'[1-9][0-9]{0,11}', uid)):

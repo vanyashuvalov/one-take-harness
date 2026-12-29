@@ -10,7 +10,6 @@ import sys
 import subprocess
 from urllib.parse import urlsplit
 
-import license_policy
 from reference import catalog, evidence
 from soundbox import SoundBox
 
@@ -59,10 +58,6 @@ class ReferenceBox:
             for r in items:
                 if r['provider']=='local':
                     r['source']=str(Path(r['source']).relative_to(self.box.root))
-                else:
-                    # Search results remain leads. Only a separately checked asset
-                    # gets a study-only manifest, even if a listing claimed permission.
-                    r.update(license_policy.study_rights(False))
                 key = hashlib.sha256((kind+'\0'+r['source']).encode()).hexdigest()[:12]
                 # Stable short handles survive other searches, reopens and simultaneous authors.
                 token='ref-'+key
@@ -235,8 +230,7 @@ def main():
                 if row and (row['provider']=='local' or (a.lesson and role!='lesson')):
                     raise ValueError('Select a public source with the correct role')
                 lead=dict(row,credit=row.get('artist') or row.get('context')) if row else None
-                with license_policy.audit(box.box, 'download', row['id'] if row else None):
-                    source=download.acquire(row['source'] if row else a.page,tmp,role,lead=lead)
+                source=download.acquire(row['source'] if row else a.page,tmp,role,lead=lead)
                 manifest=resolver.stage(source,target)
             box.box.event('refs.staged',kind=role,sha256=source.sha256,seconds=source.available)
             print(manifest.relative_to(box.box.root.resolve()))

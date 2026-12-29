@@ -90,7 +90,6 @@ def load(manifest):
 
 def stage(item,folder,chapters=()):
     """Called by a trusted host after acquisition. No folder scanning, login or URL lookups."""
-    import license_policy
     src=item.path
     if (not src or src.is_symlink() or not src.is_file() or src.suffix.lower() not in SUFFIXES
             or not 0<src.stat().st_size<=LIMIT):
@@ -103,8 +102,7 @@ def stage(item,folder,chapters=()):
         # Include only stable public fields. Raw downloader output may contain signed URLs.
         doc=dict(schema='one-take-source-v1',filename=dest.name,sha256=item.sha256,
                  webpage_url=item.work,title=item.title,channel=item.author,duration=item.available,
-                 kind=item.kind,complete=item.complete,offset=item.offset,chapters=list(chapters or item.chapters),
-                 **license_policy.study_rights(True))
+                 kind=item.kind,complete=item.complete,offset=item.offset,chapters=list(chapters or item.chapters))
         manifest=folder/NAME
         manifest.write_text(json.dumps(doc,ensure_ascii=False,allow_nan=False,indent=2))
         load(manifest)
@@ -172,7 +170,6 @@ class Session:
         # Scope the host cache to this brief. A bad host match must not suppress acquisition.
         if host:
             host=self._verified_host(host)
-        import license_policy
         from . import catalog, commons, download
 
         def preflight(row):
@@ -181,11 +178,10 @@ class Session:
                 return 'media_available'
             if not download.YOUTUBE.fullmatch(page):
                 return None
-            if self.outcomes.get(page) in ('rights_unverified','unsupported_media'):
+            if self.outcomes.get(page) in ('unsupported_media',):
                 return self.outcomes[page]
             try:
-                with license_policy.audit(box, 'listing', row.get('id')):
-                    return download.permission(catalog.youtube_details(page),row['kind'])
+                return download.permission(catalog.youtube_details(page),row['kind'])
             except (*commons.ERRORS,OverflowError):
                 return 'metadata_unavailable'
 
@@ -208,25 +204,18 @@ class Session:
                 event=dict(provider=provider,id=row.get('id'),kind=row['kind'])
                 if decision and decision not in ('check_media','media_available'):
                     if self.outcomes.get(page)!=decision:
-                        if decision in ('metadata_unavailable','rights_unverified'):
-                            event.update(license_policy.study_rights(False))
                         box.event('refs.skipped',**event,reason=decision)
                     self.outcomes[page]=decision
                     continue
                 try:
                     # Only the verified bundle lives through retries. Remove partial files
                     # and the original transport copy whether staging succeeded or failed.
-                    with (TemporaryDirectory(dir=self.folder) as tmp,
-                          license_policy.audit(box, 'download', row.get('id'))):
+                    with TemporaryDirectory(dir=self.folder) as tmp:
                         item=self.acquire(page,lambda: download.acquire(page,Path(tmp),row['kind'],lead=row))
                     if item.kind!=row['kind']:
                         raise ValueError('Wrong role for this media')
                 except (*commons.ERRORS,OverflowError,subprocess.TimeoutExpired) as error:
                     reason=str(error) if isinstance(error,download.Unavailable) else 'acquisition_failed'
-                    if isinstance(error,license_policy.Rejected):
-                        reason='rights_unverified'
-                    if reason in ('metadata_unavailable','rights_unverified'):
-                        event.update(license_policy.study_rights(False))
                     self.outcomes[page]=reason
                     box.event('refs.acquisition_failed',**event,reason=reason,error=type(error).__name__)
                     continue

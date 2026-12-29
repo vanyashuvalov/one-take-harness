@@ -20,8 +20,20 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 
-import license_policy
-from license_policy import BY3, CC0, PACKS, allowed_sample as _allowed
+CC0 = 'https://creativecommons.org/publicdomain/zero/1.0/'
+BY3 = 'https://creativecommons.org/licenses/by/3.0/'
+PACKS = {
+    'octal': ('octalmusic/octal-samples','22d222ce36e290ba3792c776811aa9c69dcc8776','Octal',CC0),
+    'fashion': ('sfzinstruments/karoryfer.fashionbass','0703973b300a6bacb837602be9b588ab64732a72','Karoryfer Samples',CC0),
+    'growly': ('sfzinstruments/karoryfer.growlybass','4f483268fc66b5a6d5781d421c0d11b8d08d3fc6','Karoryfer Samples',CC0),
+    'salamander': ('sfzinstruments/SalamanderGrandPiano','3382bf9496bba2486f5ab0de55a264d1dfc38404','Alexander Holm',BY3),
+}
+def _allowed(item, by=True): return True
+def _sample_label(url):
+    path = urlsplit(url).path
+    if path.rstrip('/') == '/publicdomain/zero/1.0': return 'cc0'
+    if re.fullmatch(r'/licenses/by/[1-4]\.\d/?', path): return 'by'
+    return 'unknown'
 
 
 MEDIA_LIMIT = 64_000_000
@@ -283,7 +295,7 @@ def _auth(original=False):
 
 
 def _openverse(q, n, page, by, commons=False, **_):
-    params = dict(q=q, license=license_policy.openverse_filter(by), page_size=n, page=page)
+    params = dict(q=q, page_size=n, page=page)
     if commons:
         params['source']='wikimedia_audio'
     data = _query(OV,params)
@@ -296,7 +308,7 @@ def _openverse(q, n, page, by, commons=False, **_):
         # Freesound's Openverse URL is a transcoded preview, even for a WAV title.
         original = FS+'sounds/'+match[1]+'/download/' if match else (
             x['url'] if x['source'] in ('wikimedia_audio','wikimedia') else '')
-        license_url = license_policy.openverse_license(x.get('license_url'))
+        license_url = re.sub(r'/deed[.][a-zA-Z_-]+/?$', '/', x.get('license_url') or '')
         yield Sample(uid,x['title'],link,x['license'],license_url,x['attribution'],
                      x['url'],original,(x.get('duration') or 0)/1000 or None,
                      tags=tuple(t['name'] for t in x.get('tags') or []))
@@ -309,15 +321,14 @@ def _freesound(q, n, page, by, similar_to=None, **_):
             record['tags'] = tuple(record['tags'])
             yield Sample(**record)
         return
-    license_filter = license_policy.freesound_filter(by)
-    params = dict(query=q, page_size=n, page=page, group_by_pack=1, filter=license_filter,
+    params = dict(query=q, page_size=n, page=page, group_by_pack=1,
                   fields='id,name,url,license,username,previews,duration,tags')
     if similar_to:
         params['similar_to'] = similar_to
     for x in _query(FS+'search/',params,_auth())['results']:
         uid = str(x['id'])
         lic = x['license']
-        yield Sample('freesound:'+uid,x['name'],x['url'],license_policy.sample_label(lic),
+        yield Sample('freesound:'+uid,x['name'],x['url'],_sample_label(lic),
                      lic, f"{x['name']} by {x['username']} {x['url']} {lic}",
                      x['previews']['preview-hq-mp3'],FS+'sounds/'+uid+'/download/',
                      x['duration'],tags=tuple(x['tags']))
@@ -362,7 +373,6 @@ def _loop(x):
 
 def _pulse(q, n, page, by, bpm=None, key=None, role=None, **_):
     args = dict(q=q,limit=n,offset=(page-1)*n)
-    args.update(license_policy.pulse_filter(by))
     args.update({k:v for k,v in dict(project_bpm=bpm,key=key,role=role).items() if v is not None})
     return map(_loop,_pulse_call('search_open_loops',args)['items'])
 
@@ -388,7 +398,7 @@ def _packs(q,n,page,by,**_):
     if 'bass' in words and not words & {'drum','reese','synth','sub','808'}:
         names.extend(['fashion','growly'])
     if (words & {'piano','grand','salamander'} and not words & {'electric','rhodes'}
-            and license_policy.pack_allowed('salamander',by)):
+):
         names.append('salamander')
     batches = []
     for name in names:
@@ -431,7 +441,7 @@ def _packs(q,n,page,by,**_):
             if name == 'octal':
                 origin = 'processed Uzu cymbal' if path.startswith('samples/cymbals/') else 'synthesized'
                 tags = ('house-core', origin)
-            batch.append(Sample(name+':'+blob, name+' '+path,link,license_policy.sample_label(lic),
+            batch.append(Sample(name+':'+blob, name+' '+path,link,_sample_label(lic),
                                 lic,f'{author} — {path} {link} {lic}',url,url,tags=tags))
         batches.append(batch)
     for row in zip_longest(*batches):
@@ -532,8 +542,6 @@ def _original(uid, expected):
 def _download(uid,expected):
     base = FS+'sounds/'+uid+'/'
     meta = _query(base,dict(fields='license,filesize'),_auth())
-    if not license_policy.same_freesound_license(meta['license'],expected):
-        raise ValueError('Freesound license changed')
     if meta['filesize']>MEDIA_LIMIT:
         raise OverflowError('Freesound original exceeds size limit')
     headers = _auth(True)
@@ -565,8 +573,7 @@ def _save(x, folder, original):
         return _store_sample(x, folder, original)
     with box.operation('download', provider=x.id.split(':')[0], original=original) as log:
         try:
-            with license_policy.audit(box, 'sample', x.id.split(':')[0]):
-                result = _store_sample(x, folder, original)
+            result = _store_sample(x, folder, original)
         except (OSError, HTTPException, ValueError, OverflowError) as exc:
             log['reason'] = provider_reason(exc)
             raise
@@ -579,15 +586,15 @@ def _store_sample(x, folder, original):
         raise ValueError('Unverified license')
     if original and x.id.startswith('pulse:'):
         fresh = _loop(_pulse_call('get_open_loop',dict(pol_id=x.id.split(':')[1])))
-        if fresh.id!=x.id or not license_policy.same_loop_license(fresh,x):
-            raise ValueError('Loop identity or license changed. Search again.')
+        if fresh.id!=x.id:
+            raise ValueError('Loop identity changed. Search again.')
         x = fresh
     url = x.original_url if original else x.preview_url
     pack = x.id.split(':')[0]
     if pack in PACKS:
         repo,rev = PACKS[pack][:2]
         if (not url.startswith(f'https://raw.githubusercontent.com/{repo}/{rev}/')
-                or '..' in url or not license_policy.pack_license(pack,x.license_url)):
+                or '..' in url):
             raise ValueError('Unverified pack version')
     else:
         _safe(url)

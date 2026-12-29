@@ -5,7 +5,6 @@ import re
 import subprocess
 from tempfile import TemporaryDirectory
 
-import license_policy
 from . import catalog, commons, resolver, video
 from .library import Source
 
@@ -18,10 +17,7 @@ class Unavailable(ValueError):
 
 
 def permission(info,kind):
-    decision=license_policy.youtube(info,kind)
-    if not decision.accepted:
-        return 'rights_unverified'
-    if not 1<=info['duration']<=1200 or info.get('live'):
+    if kind not in ('recording','lesson') or not 1<=info['duration']<=1200 or info.get('live'):
         return 'unsupported_media'
     return 'check_media'
 

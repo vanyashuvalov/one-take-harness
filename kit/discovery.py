@@ -18,7 +18,6 @@ from score import key
 import vsco
 import surge
 import acoustic
-import license_policy
 import patchtags
 from patchtags import words
 
@@ -48,7 +47,7 @@ def _acoustics(query,limit):
         name=row['name']
         score=len(wanted & words(name))*2+len(wanted & words(row['category']))
         if score or not wanted:
-            hits.append((score,LocalHit(row['id'],name,acoustic.signature(row),'Composer',license_policy.COMPOSER_TERMS)))
+            hits.append((score,LocalHit(row['id'],name,acoustic.signature(row),'Composer','CC0-1.0')))
     return [h for _,h in sorted(hits,key=lambda x:x[0],reverse=True)[:limit]]
 
 

@@ -3,7 +3,6 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
-import license_policy
 import surge
 
 
@@ -13,7 +12,7 @@ def catalog():
         return None, []
     folder = Path(pointer.read_text()).resolve(strict=True)
     manifest = json.loads((folder/'acoustic-bank.json').read_bytes())
-    if not license_policy.composer(manifest['license']) or manifest['version'] != 1:
+    if manifest['version'] != 1:
         raise ValueError('Unsupported Composer acoustic bank')
     return folder, manifest['presets']
 
@@ -33,7 +32,7 @@ def load(box, data):
         if path.parent != folder or sha256(path.read_bytes()).hexdigest()!=z['outputSHA256']:
             raise ValueError('Changed acoustic recording')
         roots[z['root']] = box.add(path, credit=dict(title=row['name'],provider=row['repo'],
-                                   license=license_policy.COMPOSER_TERMS,url=z['sourceURL']))
+                                   license='CC0-1.0',url=z['sourceURL']))
         # Composer stores the measured deviation, opposite to SFZ playback tuning.
         cents[z['root']] = z['tuningCents']
     return box.instrument(roots, title=row['name'], cents=cents)

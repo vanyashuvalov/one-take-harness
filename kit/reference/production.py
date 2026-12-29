@@ -316,11 +316,9 @@ def _charts(refs,brief,names,guides,research,read,attempts):
 
 
 def _open_sources(refs,names,folder,pages=None,*,session=None):
-    import license_policy
     from . import open_beats
     with refs.box.operation('refs.search',kind='recording',local_only=False) as log:
-        with license_policy.audit(refs.box, 'listing'):
-            beats,warnings=(open_beats.search(names) if pages is None else open_beats.check_pages(names,pages))
+        beats,warnings=(open_beats.search(names) if pages is None else open_beats.check_pages(names,pages))
         candidates=[dict(provider='Freesound',artist=b.author,title=b.title,source=b.url,duration=b.duration)
                     for b in beats]
         refs._register('recording',candidates)
@@ -330,8 +328,7 @@ def _open_sources(refs,names,folder,pages=None,*,session=None):
     session=session or resolver.Session(folder)
     for beat,candidate in zip(beats,candidates):
         try:
-            with license_policy.audit(refs.box, 'download', candidate.get('id')):
-                item=session.acquire(beat.url,lambda: open_beats.acquire(beat,folder))
+            item=session.acquire(beat.url,lambda: open_beats.acquire(beat,folder))
             refs.box.event('refs.staged',provider='Freesound',sha256=item.sha256,seconds=item.available)
         except (ValueError,TypeError,KeyError,OSError,RuntimeError,HTTPException,subprocess.TimeoutExpired) as exc:
             refs.box.event('refs.acquisition_failed',provider='CC0',error=type(exc).__name__)

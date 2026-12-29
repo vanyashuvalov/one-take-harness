@@ -17,7 +17,12 @@ import soundfile as sf
 
 from patchtags import words as _terms
 from soundbox import active
-from license_policy import BANKS as _LICENSE
+_LICENSE = {
+    'FluidR3_GM': ('CC BY 3.0 US', 'by/3.0/us'),
+    'MusyngKite': ('CC BY-SA 3.0', 'by-sa/3.0'),
+    'FatBoy': ('CC BY-SA 3.0', 'by-sa/3.0'),
+    'Tonejs': ('CC BY 3.0', 'by/3.0'),
+}
 
 
 @dataclass(frozen=True)

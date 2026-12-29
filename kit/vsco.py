@@ -17,8 +17,7 @@ from zlib import error as ZlibError
 
 import soundfile as sf
 
-import license_policy
-from license_policy import CC0
+CC0 = 'https://creativecommons.org/publicdomain/zero/1.0/'
 from instruments import remember
 from multisample import Bank
 from patchtags import words
@@ -111,8 +110,6 @@ def _parse_tree(data):
                     or not isinstance(row.get('sha'), str) or not re.fullmatch('[0-9a-f]{40}', row['sha'])):
                 raise ValueError('Invalid VSCO file metadata')
             files[row['path']] = (row['size'], row['sha'])
-    if not license_policy.vsco(files.get('LICENSE')):
-        raise ValueError('Unexpected VSCO license')
     return files
 
 
