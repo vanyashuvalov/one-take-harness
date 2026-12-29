@@ -31,7 +31,21 @@ When something blocks you, tell the listener in their language and in two or thr
 
 ## Required for music work
 
-For full originals, run `.venv/bin/python kit/refs.py prepare "<brief>"` (or let `compose.py` run it) **before** choosing the music so reference discovery, downloading, and analysis happen deterministically outside the producer's judgment. Open the resulting `RESEARCH.md` report and all its images before making musical decisions. Do not skip downloading or restrict research to text-only summaries unless the listener explicitly requests offline work.
+For new originals, the reference step is **enforced by `Session(...)`**: you cannot create a new `Session` until references are chosen, downloaded, and analyzed into `RESEARCH.md`.
+
+1. Search a blind candidate list (no URLs, channels, or extra metadata):
+   ```sh
+   .venv/bin/python kit/refs.py pool "<brief>"
+   ```
+2. Choose opaque IDs from the printed list (or pass `--skip` only as a fallback if unable to choose, so the harness picks automatically):
+   ```sh
+   .venv/bin/python kit/refs.py choose --recordings R01,R02 --lessons L01
+   # fallback:
+   .venv/bin/python kit/refs.py choose --skip
+   ```
+3. Read the printed digest (and open the linked images / `RESEARCH.md`) before calling `Session(...)` and making musical decisions. Do not skip downloading or restrict research to text-only summaries unless the listener explicitly requests offline work.
+
+(For non-interactive host runs, `compose.py` and `.venv/bin/python kit/refs.py prepare "<brief>"` remain available and write the same `.study/reference_ready.json` manifest.)
 
 For new tracks, study references and practical lessons before choosing the music. A supplied file or link never replaces online discovery unless the listener explicitly requests offline work. In managed C, use fresh web discovery. Never scan local libraries, References/ or past projects for substitutes. Only study local files if the listener explicitly supplied them for this request. Read every chapter and image, report the musical observations and wait for the host to confirm the review before composing. Missing evidence goes back to research.
 
@@ -46,7 +60,7 @@ await eval((await tools.exec_command({cmd:"cat kit/reference/review.js"})).outpu
 ```
 
 - Other hosts run `.venv/bin/python kit/refs.py review` with the same arguments and open every printed image. No arguments reuse current studies. For a missing figure reopen its chapter with `--report PATH --chapter N`. Report any gaps. Use `--new` only once per brief.
-- For public artist or style searches, prefer `.venv/bin/python kit/refs.py prepare "artist or style"` so the host automatically searches, downloads available recordings and lessons (with fallback across candidates), validates them, and builds `RESEARCH.md`. Low-level `find`/`open`/`download` commands remain available for debugging and explicit manual links. Use the full workflow when length is unspecified.
+- For public artist or style searches, use the two-step blind flow above (`refs.py pool "<brief>"` then `refs.py choose --recordings ... --lessons ...` or `--skip`). Low-level `find`/`open`/`download` commands remain available for debugging and explicit manual links. Use the full workflow when length is unspecified.
 - For selected public IDs, use `.venv/bin/python kit/refs.py review --download ID ...` or pass `"--download"` and the IDs to the review helper. Inspect the resulting chapters and images. Keep gaps explicit. The diagnostic `test` command never counts as research.
 - Edits: open the song with `Session.open()`. Change only the requested parts. Earlier revisions stay available. Without `song.json`, work on a copy.
 - Production: use Session and its Sound Box. Inspect source cards and plots before choosing. Python may extend the tools. Never substitute a standalone generator.
