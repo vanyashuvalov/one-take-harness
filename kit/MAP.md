@@ -2,7 +2,6 @@
 
 ### Explore and hear
 
-- [License policy](license_policy.py) · Run `.venv/bin/python kit/license_policy.py` for source rules and recorded decisions in this brief.
 - [Reference Box](reference/tools.md) · `kit/refs.py open ID ...` checks recording matches and lesson chapters. Use `kit/refs.py review` for one document with all current verified passages. See the image instructions above. Search the web for other sources. Report direct coverage separately from a successful export.
 - Use host web search. [Study](reference/tools.md#study-a-passage) · `.venv/bin/python kit/reference/study.py SOURCE --start SECONDS` accepts an eligible public page, `yt:VIDEO_ID`, a prepared packet or a project file. Managed C downloads verified recordings and lessons automatically. A listing or download alone proves no study. Inspect the recording map, stems, pitch estimates, timeline and images. Add `--tutorial` for video frames.
 - [References](reference/tools.md) · `.venv/bin/python kit/reference/video.py URL` lists chapters. Select a passage for frames and audio. In the same folder, `analyze.py` maps pulse, grid, bands and stereo. `pitches.py` estimates notes or compares a reference and aligned draft.

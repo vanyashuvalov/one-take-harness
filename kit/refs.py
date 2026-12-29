@@ -160,6 +160,102 @@ class ReferenceBox:
         return evidence.overview(self.box)
 
 
+
+def prepare(box, brief, *, recordings=3, lessons=2, seconds=60, start=0, lesson_query=None):
+    """Deterministic host pipeline: search -> rank -> download with fallback -> analyze -> RESEARCH.md."""
+    from tempfile import TemporaryDirectory
+    from reference import commons, download, resolver
+    from reference.review import build
+
+    text = ' '.join(str(brief).split())
+    if not text:
+        raise ValueError('Provide a brief for prepare')
+    box.begin()
+
+    rec_res = box.find(text, lesson=False, limit=12)
+    lesson_q = lesson_query or (text if re.search(r'\b(?:tutorial|lesson|how to)\b', text, re.I) else text + ' tutorial')
+    les_res = box.find(lesson_q, lesson=True, limit=12)
+
+    def _downloadable(row):
+        src = row.get('source', '')
+        return bool(download.YOUTUBE.fullmatch(src) or src.startswith(commons.BASE))
+
+    def _is_rec_candidate(row):
+        if not _downloadable(row):
+            return False
+        t = (row.get('title') or '').lower()
+        return not re.search(r'\b(?:reaction|interview|acapella|concert|live)\b', t)
+
+    def _is_les_candidate(row):
+        if not _downloadable(row):
+            return False
+        t = (row.get('title') or '').lower()
+        return not re.search(r'\b(?:reaction|type beat)\b', t)
+
+    rec_cands = [r for r in rec_res['candidates'] if _is_rec_candidate(r)]
+    les_cands = [r for r in les_res['candidates'] if _is_les_candidate(r)]
+
+    # Prefer lessons with distinct channels and public chapters
+    box.chapter_hints(les_cands[:6])
+    les_cands.sort(key=lambda r: (0 if r.get('public_chapters') else 1))
+
+    root = box.box.root / '.study'
+    if root.is_symlink():
+        raise ValueError('Reference storage must be project-local')
+    root.mkdir(exist_ok=True)
+    bundle_dir = root / 'prepared'
+    bundle_dir.mkdir(exist_ok=True)
+
+    staged_rec, staged_les, gaps = [], [], []
+    seen_sources = set()
+
+    def _fetch_group(cands, target, role, distinct_channels=False):
+        picked = []
+        channels = set()
+        for row in cands:
+            if len(picked) >= target:
+                break
+            src = row.get('source', '')
+            if src in seen_sources:
+                continue
+            ch = ' '.join((row.get('artist') or row.get('context') or '').casefold().split())
+            if distinct_channels and ch and ch in channels:
+                continue
+            lead = dict(row, credit=row.get('artist') or row.get('context') or '')
+            out_dir = bundle_dir / f"{role}-{hashlib.sha256(src.encode()).hexdigest()[:10]}"
+            try:
+                if (out_dir / resolver.NAME).is_file():
+                    item, _ = resolver.load(out_dir / resolver.NAME)
+                    manifest = out_dir / resolver.NAME
+                else:
+                    if out_dir.exists():
+                        import shutil
+                        shutil.rmtree(out_dir)
+                    with TemporaryDirectory(prefix='one-take-prep-', dir=root) as tmp:
+                        item = download.acquire(src, tmp, role, lead=lead)
+                        manifest = resolver.stage(item, out_dir)
+                rel = str(manifest.relative_to(box.box.root))
+                picked.append(rel)
+                seen_sources.add(src)
+                if ch:
+                    channels.add(ch)
+                box.box.event('refs.staged', kind=role, sha256=item.sha256, seconds=item.available)
+            except (*commons.ERRORS, OverflowError, subprocess.TimeoutExpired) as exc:
+                gaps.append(f"{row.get('id', src)} ({role}) · {str(exc)[:100]}")
+        return picked
+
+    staged_rec = _fetch_group(rec_cands, max(0, int(recordings)), 'recording', distinct_channels=False)
+    staged_les = _fetch_group(les_cands, max(0, int(lessons)), 'lesson', distinct_channels=True)
+
+    if len(staged_rec) < recordings:
+        gaps.append(f"Recordings prepared: {len(staged_rec)}/{recordings} (candidates checked: {len(rec_cands)})")
+    if len(staged_les) < lessons:
+        gaps.append(f"Lessons prepared: {len(staged_les)}/{lessons} (candidates checked: {len(les_cands)})")
+
+    return build(box, [*staged_rec, *staged_les], lessons=staged_les,
+                 start=start, seconds=seconds, gaps=gaps)
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     commands=p.add_subparsers(dest='action',required=True)
@@ -169,6 +265,14 @@ def main():
     stage.add_argument('page',help='YouTube watch page, yt:ID, Wikimedia Commons file page or public ref-ID')
     stage.add_argument('--out',required=True,help='New private directory inside this project')
     stage.add_argument('--lesson',action='store_true',help='Require a tutorial video with audio')
+    prep=commands.add_parser('prepare',help='Deterministic search, download (with fallback), validate and build RESEARCH.md')
+    prep.add_argument('brief',help='Music brief or artist/style query')
+    prep.add_argument('--recordings',type=int,default=3)
+    prep.add_argument('--lessons',type=int,default=2)
+    prep.add_argument('--seconds',type=float,default=60)
+    prep.add_argument('--start',type=float,default=0)
+    prep.add_argument('--lesson-query',dest='lesson_query')
+    prep.add_argument('--json',action='store_true')
     find=commands.add_parser('find',help='Search recordings and/or a practical lesson topic')
     find.add_argument('query',nargs='?')
     find.add_argument('--lesson',metavar='TOPIC')
@@ -212,6 +316,20 @@ def main():
         print(json.dumps(result,ensure_ascii=False,indent=2))
         return
     box=ReferenceBox()
+    if a.action=='prepare':
+        packet=prepare(box,a.brief,recordings=a.recordings,lessons=a.lessons,
+                       seconds=a.seconds,start=a.start,lesson_query=a.lesson_query)
+        if a.json:
+            print(json.dumps(packet,ensure_ascii=False))
+        else:
+            path=Path(packet['report'])
+            print('Document',path)
+            print(packet['header'])
+            for chapter in packet['chapters']:
+                print(chapter['text'])
+                for name in chapter['images']:
+                    print('Open image:',path.parent/name)
+        return 0
     if a.action in ('download','stage'):
         from tempfile import TemporaryDirectory
         from reference import commons, download, resolver

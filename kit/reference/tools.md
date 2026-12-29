@@ -31,8 +31,6 @@ The regular download command still checks the source before requesting media.
 
 Run `.venv/bin/python kit/refs.py review --download ref-1 ref-4` with the actual IDs returned by `find`. This experimental command keeps each result’s role, checks the publisher again, studies eligible files and removes the temporary downloads. Read the report and open its images. Failed sources appear as gaps. Pass the same arguments to `review.js` in a visual host. Do not start another brief between search and review.
 
-Run `.venv/bin/python kit/license_policy.py` from the project root for the policy summary and recorded checks in this brief. It reads the local log without contacting providers. A passed license check says nothing about delivery, decoding or musical quality.
-
 ## Download and study a source
 
 Managed C checks the public results for this brief and downloads eligible media automatically. Retries reuse the verified copy. Temporary sources are removed after preparation. The project keeps analysis and receipts in `.study`. No local collection is searched.
@@ -47,7 +45,7 @@ For a manual download, use a current public result ID, a YouTube watch page, `yt
 
 The first command saves the media and a compact `source.info.json` with the publisher, URL, title, file hash, duration, role and available chapters. The remaining commands work offline. To use another machine, move that directory as a unit.
 
-A public search result starts with `rights_status=unknown`. The catalog keeps its metadata even if the recording cannot be acquired. A verified file gets `rights_status=study_only` in `source.info.json`. Both records carry `commercial_use=not_cleared`. These are internal workflow labels. They grant no permission to reuse audio, commercially or otherwise.
+A public search result is metadata until downloaded and validated. Automatic download uses YouTube, Wikimedia Commons, and Freesound/Openverse without license-gate rejections.
 
 For YouTube, the publisher check looks for a first-person CC0 declaration or an explicit dedication to the public domain. It must cover the composition and recording together, or the video and its audio for a lesson. The English text check can miss other wording and cannot prove ownership. A free label, a pack license or a researcher's assertion is insufficient. A separate channel check covers [SFXMint public effects](https://sfxmint.com/license) for audio-only sound studies. Check [platform permissions](https://www.youtube.com/t/terms) separately before automated access.
 
