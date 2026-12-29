@@ -109,7 +109,7 @@ def receive(refs,names,reply):
     return pages,notes
 
 
-def report(refs,notes,inventory,findings):
+def report(refs,notes,inventory,findings,outcomes=None):
     # A page can be resolved without supplying a single byte of audio. Show the
     # distinction to the next research attempt, including a failed provider check.
     if not notes:
@@ -117,13 +117,19 @@ def report(refs,notes,inventory,findings):
     verified={(sha256(s.work.encode()).hexdigest()[:16],s.kind) for k,s in inventory.items()
               if not s.guide and k in findings.matches}
     ids={sha256(r['source'].encode()).hexdigest()[:16]:r['id'] for r in findings.leads}
+    reasons={sha256(page.encode()).hexdigest()[:16]:reason for page,reason in (outcomes or {}).items()}
     for note in notes:
         if note.get('work') in ids:
             note['id']=ids[note['work']]
         if note['status'] in ('listed','already_listed','check_original'):
             if (note['work'],note['kind']) in verified:
                 note['status']='media_available'
+            elif note['status']=='check_original':
+                note['status']='source_or_media_unverified'
             else:
-                note['status']='listing_only' if note['work'] in ids else 'unverified_page'
+                note['status']='listing_only'
+                reason=reasons.get(note['work'])
+                if reason and reason!='media_available':
+                    note['reason']=reason
     refs.box.event('refs.submissions',results=notes)
     return [{k:v for k,v in n.items() if k not in ('work','kind')} for n in notes]

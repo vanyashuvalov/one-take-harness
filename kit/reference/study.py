@@ -46,6 +46,9 @@ def prepare(source, start=0, seconds=60, tutorial=False, root=Path('.study'), *,
         raise ValueError('Reference storage must be project-local')
     # A short explicit ID avoids per-session URL wrappers. Bare paths stay local.
     source=video.full(source)
+    if urlsplit(str(source)).scheme:
+        with video.fetch(source,'lesson' if tutorial else 'recording') as manifest:
+            return prepare(manifest,start,seconds,tutorial,root,overview=overview,bpm=bpm,analysis_only=True)
     staged=video.bundle(source)
     if staged:
         # Resolve once so the map, passage and receipt all use the same local sample clock.
@@ -57,25 +60,18 @@ def prepare(source, start=0, seconds=60, tutorial=False, root=Path('.study'), *,
     label=identity(source)
     out=root/secrets.token_hex(6)
     out.mkdir(parents=True,mode=0o700)
-    path=Path(source).resolve() if label.startswith('local:') else None
-    offset=start
+    path=Path(source).resolve()
     view=None
     if overview and not tutorial:
         try:
             view=track.overview(source,label,root,analysis_only=True) if analysis_only else track.overview(source,label,root)
             path=Path(view['folder'])/'mix.wav'
         except Exception as e:
-            # A blocked full download or optional model must leave passage study usable.
+            # A failed map or missing model still leaves the verified local passage usable.
             view=dict(warnings=['Passage only. '+type(e).__name__+' '+str(e)[:180]])
-    if path is None:
-        fmt='bv[height<=720][vcodec^=avc]+ba[ext=m4a]/b[height<=720]/b' if tutorial else 'ba[ext=m4a]/ba/b'
-        video.fetch(source,'--download-sections',f'*{start}-{start+seconds}',
-                    '-f',fmt,'--merge-output-format','mp4','-o',str(out/'source.%(ext)s'))
-        path,=out.glob('source.*')
-        offset=0
     ff=('ffmpeg','-nostdin','-v','error','-n',*video.LOCAL_INPUT)
     raw=out/'passage.wav'
-    video.run(*ff,'-ss',str(offset),'-i',str(path),'-t',str(seconds),'-map','0:a:0',
+    video.run(*ff,'-ss',str(start),'-i',str(path),'-t',str(seconds),'-map','0:a:0',
               '-ar','44100','-ac','2',str(raw))
     length=sf.info(raw).duration
     if length<.25:
@@ -104,7 +100,7 @@ def prepare(source, start=0, seconds=60, tutorial=False, root=Path('.study'), *,
         for i in range(n):
             at=(i+.5)*length/n
             f=out/f'v{i}.jpg'
-            video.run(*ff,'-ss',str(offset+at),'-i',str(path),'-map','0:V:0','-frames:v','1',
+            video.run(*ff,'-ss',str(start+at),'-i',str(path),'-map','0:V:0','-frames:v','1',
                       '-vf','scale=min(800\\,iw):-2','-q:v','3',str(f))
             if not f.is_file() or not f.stat().st_size:
                 raise ValueError('Missing tutorial frame')

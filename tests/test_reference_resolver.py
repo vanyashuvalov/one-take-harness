@@ -1,5 +1,6 @@
 """Offline checks for trusted acquisition, portable assets and local-only analysis."""
 from dataclasses import replace
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -24,6 +25,35 @@ class Assets(ProjectCase):
         self.item=library.Source(self.page,'Demo Artist type beat','recording',self.file,
                                  resolver.digest(self.file),available=3,complete=True,author='Maker')
         self.folder=self.root/'capture'
+
+    def test_only_current_leads_and_retry_deduplication(self):
+        from unittest.mock import Mock
+        self.item=replace(self.item,work="https://example.invalid/demo")
+        host=Mock(return_value=[self.item])
+        lookup=resolver.Session(self.root).connector(ReferenceBox().box,host)
+        target=dict(source="https://example.invalid/demo",kind='recording',credit='Maker',title=self.item.title,duration=3)
+        other=dict(source='https://other.invalid/track',kind='recording')
+        self.assertFalse(list(lookup([other])))
+        self.assertEqual(list(lookup([target])),[self.item])
+        self.assertEqual(list(lookup([target])),[self.item])
+        self.assertEqual(host.call_count,2)
+        self.assertFalse(list(lookup([])))
+        self.assertFalse(list(lookup([dict(target,kind='lesson')])))
+        self.assertTrue(self.file.exists())
+
+    def test_invalid_matches_do_not_block_a_later_retry(self):
+        from unittest.mock import Mock
+        target=dict(source="https://example.invalid/demo",kind='recording',credit='Maker',title=self.item.title,duration=3)
+        self.item=replace(self.item,work=target["source"])
+        invalid=[replace(self.item,**kw) for kw in (dict(user_score=True),dict(title='Wrong'),
+                dict(complete=False),dict(sha256='stale'),dict(path=self.root/'missing'))]
+        host=Mock(side_effect=[invalid,[self.item],[]])
+        lookup=resolver.Session(self.root).connector(ReferenceBox().box,host)
+        self.assertEqual(list(lookup([target])),[])
+        self.assertEqual(list(lookup([target])),[self.item])
+        self.file.unlink()
+        self.assertEqual(list(lookup([target])),[])
+        self.assertEqual(host.call_count,3)
 
     def test_relocate_and_analyze_without_network(self):
         resolver.stage(self.item,self.folder,[dict(at=0,title='Begin')])
@@ -72,51 +102,61 @@ class Assets(ProjectCase):
         self.assertTrue(ref.exists())
 
     def test_only_current_leads_and_retry_deduplication(self):
-        from unittest.mock import Mock
-        host=Mock(return_value=[self.item])
-        lookup=resolver.Session(self.root).connector(host)
-        target=dict(source=self.page,kind='recording',credit='Maker',title=self.item.title,duration=3)
+        session=resolver.Session(self.root)
+        lookup=session.connector(ReferenceBox().box)
+        target=dict(source=self.page,kind='recording')
         other=dict(source='https://other.invalid/track',kind='recording')
-        self.assertFalse(list(lookup([other])))
-        self.assertEqual(list(lookup([target])),[self.item])
-        self.assertEqual(list(lookup([target])),[self.item])
-        self.assertEqual(host.call_count,2)
-        self.assertFalse(list(lookup([])))
-        self.assertFalse(list(lookup([dict(target,kind='lesson')])))
+        with patch.object(commons,'acquire',return_value=self.item) as get:
+            self.assertFalse(list(lookup([other])))
+            first,=lookup([target])
+            self.assertEqual(list(lookup([target])),[first])
+            first.path.write_bytes(b'broken')
+            self.assertFalse(list(lookup([target])))
+            get.assert_called_once()
         self.assertTrue(self.file.exists())
 
-    def test_invalid_matches_do_not_block_a_later_retry(self):
-        from unittest.mock import Mock
-        target=dict(source=self.page,kind='recording',credit='Maker',title=self.item.title,duration=3)
-        invalid=[replace(self.item,**kw) for kw in (dict(user_score=True),dict(title='Wrong'),
-                dict(complete=False),dict(sha256='stale'),dict(path=self.root/'missing'))]
-        host=Mock(side_effect=[invalid,[self.item],[]])
-        lookup=resolver.Session(self.root).connector(host)
-        self.assertEqual(list(lookup([target])),[])
-        self.assertEqual(list(lookup([target])),[self.item])
-        self.file.unlink()
-        self.assertEqual(list(lookup([target])),[])
-        self.assertEqual(host.call_count,3)
-
-    def test_commons_only_gets_catalog_metadata(self):
-        record=dict(user='Maker',duration=3,mime='audio/wav')
-        entry=dict(title='File:Demo Artist type beat.wav',imageinfo=[record])
-        with patch.object(commons,'query',return_value=dict(pages=[entry])) as metadata:
-            self.assertEqual(commons.inspect(self.page).artist,'Maker')
-            self.assertEqual(metadata.call_args.kwargs['iiprop'],'user|mime|size')
-            for bad in [dict(user=''),dict(mime='image/png'),dict(duration=0)]:
-                entry['imageinfo']=[dict(record,**bad)]
+    def test_commons_verifies_author_license_host_and_bytes(self):
+        raw=self.file.read_bytes()
+        record=dict(user='Maker',descriptionurl=self.page,
+                    url='https://upload.wikimedia.org/wikipedia/commons/a/ab/Demo_Artist_type_beat.wav',
+                    size=len(raw),sha1=hashlib.sha1(raw).hexdigest(),duration=3,mime='audio/wav')
+        fields=dict(Artist='Maker',Credit='<span class="int-own-work">Own work</span>',LicenseShortName='CC0',
+                    AttributionRequired='false',LicenseUrl='https://creativecommons.org/publicdomain/zero/1.0/')
+        def response(**kw):
+            tags={k:dict(value=v) for k,v in fields.items()}
+            info={**record,'extmetadata':tags,**kw}
+            return dict(pages=[dict(title='File:Demo Artist type beat.wav',imageinfo=[info])])
+        with patch.object(commons,'query') as metadata,patch.object(commons.open_beats,'_read') as fetch:
+            for bad in [dict(user='Another'),dict(url='https://another.invalid/music')]:
+                metadata.return_value=response(**bad)
                 with self.assertRaises(ValueError):
-                    commons.inspect(self.page)
-
-    def test_validation_rejects_truncated_media_and_still_lessons(self):
-        self.assertEqual(resolver.validate_media(self.file,'recording',3),3)
-        for kind,seconds in [('lesson',3),('recording',15)]:
-            with self.assertRaisesRegex(ValueError,'incomplete_media'):
-                resolver.validate_media(self.file,kind,seconds)
-        with patch.object(video,'run',return_value='out_time_us=20000'):
-            with self.assertRaisesRegex(ValueError,'incomplete_audio'):
-                resolver.validate_media(self.file,'recording',3)
+                    commons.acquire(self.page,self.root)
+            fields['LicenseShortName']='CC BY'
+            metadata.return_value=response()
+            with self.assertRaises(ValueError):
+                commons.acquire(self.page,self.root)
+            fetch.assert_not_called()
+            fields['LicenseShortName']='CC0'
+            metadata.return_value=response()
+            fetch.return_value=raw[:-1]
+            with self.assertRaises(ValueError):
+                commons.acquire(self.page,self.root)
+            fetch.return_value=raw
+            self.assertEqual(commons.acquire(self.page,self.root).sha256,self.item.sha256)
+            fields.update(LicenseShortName='Public domain',License='pd',Copyrighted='False')
+            del fields['LicenseUrl']
+            metadata.return_value=response()
+            self.assertEqual(commons.acquire(self.page,self.root).sha256,self.item.sha256)
+            requested=metadata.call_args.kwargs['iiextmetadatafilter'].split('|')
+            self.assertTrue(set(fields).issubset(requested))
+            del fields['Copyrighted']
+            metadata.return_value=response()
+            fetch.reset_mock()
+            session=resolver.Session(self.root)
+            row=dict(source=self.page,id='ref-1',kind='recording')
+            self.assertEqual(list(session.connector(ReferenceBox().box)([row])),[])
+            self.assertEqual(session.outcomes[self.page],'rights_unverified')
+            fetch.assert_not_called()
 
     @unittest.skipUnless(shutil.which('ffmpeg'),'Requires FFmpeg')
     def test_video_frame_clock_and_metadata(self):

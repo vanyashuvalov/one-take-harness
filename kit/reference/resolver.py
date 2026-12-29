@@ -1,4 +1,5 @@
 """A portable verified asset and sidecar, separate from discovery and analysis."""
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import math
@@ -6,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
 if __package__:
@@ -34,37 +36,6 @@ def probe(path):
     if data.returncode or len(data.stdout)>100_000:
         raise ValueError('Cannot probe reference asset')
     return json.loads(data.stdout)
-
-
-def validate_media(path,kind,expected):
-    """Check that the local file decodes across the full declared duration."""
-    from . import video
-    if (path.is_symlink() or not path.is_file() or path.suffix.lower() not in SUFFIXES
-            or not 0<path.stat().st_size<=LIMIT):
-        raise ValueError('invalid_media')
-    data=probe(path)
-    streams={s['codec_type'] for s in data['streams']}
-    seconds=float(data['format']['duration'])
-    if ('audio' not in streams or (kind=='lesson' and 'video' not in streams)
-            or not .25<=seconds<=1200 or not math.isclose(seconds,expected,abs_tol=1.1)):
-        raise ValueError('incomplete_media')
-    # A large timestamp gap can mimic a complete file. Count decoded samples
-    # on a new clock and use an actual moving-picture stream for lessons.
-    decoded=video.run('ffmpeg','-nostdin','-v','error','-xerror',
-                      *LOCAL_INPUT,'-i',str(path),'-map','0:a:0','-af','asetpts=N/SR/TB',
-                      '-progress','pipe:1','-nostats','-f','null','-',timeout=90)
-    times=re.findall(r'^out_time_us=(\d+)$',decoded,re.M)
-    if not times or abs(int(times[-1])/1e6-seconds)>.25:
-        raise ValueError('incomplete_audio')
-    if kind=='lesson':
-        # A cover image or a truncated video beside a complete soundtrack is insufficient.
-        for at in (0,max(0,seconds-.4)):
-            result=video.run('ffmpeg','-nostdin','-v','error','-xerror',*LOCAL_INPUT,
-                             '-ss',str(at),'-i',str(path),'-map','0:V:0','-frames:v','1',
-                             '-progress','pipe:1','-nostats','-f','null','-',timeout=30)
-            if not re.search(r'^frame=\s*1$',result,re.M):
-                raise ValueError('incomplete_video')
-    return seconds
 
 
 def load(manifest):
@@ -119,6 +90,7 @@ def load(manifest):
 
 def stage(item,folder,chapters=()):
     """Called by a trusted host after acquisition. No folder scanning, login or URL lookups."""
+    import license_policy
     src=item.path
     if (not src or src.is_symlink() or not src.is_file() or src.suffix.lower() not in SUFFIXES
             or not 0<src.stat().st_size<=LIMIT):
@@ -131,7 +103,8 @@ def stage(item,folder,chapters=()):
         # Include only stable public fields. Raw downloader output may contain signed URLs.
         doc=dict(schema='one-take-source-v1',filename=dest.name,sha256=item.sha256,
                  webpage_url=item.work,title=item.title,channel=item.author,duration=item.available,
-                 kind=item.kind,complete=item.complete,offset=item.offset,chapters=list(chapters or item.chapters))
+                 kind=item.kind,complete=item.complete,offset=item.offset,chapters=list(chapters or item.chapters),
+                 **license_policy.study_rights(True))
         manifest=folder/NAME
         manifest.write_text(json.dumps(doc,ensure_ascii=False,allow_nan=False,indent=2))
         load(manifest)
@@ -146,6 +119,7 @@ class Session:
     def __init__(self,folder):
         self.folder=Path(folder)
         self.cache={}
+        self.outcomes={}
         self.linked={}
 
     def acquire(self,key,download):
@@ -163,7 +137,7 @@ class Session:
             raise ValueError('Reference identity changed')
         return item
 
-    def connector(self,host):
+    def _verified_host(self,host):
         """Only an authorized host can supply media for a catalog listing."""
         from .matching import _linked
 
@@ -192,4 +166,72 @@ class Session:
             for key in keys:
                 if key in self.linked:
                     yield self.linked[key]
+        return lookup
+
+    def connector(self,box,host=None):
+        # Scope the host cache to this brief. A bad host match must not suppress acquisition.
+        if host:
+            host=self._verified_host(host)
+        import license_policy
+        from . import catalog, commons, download
+
+        def preflight(row):
+            page=row['source']
+            if page in self.cache:
+                return 'media_available'
+            if not download.YOUTUBE.fullmatch(page):
+                return None
+            if self.outcomes.get(page) in ('rights_unverified','unsupported_media'):
+                return self.outcomes[page]
+            try:
+                with license_policy.audit(box, 'listing', row.get('id')):
+                    return download.permission(catalog.youtube_details(page),row['kind'])
+            except (*commons.ERRORS,OverflowError):
+                return 'metadata_unavailable'
+
+        def lookup(leads):
+            # Keep the original host route. A verified host result needs no second download.
+            provided=set()
+            if host:
+                for item in host(leads):
+                    provided.add(item.work)
+                    yield item
+            rows=[r for r in leads if r['source'] not in provided and
+                  (r['source'].startswith(commons.BASE) or download.YOUTUBE.fullmatch(r['source']))]
+            # Inspect public metadata concurrently. Serialize writes to the per-brief cache.
+            # A transient failure is retryable. A rights rejection holds for this request.
+            with ThreadPoolExecutor(4) as pool:
+                decisions=list(pool.map(preflight,rows))
+            for row,decision in zip(rows,decisions):
+                page=row['source']
+                provider='Commons' if page.startswith(commons.BASE) else 'YouTube'
+                event=dict(provider=provider,id=row.get('id'),kind=row['kind'])
+                if decision and decision not in ('check_media','media_available'):
+                    if self.outcomes.get(page)!=decision:
+                        if decision in ('metadata_unavailable','rights_unverified'):
+                            event.update(license_policy.study_rights(False))
+                        box.event('refs.skipped',**event,reason=decision)
+                    self.outcomes[page]=decision
+                    continue
+                try:
+                    # Only the verified bundle lives through retries. Remove partial files
+                    # and the original transport copy whether staging succeeded or failed.
+                    with (TemporaryDirectory(dir=self.folder) as tmp,
+                          license_policy.audit(box, 'download', row.get('id'))):
+                        item=self.acquire(page,lambda: download.acquire(page,Path(tmp),row['kind'],lead=row))
+                    if item.kind!=row['kind']:
+                        raise ValueError('Wrong role for this media')
+                except (*commons.ERRORS,OverflowError,subprocess.TimeoutExpired) as error:
+                    reason=str(error) if isinstance(error,download.Unavailable) else 'acquisition_failed'
+                    if isinstance(error,license_policy.Rejected):
+                        reason='rights_unverified'
+                    if reason in ('metadata_unavailable','rights_unverified'):
+                        event.update(license_policy.study_rights(False))
+                    self.outcomes[page]=reason
+                    box.event('refs.acquisition_failed',**event,reason=reason,error=type(error).__name__)
+                    continue
+                if self.outcomes.get(page)!='media_available':
+                    box.event('refs.staged',**event,sha256=item.sha256,seconds=item.available)
+                self.outcomes[page]='media_available'
+                yield item
         return lookup

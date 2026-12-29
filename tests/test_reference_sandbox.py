@@ -11,9 +11,9 @@ import refs
 class ReferenceSandbox(ProjectCase):
     def setUp(self):
         super().setUp()
-        for api in ('socket.create_connection',
+        for api in ('socket.create_connection','reference.download.permission','reference.download.acquire',
                     'reference.commons.inspect','reference.commons.search','reference.open_beats._check',
-                    'reference.video.fetch','reference.catalog._local'):
+                    'reference.video._yt_dlp','reference.catalog._local'):
             self.enterContext(patch(api,side_effect=AssertionError(api)))
 
     def command(self,*args):
@@ -48,7 +48,7 @@ class ReferenceSandbox(ProjectCase):
         self.assertTrue(all('id' not in row for row in report['leads']))
 
     def test_failed_analysis_cleans_private_session(self):
-        with patch('reference.resolver.validate_media',side_effect=ValueError('invalid_media')):
+        with patch('reference.download._validate',side_effect=ValueError('invalid_media')):
             with self.assertRaisesRegex(ValueError,'invalid_media'):
                 self.command()
         self.assertEqual(list(self.root.iterdir()),[])

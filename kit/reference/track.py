@@ -389,21 +389,18 @@ def overview(source,label,root,*,analysis_only=False):
                             and digest(dest/f)==data.get('hashes',{}).get(f) for f in data['files'])):
                 return dict(data,folder=str(dest))
             raise ValueError('Incomplete track cache. Check '+dest.name+' and retry')
+        # Network acquisition belongs to Reference Box. A failed map must never trigger
+        # an independent URL download for a shorter passage.
+        if not label.startswith('local:') or not Path(source).is_file():
+            raise ValueError('Prepare a verified recording before mapping it')
         with tempfile.TemporaryDirectory(dir=root) as tmp:
             folder=Path(tmp)
-            path=source
-            if not label.startswith('local:'):
-                video.fetch(source,'-f','ba[ext=m4a]/ba/b','--max-filesize','128M',
-                            '-o',str(folder/'input.%(ext)s'))
-                path,=folder.glob('input.*')
             wav=folder/'mix.wav'
             # Protect the host against live sets and unusually long uploads.
-            video.run('ffmpeg','-nostdin','-v','error',*video.LOCAL_INPUT,'-i',str(path),'-map','0:a:0',
+            video.run('ffmpeg','-nostdin','-v','error',*video.LOCAL_INPUT,'-i',str(Path(source).resolve()),'-map','0:a:0',
                       '-t','1201','-ar',str(SR),'-ac','2','-c:a','pcm_f32le',str(wav),timeout=120)
             if not .25<=sf.info(wav).duration<=1200:
                 raise ValueError('Automatic maps cover recordings from 0.25 s to 20 min. Using passage only.')
-            if path!=source:
-                path.unlink()
             warnings=[]
             separated=False
             if model:

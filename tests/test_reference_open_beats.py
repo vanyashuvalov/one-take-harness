@@ -1,9 +1,13 @@
 """Synthetic HTML and in-memory audio. No network access or recorded music."""
+from dataclasses import replace
 from email.message import Message
+from hashlib import sha256
+from io import BytesIO
 import json
 import os
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -30,6 +34,14 @@ def page(title=TITLE, description='I produced this original beat from scratch.',
 def index(**changes):
     row = dict(source='freesound', license='cc0', title=TITLE, duration=98000, foreign_landing_url=URL)
     return json.dumps(dict(results=[{**row, **changes}])).encode()
+
+
+def fixture(seconds):
+    import numpy as np
+    import soundfile as sf
+    data = BytesIO()
+    sf.write(data, np.random.default_rng(7).normal(0, .01, seconds * 44100), 44100, format='MP3')
+    return data.getvalue()
 
 
 @patch.dict(os.environ, {'FREESOUND_API_KEY': ''})
@@ -66,7 +78,7 @@ class SearchTests(unittest.TestCase):
     def test_reject_nonmatching_leads_before_detail(self, read):
         for fields in (dict(title='Example Artists type beat'), dict(title='More ' + ARTIST),
                        dict(title=TITLE + ' loop'), dict(duration=59999), dict(source='other'),
-                       dict(foreign_landing_url=URL + '?mirror=1'),
+                       dict(license='by'), dict(foreign_landing_url=URL + '?mirror=1'),
                        dict(foreign_landing_url=URL.replace('.org', 'Xorg')),
                        dict(foreign_landing_url=URL.replace('://', '://user@'))):
             read.reset_mock()
@@ -75,11 +87,17 @@ class SearchTests(unittest.TestCase):
             self.assertEqual(read.call_count, 1)
 
     @patch.object(beats, '_read')
-    def test_reject_conflicting_listing_identity(self, read):
-        for detail in (page(duration=59),page(duration='nan'),page(title='Another Singer type beat'),
-                       page().replace(b'data-sound-id="123456"',b'data-sound-id="789"'),
-                       page().replace(b'content="Producer"',b'content="Other"')):
-            read.side_effect = [index(),detail]
+    def test_reject_weak_authorship_and_conflicting_metadata(self, read):
+        for detail in (page(description='Free beat!'), page(description='Not my original beat.'),
+                       page(description='I made this beat with a sample.'),
+                       page(description='I made this beat. Remix from a repost.'),
+                       page(description='I made this beat. Drums only.'),
+                       page(duration=59), page(duration='nan'), page(title='Another Singer type beat'),
+                       page().replace(b'zero/1.0/', b'by/4.0/'), page().replace(b'_815-', b'_816-'),
+                       page().replace(b'cdn.freesound.org', b'example.com'),
+                       page().replace(b'123456_', b'123457_'),
+                       page().replace(b'group="false"', b'group="true"')):
+            read.side_effect = [index(), detail]
             self.assertFalse(beats.search((ARTIST,))[0])
 
     @patch.object(beats, 'HTTPSConnection')
@@ -100,12 +118,43 @@ class SearchTests(unittest.TestCase):
                 response.read1.assert_not_called()
 
     @patch.object(beats, '_read')
-    def test_index_terms_do_not_trigger_media_access(self,read):
-        read.side_effect=[index(license=''),page()]
-        found,_=beats.search((ARTIST,))
-        self.assertEqual(len(found),1)
-        self.assertEqual(read.call_count,2)
-        self.assertNotIn('cdn.freesound.org',repr(found))
+    def test_recheck_before_reading_any_media(self, read):
+        read.side_effect = [index(), page()]
+        beat, = beats.search((ARTIST,))[0]
+        with TemporaryDirectory() as directory:
+            for changed in (page().replace(b'zero/1.0/', b'by/4.0/'), page(duration=99),
+                            page(description='I produced this beat. New edition.')):
+                read.reset_mock()
+                read.side_effect = [changed]
+                with self.assertRaises(ValueError):
+                    beats.acquire(beat, Path(directory))
+                self.assertEqual(read.call_count, 1)
+            read.reset_mock()
+            with self.assertRaises(ValueError):
+                beats.acquire(replace(beat, url='https://example.org/'), Path(directory))
+            read.assert_not_called()
+            self.assertFalse(list(Path(directory).iterdir()))
+
+    @patch.object(beats, '_read')
+    def test_count_decoded_seconds_and_keep_excerpt_private(self, read):
+        data = fixture(98)
+        read.side_effect = [index(), page(), page(), fixture(65), page(), data]
+        beat, = beats.search((ARTIST,))[0]
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            with self.assertRaises(ValueError):
+                beats.acquire(beat, folder)
+            self.assertFalse(list(folder.iterdir()))
+            source = beats.acquire(beat, folder)
+            self.assertEqual(read.call_args.args[:3], ('cdn.freesound.org', PATH, 'audio/mpeg'))
+            self.assertEqual((source.author, source.work, source.kind), ('Producer', URL, 'recording'))
+            self.assertFalse(source.complete)
+            self.assertAlmostEqual(source.available, 98., delta=.2)
+            self.assertEqual(source.sha256, sha256(data).hexdigest())
+            self.assertEqual(source.path.parent, folder)
+            self.assertFalse(source.path.stat().st_mode & 0o077)
+            self.assertEqual(source.path.read_bytes(), data)
+
 
     @patch.object(beats, '_read')
     def test_researcher_cannot_supply_a_download_or_grant_permission(self, read):
@@ -115,8 +164,10 @@ class SearchTests(unittest.TestCase):
             self.assertEqual(beats.check_pages([ARTIST],[dict(lead,url=url)])[0],[])
         self.assertFalse(beats.check_pages([ARTIST],[dict(lead,artist='Other')])[0])
         read.assert_not_called()
+        read.return_value=page(description='Free for profit.')
+        self.assertFalse(beats.check_pages([ARTIST],[dict(lead,license='cc0')])[0])
         read.return_value=page()
         checked,warnings=beats.check_pages([ARTIST],[lead,lead])
         self.assertEqual([item.url for item in checked],[URL])
         self.assertEqual(warnings,[])
-        self.assertEqual(read.call_count,1)
+        self.assertEqual(read.call_count,2)

@@ -1,5 +1,6 @@
 """Fail closed before composing in the two-stage One Take reference workflow."""
 from collections import Counter
+from http.client import HTTPException
 from tempfile import TemporaryDirectory
 import json
 import math
@@ -314,17 +315,29 @@ def _charts(refs,brief,names,guides,research,read,attempts):
     raise VisualOnly(session,doc['report'],rows)
 
 
-def _discover_beats(refs,names,pages=None):
+def _open_sources(refs,names,folder,pages=None,*,session=None):
+    import license_policy
     from . import open_beats
-    # Publisher pages supply leads only. A matched recording must come from
-    # the host and pass the same evidence checks as any other reference.
     with refs.box.operation('refs.search',kind='recording',local_only=False) as log:
-        beats,warnings=(open_beats.search(names) if pages is None else open_beats.check_pages(names,pages))
+        with license_policy.audit(refs.box, 'listing'):
+            beats,warnings=(open_beats.search(names) if pages is None else open_beats.check_pages(names,pages))
         candidates=[dict(provider='Freesound',artist=b.author,title=b.title,source=b.url,duration=b.duration)
                     for b in beats]
         refs._register('recording',candidates)
-        log.update(matches=len(beats),public_matches=len(beats),issues=warnings,provider='Freesound',
+        log.update(matches=len(beats),public_matches=len(beats),issues=warnings,provider='CC0',
                    provider_error=bool(warnings),ids=[r['id'] for r in candidates])
+    items={}
+    session=session or resolver.Session(folder)
+    for beat,candidate in zip(beats,candidates):
+        try:
+            with license_policy.audit(refs.box, 'download', candidate.get('id')):
+                item=session.acquire(beat.url,lambda: open_beats.acquire(beat,folder))
+            refs.box.event('refs.staged',provider='Freesound',sha256=item.sha256,seconds=item.available)
+        except (ValueError,TypeError,KeyError,OSError,RuntimeError,HTTPException,subprocess.TimeoutExpired) as exc:
+            refs.box.event('refs.acquisition_failed',provider='CC0',error=type(exc).__name__)
+            continue
+        items['web-'+item.sha256]=item
+    return items
 
 
 def run(refs, brief, research, read, compose, *, supplied=None, required=(), offline=False,
@@ -348,9 +361,10 @@ def run(refs, brief, research, read, compose, *, supplied=None, required=(), off
     # The public connector is scoped to a single brief. Only the verified analysis
     # survives the session. No file from a previous invocation can enter the pool.
     with TemporaryDirectory(prefix='one-take-refs-') as temp:
-        web=bool(names and not offline)
-        if connect and not offline:
-            connect=resolver.Session(Path(temp)).connector(connect)
+        web=resolver.Session(Path(temp)) if not offline else None
+        if web:
+            # The same public sources remain available with or without a host connector.
+            connect=web.connector(refs.box,connect)
         doc=_research(refs,brief,research,read,required,offline,attempts,names,connect,style,attached,web)
     session,rows=_read(refs,brief,doc,read,user_reading(doc),attempts)
     review=dict(document=doc['sha256'],images=len(doc['images']),chapters=len(rows),offline=offline,
@@ -368,8 +382,7 @@ def run(refs, brief, research, read, compose, *, supplied=None, required=(), off
 
 
 def _research(refs,brief,research,read,required,offline,attempts,names,connect,style,attached,web):
-    if web and style:
-        _discover_beats(refs,names)
+    media=_open_sources(refs,names,web.folder,session=web) if web and names and style else {}
     reason=''
     secondary=[]
     feedback=[]
@@ -378,7 +391,7 @@ def _research(refs,brief,research,read,required,offline,attempts,names,connect,s
             findings=None
             if names and not offline:
                 matching.discover(refs,names,attempt,style=style)
-            inventory=dict(attached)
+            inventory={**media,**attached}
             found=matching.inventory(refs,names,inventory,offline=offline,connect=connect,style=style)
             if names:
                 findings=found.describe()
@@ -387,7 +400,7 @@ def _research(refs,brief,research,read,required,offline,attempts,names,connect,s
             visible=found.visible(inventory,required)
             # Three links or three tracks covering only one artist still leave gaps.
             # Allow tutorial nominations even if recordings are already available.
-            needs_pages=bool(web and style and (sum(s.kind=='recording' for s in visible.values())<3
+            needs_pages=bool(web and names and style and (sum(s.kind=='recording' for s in visible.values())<3
                                      or len({s.author.casefold() for s in visible.values() if s.kind=='lesson'})<2
                                      or not all(row['available'] for row in findings['coverage'])))
             response=research(choose_request(brief,visible,offline=offline,gaps=reason,findings=findings,
@@ -399,7 +412,9 @@ def _research(refs,brief,research,read,required,offline,attempts,names,connect,s
                 reply=json.loads(response)
                 pages,notes=intake.receive(refs,names,reply)
                 if pages:
-                    _discover_beats(refs,names,pages)
+                    fresh=_open_sources(refs,names,web.folder,pages,session=web)
+                    media.update(fresh)
+                    inventory.update(fresh)
             if not offline:
                 # The researcher may have discovered additional titles outside the initial page.
                 expanded=matching.resolve(refs,names,inventory,style=style)
@@ -410,7 +425,7 @@ def _research(refs,brief,research,read,required,offline,attempts,names,connect,s
                     if set(linked.matches)-set(found.matches):
                         response=research(choose_request(brief,linked.visible(inventory,required),findings=findings,
                                           gaps='Additional current search results matched. Recheck the selection.'))
-                feedback=intake.report(refs,notes,inventory,linked)
+                feedback=intake.report(refs,notes,inventory,linked,web.outcomes if web else {})
             if style and names and not offline and not required:
                 # Never replace available audio or an explicit request with a chart.
                 eligible=matching.resolve(refs,names,inventory,style=True).visible(inventory,required)

@@ -200,6 +200,44 @@ def library_files(root):
             and f.is_file() and f.resolve().is_relative_to(library)]
 
 
+def selected(refs,tokens,*,start,seconds):
+    """Use managed acquisition for a manual selection, then keep only study artifacts."""
+    from tempfile import TemporaryDirectory
+    from . import matching, resolver
+
+    current={row['id']:row for row in matching._recent(refs)}
+    if not tokens or any(token not in current for token in tokens):
+        raise ValueError('Use public IDs from this brief. Run find before review --download.')
+    if not (0<=start<86400 and .25<=seconds<=60):
+        raise ValueError('Choose a nonnegative offset and a window of 0.25 to 60 seconds')
+    rows=[dict(current[t],credit=matching._author(current[t])) for t in dict.fromkeys(tokens)]
+    if len({r['source'] for r in rows})!=len(rows):
+        raise ValueError('Choose one role per public source.')
+    root=refs.box.root/'.study'
+    if root.is_symlink():
+        raise ValueError('Reference storage must be project-local')
+    root.mkdir(exist_ok=True)
+    with TemporaryDirectory(prefix='selected-',dir=root) as tmp:
+        session=resolver.Session(tmp)
+        sources=[]
+        lessons=[]
+        for item in session.connector(refs.box)(rows):
+            # Read the verified manifest to retain the publisher, role and analysis-only mode.
+            manifest=str(item.path.with_name(resolver.NAME).relative_to(refs.box.root))
+            sources.append(manifest)
+            if item.kind=='lesson':
+                lessons.append(manifest)
+        gaps=[]
+        for row in rows:
+            outcome=session.outcomes.get(row['source'],'metadata_only')
+            if outcome!='media_available':
+                gaps.append(f"{row['id']} · {outcome}. No media studied.")
+        # An empty selection must never reopen unrelated passages from this brief.
+        if not sources:
+            return build(refs,(),studies=[],gaps=gaps)
+        return build(refs,sources,lessons=lessons,start=start,seconds=seconds,gaps=gaps)
+
+
 def build(refs,sources,*,lessons=(),start=0,seconds=60,library=False,studies=None,credits=(),guides=(),figures=(),gaps=()):
     box=refs.box
     root=box.root/'.study'

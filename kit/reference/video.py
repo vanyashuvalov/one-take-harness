@@ -1,5 +1,7 @@
-"""Inspect public YouTube/TikTok tutorials or extract a short local video window."""
+"""Inspect public listings or extract a window from a verified lesson or local video."""
 import argparse
+from contextlib import contextmanager
+from tempfile import TemporaryDirectory
 import json
 import math
 from pathlib import Path
@@ -21,6 +23,11 @@ def full(source):
     """yt:ID is a short form that survives any shell and host."""
     if isinstance(source, str) and re.fullmatch(r'yt:[A-Za-z0-9_-]{11}', source):
         return 'https://www.youtube.com/watch?v='+source[3:]
+    if isinstance(source,str):
+        short=re.fullmatch(r'https://(?:youtu\.be/|(?:m\.|www\.)?youtube\.com/shorts/)'
+                           r'([A-Za-z0-9_-]{11})(?:\?si=[A-Za-z0-9_-]+)?',source)
+        if short:
+            return 'https://www.youtube.com/watch?v='+short[1]
     return source
 
 
@@ -49,14 +56,41 @@ def run(*args, timeout=60):
     return p.stdout
 
 
-def fetch(url, *args):
+def _yt_dlp(url, *args):
     deno = Path(sys.executable).with_name('deno')  # Full installs it beside Python.
     runtime = f'deno:{deno}' if deno.is_file() else 'node'
     # Ignore personal settings and credentials. Each invocation handles one video.
     return run(sys.executable, '-m', 'yt_dlp', '--ignore-config', '--no-playlist',
                '--no-plugin-dirs', '--no-progress', '--js-runtimes', runtime,
                '--socket-timeout', '12', '--retries', '1', '--fragment-retries', '1',
-               '--match-filter', '!is_live', *args, '--', url, timeout=150)
+               *args, '--', url, timeout=150)
+
+
+def _transfer(url,folder,kind,info):
+    # Bind the extractor to the exact publisher record again before the first byte.
+    # A recording needs just audio. A lesson needs synchronized picture and audio.
+    fmt=('b[protocol=https][height<=720][ext=mp4]/b[protocol=https][height<=720]/'
+         'bv[protocol=https][height<=720][ext=mp4]+ba[protocol=https][ext=m4a]'
+         if kind=='lesson' else 'ba[protocol=https][ext=m4a]/ba[protocol=https]/b[protocol=https]')
+    check=f"!is_live & id = {url[-11:]} & channel_id = {info['channel_id']} & duration = {info['duration']}"
+    target=str(folder).replace('%','%%')+'/source.%(ext)s'
+    raw=_yt_dlp(url,'--match-filter',check,'--max-filesize','128M','-f',fmt,
+                '--print','after_move:%(.{id,channel_id,duration,chapters})j',
+                '--no-simulate','-o',target)
+    if not raw.strip():
+        raise ValueError('No verified media stream')
+    return json.loads(raw)
+
+
+@contextmanager
+def fetch(source,kind):
+    """Resolve the old URL interface once, then share one verified file with every analyzer."""
+    if not __package__ and str(Path(__file__).resolve().parents[1]) not in sys.path:
+        sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+    from reference import download, resolver
+    with TemporaryDirectory(prefix='one-take-fetch-') as tmp:
+        item=download.acquire(source,tmp,kind)
+        yield str(resolver.stage(item,Path(tmp)/'asset'))
 
 
 def bundle(source):
@@ -75,7 +109,7 @@ def info(source):
     if staged:
         return staged[1]
     if remote(source):
-        raw = fetch(source, '--simulate', '--print',
+        raw = _yt_dlp(source, '--simulate', '--print',
                     '%(.{id,title,channel,duration,chapters})j')
         if not raw.strip():
             raise ValueError('No playable video found')
@@ -97,19 +131,12 @@ def clip(source, start, seconds, out, frames=3):
         if staged[0].kind!='lesson':
             raise ValueError('The packet contains a recording, not a video lesson')
         source=str(staged[0].path)
-    online = remote(source)
+    if urlsplit(str(source)).scheme:
+        with fetch(source,'lesson') as manifest:
+            return clip(manifest,start,seconds,out,frames)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=False)
-    path, offset = source, start
-    if online:
-        # Keep the original soundtrack paired with the screen. Do not reuse a stale clip.
-        fetch(source, '--download-sections', f'*{start}-{start+seconds}',
-              '-f','bv[height<=1080][vcodec^=avc]+ba[ext=m4a]/b[height<=1080]/b',
-              '--merge-output-format','mp4', '-o', str(out/'clip.%(ext)s'))
-        path, = out.glob('clip.*')
-        offset = 0
-    else:
-        path = Path(source).resolve()
+    path, offset = Path(source).resolve(), start
     origin=start+(staged[0].offset if staged else 0)
     ff = ('ffmpeg','-nostdin','-v','error','-n',*LOCAL_INPUT)
     wav = out/'audio.wav'

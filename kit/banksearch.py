@@ -17,6 +17,7 @@ import soundfile as sf
 
 from patchtags import words as _terms
 from soundbox import active
+from license_policy import BANKS as _LICENSE
 
 
 @dataclass(frozen=True)
@@ -31,12 +32,6 @@ class Hit:
 # Audio terms come from the banks' README and sample license, not the code licenses.
 _GM = 'gleitz/midi-js-soundfonts'
 _TONE = 'nbrosowsky/tonejs-instruments'
-_LICENSE = {
-    'FluidR3_GM': ('CC BY 3.0 US', 'by/3.0/us'),
-    'MusyngKite': ('CC BY-SA 3.0', 'by-sa/3.0'),
-    'FatBoy': ('CC BY-SA 3.0', 'by-sa/3.0'),
-    'Tonejs': ('CC BY 3.0', 'by/3.0'),
-}
 _FAILURES = (OSError, ValueError, HTTPException, sf.SoundFileError)
 _MAX_ROOTS = 16
 

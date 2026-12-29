@@ -121,22 +121,18 @@ class VisualStudy(ProjectCase):
         self.write.assert_not_called()
 
     def test_connector_uses_only_fresh_search(self):
-        beat=open_beats.Beat('Demo Artist type beat','Producer','https://example.invalid/track',80)
+        beat=open_beats.Beat('Demo Artist type beat','Producer','https://example.invalid/track',80,'Demo Artist','proof')
         self.web.return_value=([beat],[])
         p=self.root/'input.wav'
         sf.write(p,np.zeros(8000*80),8000)
         item=library.Source(beat.url,beat.title,'recording',p,hashlib.sha256(p.read_bytes()).hexdigest(),
                             available=80,author=beat.author)
         self.refs.begin()
-        production._discover_beats(self.refs,self.names)
-        current={}
-        self.assertFalse(matching.resolve(self.refs,self.names,current,style=True).matches)
-        matching.inventory(self.refs,self.names,current,connect=lambda leads:[item],style=True)
-        # The style lookup also returns two written guides. Count only audio matches.
-        found=matching.resolve(self.refs,self.names,current,style=True)
-        self.assertEqual([row['source'] for row in found.matches.values() if row['kind']=='recording'],[beat.url])
+        with patch.object(open_beats,'acquire',return_value=item):
+            current=production._open_sources(self.refs,self.names,self.root)
+        self.assertEqual(len(matching.resolve(self.refs,self.names,current,style=True).matches),1)
         self.refs.begin()
-        self.assertFalse(matching.resolve(self.refs,self.names,current).matches)
+        self.assertFalse(matching.resolve(self.refs,self.names,current,style=True).matches)
 
 
     def test_manual_rights_claim_never_appears_as_a_verified_source(self):
@@ -148,7 +144,7 @@ class VisualStudy(ProjectCase):
                 return self.choose(prompt)
             offered.append(offer['sources'])
             return json.dumps(dict(public_pages=[dict(artist=self.names[0],url=unchecked,license='cc0')]))
-        with patch('reference.video.fetch') as acquire, self.assertRaises(production.VisualOnly):
+        with patch.object(open_beats,'acquire') as acquire, self.assertRaises(production.VisualOnly):
             with patch('reference.visual_study.secrets.randbelow',return_value=0):
                 production.run(self.refs,self.brief,researcher,self.read,self.write,attempts=2)
         self.assertEqual(len(offered),2)
@@ -156,9 +152,9 @@ class VisualStudy(ProjectCase):
         acquire.assert_not_called()
         self.write.assert_not_called()
 
-    def test_verified_host_file_returns_to_researcher(self):
+    def test_verified_page_returns_to_researcher_and_expires(self):
         url='https://freesound.org/people/Producer/sounds/123456/'
-        beat=open_beats.Beat('Demo Artist type beat','Producer',url,80)
+        beat=open_beats.Beat('Demo Artist type beat','Producer',url,80,'Demo Artist','proof')
         offered=[]
         files=[]
         def researcher(prompt):
@@ -167,19 +163,19 @@ class VisualStudy(ProjectCase):
                 return self.choose(prompt)
             offered.append(offer['sources'])
             return json.dumps(dict(public_pages=[dict(artist=self.names[0],url=url)]))
-        def decoded(leads):
-            if url not in {r["source"] for r in leads}:
-                return []
-            p=self.root/'from-host.wav'
+        def decoded(accepted,folder):
+            self.assertEqual(accepted,beat)
+            p=folder/'temporary.wav'
             sf.write(p,np.zeros(8000*80),8000)
             files.append(p)
-            return [library.Source(url,beat.title,'recording',p,hashlib.sha256(p.read_bytes()).hexdigest(),available=80,author=beat.author)]
-        with patch.object(open_beats,'check_pages',return_value=([beat],[])) as checked, patch(
+            return library.Source(url,beat.title,'recording',p,hashlib.sha256(p.read_bytes()).hexdigest(),available=80,author=beat.author)
+        with patch.object(open_beats,'check_pages',return_value=([beat],[])) as checked, patch.object(
+                open_beats,'acquire',side_effect=decoded), patch(
                 'reference.visual_study.secrets.randbelow',return_value=0), self.assertRaises(production.VisualOnly):
-            production.run(self.refs,self.brief,researcher,self.read,self.write,attempts=1,connect=decoded)
+            production.run(self.refs,self.brief,researcher,self.read,self.write,attempts=1)
         self.assertEqual(len(offered),2)
         self.assertNotIn(url,json.dumps(offered[0]))
         self.assertIn(url,json.dumps(offered[1]))
         checked.assert_called_once_with(self.names,[dict(artist=self.names[0],url=url)])
-        self.assertTrue(files[0].exists())  # The connected file belongs to the host.
+        self.assertFalse(files[0].exists())
         self.write.assert_not_called()

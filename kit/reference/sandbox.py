@@ -1,4 +1,4 @@
-"""Isolated checks for public search and media analysis."""
+"""Isolated checks for public search and media analysis. Neither requires license metadata."""
 from collections import Counter
 
 from . import matching
@@ -19,7 +19,7 @@ def listings(refs, artists):
 
 
 def _signal(folder, number, kind):
-    from . import resolver, video
+    from . import download, resolver, video
     from .library import Source
 
     lesson=kind=='lesson'
@@ -29,7 +29,7 @@ def _signal(folder, number, kind):
     video.run('ffmpeg','-nostdin','-v','error','-f','lavfi','-i',
               f'anoisesrc=sample_rate=44100:amplitude=0.08:seed={number}',
               *picture,'-c:a','pcm_s16le','-t','3',str(path),timeout=15)
-    seconds=resolver.validate_media(path,kind,3)
+    seconds=download._validate(path,kind,3)
     return Source(f'https://fixture.invalid/{number}',f'Test signal {number}',kind,path,
                   resolver.digest(path),available=seconds,complete=True,author='One Take test')
 
@@ -45,7 +45,6 @@ def media(refs):
         asset=_signal(root,number,kind)
         items.append(session.acquire(asset.work,lambda: asset))
     # Exercise the same bundle, map, frame and integrity checks used by the producer.
-    # The offline diagnostic also runs on Core and cannot qualify as a C session.
     folders=[production._analyze(refs,item,require_stems=False) for item in items]
     by_folder={p['folder']:p for p in evidence.passages(root)}
     passages=[by_folder[f] for f in folders if f in by_folder]

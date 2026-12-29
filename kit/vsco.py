@@ -17,6 +17,8 @@ from zlib import error as ZlibError
 
 import soundfile as sf
 
+import license_policy
+from license_policy import CC0
 from instruments import remember
 from multisample import Bank
 from patchtags import words
@@ -30,7 +32,6 @@ REV = '28092772094b2d9f1148d84cea97f4545b8c687d'
 TREE_URL = f'https://api.github.com/repos/{REPO}/git/trees/{REV}?recursive=1'
 PAGE = f'https://github.com/{REPO}/blob/{REV}/'
 RAW = f'https://raw.githubusercontent.com/{REPO}/{REV}/'
-CC0 = 'https://creativecommons.org/publicdomain/zero/1.0/'
 ERRORS = (OSError, HTTPException, ValueError, sf.SoundFileError)
 
 
@@ -110,7 +111,7 @@ def _parse_tree(data):
                     or not isinstance(row.get('sha'), str) or not re.fullmatch('[0-9a-f]{40}', row['sha'])):
                 raise ValueError('Invalid VSCO file metadata')
             files[row['path']] = (row['size'], row['sha'])
-    if files.get('LICENSE') != (6555, '670154e3538863b2d9891fd5483160fbdfc89164'):
+    if not license_policy.vsco(files.get('LICENSE')):
         raise ValueError('Unexpected VSCO license')
     return files
 

@@ -49,8 +49,8 @@ def choose_request(brief, library, *, offline=False, gaps='', findings=None, web
                  '"lesson_search" for practical videos. Submit each URL once. Both are arrays of {"url":"canonical page URL",'
                  '"artist":"requested artist"}. Include new leads beyond the host list and try alternatives '
                  'when previous_submissions reports listing_only or unavailable media. '
-                 'Search by the sound and producer. Submit original publisher pages. '
-                 'The host matches catalog results with available media. A listing or chart alone is insufficient. '
+                 'Search by the sound and the producers, including original public-domain or CC0 material. '
+                 'The module checks creator pages, obtains verified open files and returns usable IDs. '
                  'Do not fetch music yourself. Report any remaining gaps.')
     return ('Research only. A separate producer chooses the music. '+search+
         ' Select only the supplied IDs for this brief. Public listings without media are leads only. '

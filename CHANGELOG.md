@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Automatic reference acquisition.** Managed C checks public results for eligible recordings and video lessons, verifies the media and prepares them for study. For manual searches, use `kit/refs.py review --download ID ...`. Run `kit/license_policy.py` to inspect the source rules and decisions.
+
 - **Reference Box.** Search recordings and lessons for the current brief. Open the analysis, charts and timed video frames together in one review.
 - **Workflow C.** A researcher prepares the material and the producer studies it before writing. The project log tracks catalog results, analyzed passages and confirmed reviews separately.
 

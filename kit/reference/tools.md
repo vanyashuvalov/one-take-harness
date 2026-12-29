@@ -20,22 +20,48 @@ The three strips share one clock with the spectrogram. A quiet interval can be t
 
 ## Test Reference Box
 
-Both tests run in a temporary project. They leave the current brief untouched and delete their files on exit.
+Both tests skip license checks in a temporary project. They leave the current brief untouched and delete their files on exit.
 
 - `.venv/bin/python kit/refs.py test --artist "Artist A" --artist "Artist B"` lists matching releases, type beats and production lessons. It fetches public catalog metadata only.
 - `.venv/bin/python kit/refs.py test` runs offline. It generates three noise signals and two test videos, then validates, stages and analyzes all five files.
 
+The regular download command still checks the source before requesting media.
+
 ## Review current search results
 
-Inspect the IDs returned by `find` with `.venv/bin/python kit/refs.py open ID`. A public listing can supply a title, artist, duration or lesson chapters. It does not supply the recording. Once the relevant studies are ready, run `.venv/bin/python kit/refs.py review` without starting a new brief.
+Run `.venv/bin/python kit/refs.py review --download ref-1 ref-4` with the actual IDs returned by `find`. This experimental command keeps each result’s role, checks the publisher again, studies eligible files and removes the temporary downloads. Read the report and open its images. Failed sources appear as gaps. Pass the same arguments to `review.js` in a visual host. Do not start another brief between search and review.
 
-For a prepared source packet, pass `source-01/source.info.json` to `review`. Add `--lesson` before a video packet. The analyzer verifies the local media, file hash, duration and role. An imported sidecar cannot trigger a network fetch.
+Run `.venv/bin/python kit/license_policy.py` from the project root for the policy summary and recorded checks in this brief. It reads the local log without contacting providers. A passed license check says nothing about delivery, decoding or musical quality.
+
+## Download and study a source
+
+Managed C checks the public results for this brief and downloads eligible media automatically. Retries reuse the verified copy. Temporary sources are removed after preparation. The project keeps analysis and receipts in `.study`. No local collection is searched.
+
+For a manual download, use a current public result ID, a YouTube watch page, `yt:VIDEO_ID` or a Wikimedia Commons file page. An ID keeps its original role. Add `--lesson` for a direct video URL. Choose a new output directory inside the project. The older `stage` command still works.
+
+```sh
+.venv/bin/python kit/refs.py download "$PAGE" --out source-01
+.venv/bin/python kit/reference/video.py source-01/source.info.json
+.venv/bin/python kit/refs.py review --new source-01/source.info.json
+```
+
+The first command saves the media and a compact `source.info.json` with the publisher, URL, title, file hash, duration, role and available chapters. The remaining commands work offline. To use another machine, move that directory as a unit.
+
+A public search result starts with `rights_status=unknown`. The catalog keeps its metadata even if the recording cannot be acquired. A verified file gets `rights_status=study_only` in `source.info.json`. Both records carry `commercial_use=not_cleared`. These are internal workflow labels. They grant no permission to reuse audio, commercially or otherwise.
+
+For YouTube, the publisher check looks for a first-person CC0 declaration or an explicit dedication to the public domain. It must cover the composition and recording together, or the video and its audio for a lesson. The English text check can miss other wording and cannot prove ownership. A free label, a pack license or a researcher's assertion is insufficient. A separate channel check covers [SFXMint public effects](https://sfxmint.com/license) for audio-only sound studies. Check [platform permissions](https://www.youtube.com/t/terms) separately before automated access.
+
+On Wikimedia Commons, the uploader must match the artist and declare their own work. The module accepts CC0 with the official link or an explicit public-domain record with matching `License=pd`, `LicenseShortName=Public domain` and `Copyrighted=False`. Only the latter can omit the license link. Both routes check attribution requirements and file identity. Freesound recordings still require CC0.
+
+If a page fails, use the reason to choose the next step. `rights_unverified` means no media request was made. `metadata_unavailable` means the publisher details could not be checked. `transport_failed` or `proxy_denied` means the transfer failed. Short audio or missing video fails verification. A successful download adds zero seconds of study until the analyzer processes the file.
+
+For a lesson use `review --new --lesson source-01/source.info.json`. The analyzer checks the file hash, streams, duration and role. A prepared packet is for analysis only. A sidecar cannot authorize a download or prove who created a file. Generic downloader JSON is not accepted.
 
 A trusted acquisition host can package an authorized `Source` with `reference.resolver.stage(item, new_folder, chapters)`. Each chapter has `at` in file-relative seconds and `title`. To join a live C run use `resolver.load(manifest)[0]` in the host’s `connect(leads)` only for an exact current result. Pass only packets acquired for this request. Do not send private paths to the researcher.
 
 ## Preparing a writer session
 
-Use `reference.production.run` for managed C. Full provides the stem separation needed to verify recordings. Core can still inspect the mix with the standalone tools. A host runs an independent researcher, then a producer who studies the evidence before writing. Keep source files and the answer key outside the producer room. Use a separate research project per concurrent brief.
+Use `reference.production.run` for managed C. A host runs an independent researcher, then a producer who studies the evidence before writing. Keep source files and the answer key outside the producer room. Use a separate research project per concurrent brief.
 
 ```python
 from refs import ReferenceBox
@@ -48,9 +74,9 @@ result = run(ReferenceBox(research_room), brief, research, read, compose,
 
 For a free-form request, pass the public artist credits in `artists`. For a simple “Artist x Artist type beat” request the host can infer them. For genre-only briefs describe the sound without the artist prefix. If the credit is ambiguous, extract it explicitly in the host. Keep private names, paths and the rest of the brief out of public searches.
 
-Search each artist separately. For several named artists the first pass also looks up collaborations by performer ID and checks the credited names. For a type beat, search for producer uploads under the combined names and each name separately. All three recordings can come from other producers, even when artist releases are available. Keep each uploader’s credit and explain the example’s limits. A shared producer does not establish an artist match. Public URLs identify leads. They count as recordings only after actual media analysis.
+Search each artist separately. For several named artists the first pass also looks up collaborations by performer ID and checks the credited names. For a type beat, search for producer uploads under the combined names and each name separately. All three recordings can come from other producers, even when artist releases are available. Verify recording rights at the source. Keep each uploader’s credit and explain the example’s limits. A shared producer does not establish an artist match. Public URLs identify leads. They count as recordings only after actual media analysis.
 
-C never searches local folders, archives or previous projects. For an explicit attachment use `supplied`, a mapping of IDs to `reference.library.Source` objects, and include each work ID in `required`. Omit both for a plain prompt. For a web-only brief, the host must supply matching media through `connect` to complete managed C. Without it, a search can still return listings and charts. Additional attachments do not replace the public search. For an explicit offline request, use supplied material only.
+C never searches local folders, archives or previous projects. The former inventory callback and the `folders` and `archives` options are removed. For an explicit attachment use `supplied`, a mapping of IDs to `reference.library.Source` objects, and include each work ID in `required`. Omit both for a plain prompt. Additional attachments do not replace the public search. For an explicit offline request, use supplied material only.
 
 The researcher selects IDs from `sources` into `recordings` and `lessons`. Add `fit` for each indirect recording and report any missing evidence in `gaps`.
 
@@ -98,7 +124,7 @@ Search failures, chapter failures and failed media studies have separate counter
 .venv/bin/python kit/reference/study.py "$TUTORIAL" --start 60 --tutorial
 ```
 
-Use an authorized video page, `yt:VIDEO_ID`, a prepared source packet or a local file. TikTok supports metadata inspection only. Set `--seconds` up to 60. One study per call. The first call on a recording separates stems and can take as long as the recording, so run it in the background if your shell stops long commands. Later passages are quick.
+Use an eligible public page, `yt:VIDEO_ID`, a prepared source packet or a local file. TikTok supports metadata inspection only. Set `--seconds` up to 60. One study per call. The first call on a recording separates stems and can take as long as the recording, so run it in the background if your shell stops long commands. Later passages are quick.
 
 For online media, use the full map, pitch statistics and rhythm analysis. Timed notes and MIDI below apply to editable material supplied by the listener.
 
@@ -107,7 +133,7 @@ For online media, use the full map, pitch statistics and rhythm analysis. Timed 
 - **Timeline.** Every 6 s: level, side %, band %, strongest pitch classes. Pulse candidates can be half or double the tempo.
 - **Files.** `map.png` shows the shape of the whole recording. `notes.csv`, `hits.csv` and `notes.mid` cover all of it. The stems and `mix.wav` lie beside them.
 
-Prepared source packets support up to 20 minutes and 128 MiB per file. Long local recordings can still use passage analysis. After a broken analysis delete its folder in `.study`. Without audio input use the text and images, and say so. In Codex one call delivers everything:
+Automatic YouTube acquisition covers up to 20 minutes and 128 MiB. Commons has a 32 MiB limit. Long local recordings can still use passage analysis. After a broken analysis delete its folder in `.study`. Without audio input use the text and images, and say so. In Codex one call delivers everything:
 
 ```js
 store("study", (await tools.exec_command({cmd:"cat kit/reference/study.js"})).output)
@@ -131,7 +157,7 @@ await eval(load("study"))(source, start, tutorial, seconds)
 .venv/bin/python kit/reference/video.py "$URL" --start 90 --seconds 60 --frames 5 --out passage
 ```
 
-The first call lists chapters. The second requires an authorized video lesson and saves frames, audio and `window.json`. For a niche style search tutorials by producer, title and local vocabulary, and prefer a session walkthrough or a beat remake. Open the frames: piano roll, grid, mutes, note tails.
+The first call lists chapters. The second requires an eligible video lesson and saves frames, audio and `window.json`. For a niche style search tutorials by producer, title and local vocabulary, and prefer a session walkthrough or a beat remake. Open the frames: piano roll, grid, mutes, note tails.
 
 Note the link, the time and one thing you can use. A title or snippet proves nothing. If a source fails, take another and report what you could verify.
 

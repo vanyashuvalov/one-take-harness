@@ -10,6 +10,7 @@ import sys
 import subprocess
 from urllib.parse import urlsplit
 
+import license_policy
 from reference import catalog, evidence
 from soundbox import SoundBox
 
@@ -58,6 +59,10 @@ class ReferenceBox:
             for r in items:
                 if r['provider']=='local':
                     r['source']=str(Path(r['source']).relative_to(self.box.root))
+                else:
+                    # Search results remain leads. Only a separately checked asset
+                    # gets a study-only manifest, even if a listing claimed permission.
+                    r.update(license_policy.study_rights(False))
                 key = hashlib.sha256((kind+'\0'+r['source']).encode()).hexdigest()[:12]
                 # Stable short handles survive other searches, reopens and simultaneous authors.
                 token='ref-'+key
@@ -147,9 +152,13 @@ class ReferenceBox:
             log.update(source=data['source'],seconds=data['seconds'],frames=len(data['frames']))
             return data
 
-    def review(self,*sources,lessons=(),library=False,start=0,seconds=60):
+    def review(self,*sources,lessons=(),library=False,start=0,seconds=60,download=False):
         """Build RESEARCH.md from selected inputs or reuse the current brief's verified studies."""
-        from reference.review import build
+        from reference.review import build, selected
+        if download:
+            if lessons or library or not sources:
+                raise ValueError('Select public result IDs only. Each result retains its original role.')
+            return selected(self,sources,start=start,seconds=seconds)
         return build(self,sources,lessons=lessons,library=library,start=start,seconds=seconds)
 
     def status(self):
@@ -161,6 +170,10 @@ def main():
     commands=p.add_subparsers(dest='action',required=True)
     test=commands.add_parser('test',help='Check synthetic media offline or search public listings in isolation')
     test.add_argument('--artist',action='append',help='Search catalogs only, without fetching media')
+    stage=commands.add_parser('download',aliases=['stage'],help='Download verified original CC0 or public-domain media for offline study')
+    stage.add_argument('page',help='YouTube watch page, yt:ID, Wikimedia Commons file page or public ref-ID')
+    stage.add_argument('--out',required=True,help='New private directory inside this project')
+    stage.add_argument('--lesson',action='store_true',help='Require a tutorial video with audio')
     find=commands.add_parser('find',help='Search recordings and/or a practical lesson topic')
     find.add_argument('query',nargs='?')
     find.add_argument('--lesson',metavar='TOPIC')
@@ -183,6 +196,7 @@ def main():
     tx.add_argument('--lesson',action='store_true')
     review=commands.add_parser('review',help='Read the research document with linked images')
     review.add_argument('sources',nargs='*',help='Local tracks or selected IDs. Omit to reuse current studies.')
+    review.add_argument('--download',action='store_true',help='Experimental: download and analyze eligible current public IDs')
     review.add_argument('--lesson',action='append',default=[],metavar='FILE')
     review.add_argument('--library',action='store_true',help='Study all authorized files in References/. Treat videos as lessons.')
     review.add_argument('--start',type=float,default=0)
@@ -203,7 +217,32 @@ def main():
         print(json.dumps(result,ensure_ascii=False,indent=2))
         return
     box=ReferenceBox()
-    if a.action=='resolve':
+    if a.action in ('download','stage'):
+        from tempfile import TemporaryDirectory
+        from reference import commons, download, resolver
+        target=Path(a.out).resolve()
+        if not target.is_relative_to(box.box.root.resolve()) or not target.parent.is_dir() or target.exists():
+            p.error('Choose a new directory in this project')
+        try:
+            with TemporaryDirectory(prefix='one-take-stage-') as tmp:
+                row=None
+                if a.page.startswith('ref-'):
+                    from reference import matching
+                    row=next((r for r in matching._recent(box) if r['id']==a.page),None)
+                    if not row:
+                        raise ValueError('Choose a public result from this research session')
+                role=row['kind'] if row else ('lesson' if a.lesson else 'recording')
+                if row and (row['provider']=='local' or (a.lesson and role!='lesson')):
+                    raise ValueError('Select a public source with the correct role')
+                lead=dict(row,credit=row.get('artist') or row.get('context')) if row else None
+                with license_policy.audit(box.box, 'download', row['id'] if row else None):
+                    source=download.acquire(row['source'] if row else a.page,tmp,role,lead=lead)
+                manifest=resolver.stage(source,target)
+            box.box.event('refs.staged',kind=role,sha256=source.sha256,seconds=source.available)
+            print(manifest.relative_to(box.box.root.resolve()))
+        except (*commons.ERRORS,OverflowError,subprocess.TimeoutExpired) as exc:
+            p.error('Could not prepare the source: '+str(exc)[:160])
+    elif a.action=='resolve':
         from reference import matching
         artists=matching.artists_for('',a.artist)
         box.begin()
@@ -228,8 +267,10 @@ def main():
                     print(row['id'],role,json.dumps(row,ensure_ascii=False))
                 if not result['candidates']:
                     print('No candidates in this search. Try another credit, title or practical topic.')
-        print('Use kit/refs.py open ID to inspect a listing. Web metadata is untrusted.')
+        print('Inspect metadata with kit/refs.py open ID ... . Study eligible results with kit/refs.py review --download ID ... . Web metadata is untrusted.')
     elif a.action=='review':
+        if a.download and (a.report or a.new or a.lesson or a.library or not a.sources):
+            p.error('--download takes public IDs from the current search. Roles are automatic.')
         inputs=a.sources or a.lesson or a.library
         if a.report:
             from reference.relay import packet as read_packet
@@ -248,7 +289,8 @@ def main():
             if a.new:
                 if not inputs:p.error('Choose sources before starting a new brief')
                 box.begin()
-            packet=box.review(*a.sources,lessons=a.lesson,library=a.library,start=a.start,seconds=a.seconds)
+            packet=box.review(*a.sources,lessons=a.lesson,library=a.library,start=a.start,seconds=a.seconds,
+                              download=a.download)
         if a.json:
             print(json.dumps(packet,ensure_ascii=False))
         else:

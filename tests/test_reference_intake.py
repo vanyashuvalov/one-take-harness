@@ -18,7 +18,7 @@ class Intake(ProjectCase):
         self.names=('Demo Artist','Second Artist')
         self.page=commons.BASE+'Demo_Artist_type_beat.wav'
         self.url='https://www.youtube.com/watch?v=11111111111'
-        self.entry=commons.Record(self.page,'Demo Artist type beat','Producer',65,'audio/wav')
+        self.entry=commons.Record(self.page,'Demo Artist type beat','Producer',65,100,'hash','file','audio/wav')
 
     def test_lesson_phrasings_still_need_credit_and_production_context(self):
         for title in ("How Starboy makes evil beats for Demo Artist", "Como fazer beats no estilo do Demo Artist",
@@ -59,13 +59,11 @@ class Intake(ProjectCase):
         self.assertFalse(list(matching._recent(self.refs)))
 
     def test_researcher_can_nominate_a_new_public_file_and_get_a_real_handle(self):
-        def supply(leads):
-            self.assertEqual([row['source'] for row in leads],[self.page])
-            path=self.root/'demo.wav'
+        def acquired(page,folder,kind,*,lead=None):
+            path=folder/'demo.wav'
             sf.write(path,np.random.default_rng(1).normal(0,.01,(65*8000,2)),8000)
-            return [library.Source(self.page,self.entry.title,'recording',path,resolver.digest(path),
-                                   available=65,complete=True,author=self.entry.artist)]
-        get=Mock(side_effect=supply)
+            return library.Source(page,self.entry.title,kind,path,resolver.digest(path),
+                                  available=65,complete=True,author=self.entry.artist)
         prompt_log=[]
         def researcher(prompt):
             offer=json.loads(prompt.splitlines()[-1])
@@ -75,14 +73,15 @@ class Intake(ProjectCase):
                 patch('reference.guides.discover',return_value=([],[])),\
                 patch.object(open_beats,'search',return_value=([],[])),\
                 patch.object(commons,'inspect',return_value=self.entry),\
+                patch.object(commons,'acquire',side_effect=acquired) as get,\
                 self.assertRaises(production.Incomplete):
-            production.run(self.refs,'Demo Artist type beat',researcher,Mock(),Mock(),attempts=2,connect=get)
+            production.run(self.refs,'Demo Artist type beat',researcher,Mock(),Mock(),attempts=2)
         self.assertFalse(prompt_log[0]['sources'])
         self.assertEqual(len(prompt_log[1]['sources']),1)
         self.assertEqual(next(iter(prompt_log[1]['sources'].values()))['work'],self.page)
         self.assertEqual(prompt_log[2]['discovery']['previous_submissions'][0]['status'],'media_available')
         self.assertEqual(get.call_count,1)
-        self.assertTrue((self.root/'demo.wav').is_file())
+        self.assertFalse(get.call_args.args[1].exists())
         self.assertEqual(self.refs.status()['recording']['seconds'],0)
 
     def test_creator_pages_after_repeated_listings_are_checked(self):
