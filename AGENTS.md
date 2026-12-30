@@ -14,6 +14,8 @@ Write original music using the local tools in this folder with `.venv/bin/python
 3. **Study selected IDs** (writes `RESEARCH.md`)
    `.venv/bin/python kit/prep.py study --recordings R01,R02 --lessons L01`
    Fallback only if unable to choose: `--skip`. Read the digest and open any linked plots before composing.
+   *If you cannot run `scan`/`study` in your environment:* do not bypass the gate or give up. Give the user this one command to run in the project folder, wait for them to say done, then read `RESEARCH.md` and continue:
+   `<harness>/.venv/bin/python <harness>/kit/prep.py auto "<brief>"`
 4. **Pick sounds after study** (match the studied character)
    `.venv/bin/python kit/prep.py palette "<character>" --roles "808,kick,clap,hat,snare"`
    `.venv/bin/python kit/prep.py palette "<character>" --pack P01 --roles "808,kick,clap,hat,snare"`

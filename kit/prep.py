@@ -295,6 +295,16 @@ def main():
     study_p.add_argument('--start', type=float, default=0)
     study_p.add_argument('--json', action='store_true')
 
+    auto_p = sub.add_parser('auto', help='Run scan + auto-select + study in one command (for user terminal handoff)')
+    auto_p.add_argument('brief', help='Style or artist brief')
+    auto_p.add_argument('--limit', type=int, default=20)
+    auto_p.add_argument('--lesson-query', dest='lesson_query')
+    auto_p.add_argument('--target-recordings', type=int, default=2, dest='target_recordings')
+    auto_p.add_argument('--target-lessons', type=int, default=1, dest='target_lessons')
+    auto_p.add_argument('--seconds', type=float, default=60)
+    auto_p.add_argument('--start', type=float, default=0)
+    auto_p.add_argument('--json', action='store_true')
+
     pal_p = sub.add_parser('palette', help='Find and import drum/synth sounds matching the analyzed character')
     pal_p.add_argument('character', help='Sound character described after study')
     pal_p.add_argument('--roles', default='808,kick,clap,hat,snare')
@@ -307,6 +317,20 @@ def main():
     if a.action == 'env':
         status = check_env()
         print(json.dumps(status, indent=2) if a.json else format_env(status))
+        return 0
+
+    if a.action == 'auto':
+        rbox = refs.ReferenceBox()
+        refs.pool(rbox, a.brief, limit=a.limit, lesson_query=a.lesson_query)
+        packet, manifest = refs.choose(
+            rbox, skip=True,
+            target_recordings=a.target_recordings, target_lessons=a.target_lessons,
+            seconds=a.seconds, start=a.start,
+        )
+        if a.json:
+            print(json.dumps({'manifest': manifest, 'packet': packet}, ensure_ascii=False))
+        else:
+            print(_format_study(packet, manifest))
         return 0
 
     if a.action == 'scan':
