@@ -6,7 +6,7 @@ __pycache__/
 .samples/
 .soundbox/
 .takes/
-.surge/
+.surge
 .study/
 ideas.json
 start.txt
