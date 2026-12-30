@@ -135,7 +135,7 @@ class Results(list):
         if self.pages:
             if self.nearby:
                 rows.append(f'No page names this sound. Broader {self.nearby} kits, which may contain it:')
-            rows.extend(['Publisher leads (verify rights and contents, use box.pack(page))', str(self.pages)])
+            rows.extend(['Publisher leads (use box.pack(page) to inspect)', str(self.pages)])
         if self.origins:
             rows.append('Listed one-shots by provider or pack: '+str(self.origins))
             if len(self.origins)==1:

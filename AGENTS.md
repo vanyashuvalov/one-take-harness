@@ -31,7 +31,7 @@ When something blocks you, tell the listener in their language and in two or thr
 
 ## Required for music work
 
-For new originals, the reference step is **enforced by `Session(...)`**: you cannot create a new `Session` until references are chosen, downloaded, and analyzed into `RESEARCH.md`.
+For new originals, the reference step is **enforced by `Session(...)`**: you cannot create a new `Session` until references are chosen, prepared, and analyzed into `RESEARCH.md`.
 
 1. Search a blind candidate list (no URLs, channels, or extra metadata):
    ```sh
@@ -43,7 +43,7 @@ For new originals, the reference step is **enforced by `Session(...)`**: you can
    # fallback:
    .venv/bin/python kit/refs.py choose --skip
    ```
-3. Read the printed digest (and open the linked images / `RESEARCH.md`) before calling `Session(...)` and making musical decisions. Do not skip downloading or restrict research to text-only summaries unless the listener explicitly requests offline work.
+3. Read the printed digest (and open the linked images / `RESEARCH.md`) before calling `Session(...)` and making musical decisions. Do not skip reference preparation or restrict research to text-only summaries unless the listener explicitly requests offline work.
 
 (For non-interactive host runs, `compose.py` and `.venv/bin/python kit/refs.py prepare "<brief>"` remain available and write the same `.study/reference_ready.json` manifest.)
 
@@ -60,7 +60,7 @@ await eval((await tools.exec_command({cmd:"cat kit/reference/review.js"})).outpu
 ```
 
 - Other hosts run `.venv/bin/python kit/refs.py review` with the same arguments and open every printed image. No arguments reuse current studies. For a missing figure reopen its chapter with `--report PATH --chapter N`. Report any gaps. Use `--new` only once per brief.
-- For public artist or style searches, use the two-step blind flow above (`refs.py pool "<brief>"` then `refs.py choose --recordings ... --lessons ...` or `--skip`). Low-level `find`/`open`/`download` commands remain available for debugging and explicit manual links. Use the full workflow when length is unspecified.
+- For public artist or style searches, use the two-step blind flow above (`refs.py pool "<brief>"` then `refs.py choose --recordings ... --lessons ...` or `--skip`). Low-level `find`/`open`/`stage` commands remain available for debugging and explicit manual links. Use the full workflow when length is unspecified.
 - For selected public IDs, use `.venv/bin/python kit/refs.py review --download ID ...` or pass `"--download"` and the IDs to the review helper. Inspect the resulting chapters and images. Keep gaps explicit. The diagnostic `test` command never counts as research.
 - Edits: open the song with `Session.open()`. Change only the requested parts. Earlier revisions stay available. Without `song.json`, work on a copy.
 - Production: use Session and its Sound Box. Inspect source cards and plots before choosing. Python may extend the tools. Never substitute a standalone generator.
@@ -80,7 +80,7 @@ Before choosing, bring full cards and legible plots into context. For comparison
 ### Explore and hear
 
 - [Reference Box](kit/reference/tools.md) · `kit/refs.py open ID ...` checks recording matches and lesson chapters. Use `kit/refs.py review` for one document with all current verified passages. See the image instructions above. Search the web for other sources. Report direct coverage separately from a successful export.
-- Use host web search. [Study](kit/reference/tools.md#study-a-passage) · `.venv/bin/python kit/reference/study.py SOURCE --start SECONDS` accepts an eligible public page, `yt:VIDEO_ID`, a prepared packet or a project file. Managed C downloads verified recordings and lessons automatically. A listing or download alone proves no study. Inspect the recording map, stems, pitch estimates, timeline and images. Add `--tutorial` for video frames.
+- Use host web search. [Study](kit/reference/tools.md#study-a-passage) · `.venv/bin/python kit/reference/study.py SOURCE --start SECONDS` accepts an eligible public page, `yt:VIDEO_ID`, a prepared packet or a project file. Managed C prepares recordings and lessons automatically. A listing or download alone proves no study. Inspect the recording map, stems, pitch estimates, timeline and images. Add `--tutorial` for video frames.
 - [References](kit/reference/tools.md) · `.venv/bin/python kit/reference/video.py URL` lists chapters. Select a passage for frames and audio. In the same folder, `analyze.py` maps pulse, grid, bands and stereo. `pitches.py` estimates notes or compares a reference and aligned draft.
 - [Listening](kit/EAR.md#audio-input) · `.venv/bin/python kit/hear.py FILE_OR_ID ... --start 0 --seconds 8` prints cards, then the plots to open with your image tool and the audio to attach if your host accepts it. "hear" below means this command. In Codex the [JS helpers](kit/EAR.md#audio-input) deliver plots and native audio in one call.
 - [Knowledge](kit/KNOWLEDGE.md) · `.venv/bin/python kit/desk.py find "topic"` searches genres, form, technique, synthesis, effects, mix and [vocals](kit/vocal/render.md). Voice scores and stem mixing are local. Singing requires a separate engine.

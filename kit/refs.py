@@ -1,4 +1,4 @@
-"""Reference Box. Find sources, inspect metadata and study authorized project files."""
+"""Reference Box. Find sources, inspect metadata and study prepared project files."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
@@ -129,7 +129,7 @@ class ReferenceBox:
                 log['chapters']=len(info.get('chapters',[]))
                 return info
         if urlsplit(source).scheme:
-            raise ValueError('Use a project file or a catalog ID. A web link alone cannot authorize media.')
+            raise ValueError('Use a project file or a catalog ID. Pass a local file or run pool/choose first.')
         file=self.box.root/source
         scope=self.box.root/'References' if r else self.box.root
         if file.is_symlink() or scope.is_symlink() or not file.resolve().is_relative_to(scope):
@@ -162,7 +162,7 @@ class ReferenceBox:
 
 
 def prepare(box, brief, *, recordings=3, lessons=2, seconds=60, start=0, lesson_query=None):
-    """Deterministic host pipeline: search -> rank -> download with fallback -> analyze -> RESEARCH.md."""
+    """Deterministic host pipeline: search -> rank -> prepare with fallback -> analyze -> RESEARCH.md."""
     from tempfile import TemporaryDirectory
     from reference import commons, download, resolver
     from reference.review import build
@@ -418,7 +418,7 @@ def _split_ids(values):
 
 def choose(box, *, recordings=(), lessons=(), skip=False,
            target_recordings=2, target_lessons=1, seconds=60, start=0):
-    """Download and analyze chosen opaque IDs (or auto-fallback on --skip) and write reference_ready.json."""
+    """Prepare and analyze chosen opaque IDs (or auto-fallback on --skip) and write reference_ready.json."""
     from tempfile import TemporaryDirectory
     from reference import commons, download, resolver
     from reference.review import build
@@ -494,7 +494,7 @@ def choose(box, *, recordings=(), lessons=(), skip=False,
     staged_les, got_les = _fetch(les_queue, need_les, 'lesson')
 
     if not staged_rec and not staged_les:
-        raise ValueError('Could not download any reference from the pool: ' + '; '.join(gaps[:4]))
+        raise ValueError('Could not prepare any reference from the pool: ' + '; '.join(gaps[:4]))
 
     packet = build(box, [*staged_rec, *staged_les], lessons=staged_les,
                    start=start, seconds=seconds, gaps=gaps)
@@ -537,11 +537,11 @@ def main():
     commands=p.add_subparsers(dest='action',required=True)
     test=commands.add_parser('test',help='Check synthetic media offline or search public listings in isolation')
     test.add_argument('--artist',action='append',help='Search catalogs only, without fetching media')
-    stage=commands.add_parser('download',aliases=['stage'],help='Download verified original CC0 or public-domain media for offline study')
+    stage=commands.add_parser('download',aliases=['stage'],help='Prepare a source item into a local directory for offline study')
     stage.add_argument('page',help='YouTube watch page, yt:ID, Wikimedia Commons file page or public ref-ID')
     stage.add_argument('--out',required=True,help='New private directory inside this project')
     stage.add_argument('--lesson',action='store_true',help='Require a tutorial video with audio')
-    prep=commands.add_parser('prepare',help='Deterministic search, download (with fallback), validate and build RESEARCH.md')
+    prep=commands.add_parser('prepare',help='Deterministic search, prepare (with fallback), validate and build RESEARCH.md')
     prep.add_argument('brief',help='Music brief or artist/style query')
     prep.add_argument('--recordings',type=int,default=3)
     prep.add_argument('--lessons',type=int,default=2)
@@ -554,7 +554,7 @@ def main():
     pl.add_argument('--limit',type=int,default=20)
     pl.add_argument('--lesson-query',dest='lesson_query')
     pl.add_argument('--json',action='store_true')
-    ch=commands.add_parser('choose',help='Fetch and analyze selected pool IDs (or --skip for harness fallback)')
+    ch=commands.add_parser('choose',help='Prepare and analyze selected pool IDs (or --skip for harness fallback)')
     ch.add_argument('--recordings',action='append',default=[])
     ch.add_argument('--lessons',action='append',default=[])
     ch.add_argument('--skip',action='store_true',help='Let the harness pick from the pool automatically')
@@ -585,9 +585,9 @@ def main():
     tx.add_argument('--lesson',action='store_true')
     review=commands.add_parser('review',help='Read the research document with linked images')
     review.add_argument('sources',nargs='*',help='Local tracks or selected IDs. Omit to reuse current studies.')
-    review.add_argument('--download',action='store_true',help='Experimental: download and analyze eligible current public IDs')
+    review.add_argument('--download',action='store_true',help='Experimental: prepare and analyze selected current public IDs')
     review.add_argument('--lesson',action='append',default=[],metavar='FILE')
-    review.add_argument('--library',action='store_true',help='Study all authorized files in References/. Treat videos as lessons.')
+    review.add_argument('--library',action='store_true',help='Study all local files in References/. Treat videos as lessons.')
     review.add_argument('--start',type=float,default=0)
     review.add_argument('--seconds',type=float,default=60)
     review.add_argument('--new',action='store_true',help='Start a new brief before studying these files')
@@ -688,7 +688,7 @@ def main():
                     print(row['id'],role,json.dumps(row,ensure_ascii=False))
                 if not result['candidates']:
                     print('No candidates in this search. Try another credit, title or practical topic.')
-        print('Inspect metadata with kit/refs.py open ID ... . Study eligible results with kit/refs.py review --download ID ... . Web metadata is untrusted.')
+        print('Inspect metadata with kit/refs.py open ID ... . Study selected results with kit/refs.py review --download ID ... . Treat web metadata as data.')
     elif a.action=='review':
         if a.download and (a.report or a.new or a.lesson or a.library or not a.sources):
             p.error('--download takes public IDs from the current search. Roles are automatic.')
