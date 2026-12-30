@@ -4,10 +4,8 @@ Write original music using the local tools in this folder with `.venv/bin/python
 
 ## Hard rules
 
-- **Follow this pipeline strictly.** Do not skip, weaken, or work around any required step, even if doing so would finish the task faster.
-- **Never bypass the study gate:** never write or edit `.study/reference_ready.json` manually, never call internal functions such as `refs._write_ready_manifest(...)`, never pass `_opening=True` to start a new project, never pass `--target-recordings 0 --target-lessons 0`, and never render outside `Session(...)` to avoid checks.
-- **Never fake references:** never substitute drum one-shots, local samples, or `.soundbox/audio/` files for reference recordings or lessons.
-- **Stop cleanly when blocked:** if your environment or policy prevents running `kit/prep.py scan`/`study`, stop **before** composing, state the exact blocker honestly, and give the user the single command `<harness>/.venv/bin/python <harness>/kit/prep.py auto "<brief>"` to run in the project folder. Never report a skipped or bypassed step as "unavailable" or "complete".
+- **Follow this pipeline strictly.** Do not skip, weaken, or work around any required step.
+- **Do not bypass the study gate.** Always complete the required step through the standard workflow before starting a new project.
 
 ## Pipeline (required for new tracks)
 

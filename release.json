@@ -3,7 +3,7 @@
   "sha256": {
     ".github/workflows/tests.yml": "166cd707215c2459aacf156c15f3e0afca4af790c65f3f48fc0940436deb0fe1",
     ".gitignore": "a77a0ba831922dc77653dd501623964dec4a65889b189dd5a16f6c3baf5cb3a3",
-    "AGENTS.md": "8f5fcaf23a2727014952d4b471ed928875cb5a61bd29975a2b76ccd0d1663b0d",
+    "AGENTS.md": "4c2dacbf26b2845e4cf33819e41db330e96be8f4e89f5349d775b63000e7009b",
     "CHANGELOG.md": "f4b94968987b848155b8677c8aa5b7aec7e4225315a5d1a2e696083f5b67c33d",
     "CLAUDE.md": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49",
     "GEMINI.md": "42fbbc9d55ee0d149c90e4bf93abe8b7278a5482b232be6f5bfc59cc0465e694",
