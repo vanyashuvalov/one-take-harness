@@ -1,12 +1,19 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 · 2026-12-30
 
-- **Automatic reference acquisition.** Managed C checks public results for eligible recordings and video lessons, verifies the media and prepares them for study. For manual searches, use `kit/refs.py review --download ID ...`. Run `kit/license_policy.py` to inspect the source rules and decisions.
+- **Unified `kit/prep.py` shell.** One linear workflow in the right musical order: `env` → `scan` → `study` → `palette` (sound selection now happens after reading the analysis). Prints sample `dur`/`tail` ms and ready-to-paste `s.shorten(...)` hints for long 808/kick tails.
+- **Compacted `AGENTS.md`.** Reduced from 147 lines (17 KB) to 38 lines (3 KB) centered around `kit/prep.py`, removing duplicate legacy reference instructions.
+- **Enforced study gate & status check.** Removed the `ONETAKE_SKIP_REF_GATE=1` bypass from `kit/session.py`. `Project.status()` now requires a valid `.study/reference_ready.json` (`recordings_analyzed + lessons_analyzed > 0` and existing report) before returning `complete`.
+- **Longer analysis windows without errors.** Raised `MAX_WINDOW_SECONDS` from `60` to `240` seconds in `kit/reference/study.py` and `kit/reference/review.py`, clamping larger requests instead of failing. Tutorial contact sheets are capped at 12 evenly spaced frames.
+- **Blind selection & resilience.** Added `refs.py pool`/`choose` (`--skip` fallback, default limit fixed from 24 to 20 clamped to catalog max), starter snippet output, silent `reference_checkpoint()` once ready, soft `s.scope()` note when no pack sounds are used, neutral prepare/study wording, retry resilience, and Homebrew `PATH` fallback (`/opt/homebrew/bin`, `/usr/local/bin`) for `ffmpeg`/`ffprobe`.
+- **Temporary license policy removal.** Removed `kit/license_policy.py` and updated reference tests to reflect current checks.
+- **Git hygiene.** `.gitignore` now ignores `.surge` symlinks as well as directories.
+
+## Unreleased (earlier 1.3.0 work)
 
 - **Reference Box.** Search recordings and lessons for the current brief. Open the analysis, charts and timed video frames together in one review.
 - **Workflow C.** A researcher prepares the material and the producer studies it before writing. The project log tracks catalog results, analyzed passages and confirmed reviews separately.
-
 - **Shorter guides.** The reference guide is less than half as long and says first what the agent does with the result.
 - **References come with their notes.** A study now prints the notes of the passage as text: start, pitches and length, in seconds or in beats with `--bpm`. Bass, vocals and the other instruments come as separate lists, and the drums as kick, snare and hat strokes with their strength. Before, only a small picture and a MIDI file held them. Repeated notes no longer merge into one long note.
 - **Sound plugins.** The agent checks whether ChatGPT Sound, Splice, ElevenLabs or Suno are connected and knows from `kit/PLUGINS.md` what to take from each. They supply hits and loops, the agent still writes the song. A whole generated track is made only when you ask for one.

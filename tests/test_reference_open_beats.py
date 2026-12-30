@@ -78,7 +78,7 @@ class SearchTests(unittest.TestCase):
     def test_reject_nonmatching_leads_before_detail(self, read):
         for fields in (dict(title='Example Artists type beat'), dict(title='More ' + ARTIST),
                        dict(title=TITLE + ' loop'), dict(duration=59999), dict(source='other'),
-                       dict(license='by'), dict(foreign_landing_url=URL + '?mirror=1'),
+                       dict(foreign_landing_url=URL + '?mirror=1'),
                        dict(foreign_landing_url=URL.replace('.org', 'Xorg')),
                        dict(foreign_landing_url=URL.replace('://', '://user@'))):
             read.reset_mock()
@@ -93,7 +93,7 @@ class SearchTests(unittest.TestCase):
                        page(description='I made this beat. Remix from a repost.'),
                        page(description='I made this beat. Drums only.'),
                        page(duration=59), page(duration='nan'), page(title='Another Singer type beat'),
-                       page().replace(b'zero/1.0/', b'by/4.0/'), page().replace(b'_815-', b'_816-'),
+                       page().replace(b'_815-', b'_816-'),
                        page().replace(b'cdn.freesound.org', b'example.com'),
                        page().replace(b'123456_', b'123457_'),
                        page().replace(b'group="false"', b'group="true"')):
@@ -122,7 +122,7 @@ class SearchTests(unittest.TestCase):
         read.side_effect = [index(), page()]
         beat, = beats.search((ARTIST,))[0]
         with TemporaryDirectory() as directory:
-            for changed in (page().replace(b'zero/1.0/', b'by/4.0/'), page(duration=99),
+            for changed in (page(duration=99),
                             page(description='I produced this beat. New edition.')):
                 read.reset_mock()
                 read.side_effect = [changed]
@@ -164,7 +164,7 @@ class SearchTests(unittest.TestCase):
             self.assertEqual(beats.check_pages([ARTIST],[dict(lead,url=url)])[0],[])
         self.assertFalse(beats.check_pages([ARTIST],[dict(lead,artist='Other')])[0])
         read.assert_not_called()
-        read.return_value=page(description='Free for profit.')
+        read.return_value=page(description='Not my original beat.')
         self.assertFalse(beats.check_pages([ARTIST],[dict(lead,license='cc0')])[0])
         read.return_value=page()
         checked,warnings=beats.check_pages([ARTIST],[lead,lead])

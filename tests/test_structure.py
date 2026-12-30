@@ -369,8 +369,10 @@ class Guide(Case):
 
     def test_the_short_guide_is_one_text_and_its_calls_work(self):
         guide = (ROOT/'AGENTS.md').read_text()
-        guide = guide[guide.index('## Tool guide'):]
-        self.assertEqual(guide.replace('](kit/', '](').rstrip(), (ROOT/'kit'/'MAP.md').read_text().rstrip())
+        self.assertIn('kit/prep.py env', guide)
+        self.assertIn('kit/prep.py scan', guide)
+        self.assertIn('kit/prep.py study', guide)
+        self.assertIn('kit/prep.py palette', guide)
         from effects import reverb
         s = self.song()
         s.bar(4).phrase('lead', [(0, 'A3', 1), (1, 57, 1), (2, '5', 1), (3, chord('Am7'), 1, .8)])

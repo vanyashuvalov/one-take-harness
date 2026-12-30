@@ -30,3 +30,18 @@ class ProjectCase(unittest.TestCase):
         self.addCleanup(os.chdir, os.getcwd())
         self.root = Path(folder.name).resolve()
         os.chdir(self.root)
+        seed_study(self.root)
+
+
+def seed_study(root):
+    """Create a minimal verified study manifest for offline unit tests."""
+    import json
+    study_dir = Path(root) / '.study' / 'fixture'
+    study_dir.mkdir(parents=True, exist_ok=True)
+    report = study_dir / 'RESEARCH.md'
+    report.write_text('# Fixture research\n')
+    (Path(root) / '.study' / 'reference_ready.json').write_text(json.dumps({
+        'report': str(report.relative_to(root)),
+        'recordings_analyzed': 1,
+        'lessons_analyzed': 1,
+    }))

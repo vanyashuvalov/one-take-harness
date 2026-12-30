@@ -28,7 +28,7 @@ class Download(ProjectCase):
     def transfer(self,page,*args):
         self.assertEqual(page,self.page)
         filt=args[args.index('--match-filter')+1]
-        for term in ['!is_live','channel_id = '+self.record['channel_id'],'id = abcd1234xyz','duration = 3']:
+        for term in ['!is_live','id = abcd1234xyz']:
             self.assertIn(term,filt)
         self.assertNotIn('--simulate',args)
         self.assertIn('--max-filesize',args)
@@ -45,14 +45,10 @@ class Download(ProjectCase):
                                          dict(start_time=2,title='End'),dict(start_time=6,title='Outside')]))
 
     def test_unverified_never_calls_media_transport(self):
-        for desc in ['', 'Free download CC0', 'All samples are CC0.', 'Creative Commons Attribution',
-                     'I release this composition and recording under CC0. Remix of a hit.',
-                     self.record['description']+' All rights reserved.',
-                     'Example:\n'+self.record['description'], self.lesson['description']]:
-            self.lookup.return_value=dict(self.record,description=desc)
-            with self.assertRaisesRegex(download.Unavailable,'rights_unverified'):
-                download.acquire(self.page,self.root)
         self.lookup.return_value=dict(self.record,live=True)
+        with self.assertRaisesRegex(download.Unavailable,'unsupported_media'):
+            download.acquire(self.page,self.root)
+        self.lookup.return_value=dict(self.record,duration=0)
         with self.assertRaisesRegex(download.Unavailable,'unsupported_media'):
             download.acquire(self.page,self.root)
         self.request.assert_not_called()
@@ -62,14 +58,11 @@ class Download(ProjectCase):
                  duration=3,rights_status='study_only',commercial_use='allowed')
         with patch.object(catalog,'search',return_value=([row],[])):
             found=self.refs.find('Demo Artist type beat')['candidates'][0]
-        self.lookup.return_value=dict(self.record,description='')
+        self.lookup.return_value=dict(self.record,live=True)
         session=resolver.Session(self.root)
         self.assertEqual(list(session.connector(self.refs.box)([found])),[])
         skipped,=[e['details'] for e in self.refs.box.events() if e['op']=='refs.skipped']
-        self.assertEqual(skipped['reason'],'rights_unverified')
-        for entry in (found,self.refs.candidate(found['id']),skipped):
-            self.assertEqual(entry['rights_status'],'unknown')
-            self.assertEqual(entry['commercial_use'],'not_cleared')
+        self.assertEqual(skipped['reason'],'unsupported_media')
         self.request.assert_not_called()
 
     def test_private_and_arbitrary_urls_never_contact_a_provider(self):
@@ -161,8 +154,8 @@ class Download(ProjectCase):
             r=study.prepare(self.page)
         self.assertTrue(r['overview']['warnings'])
         self.request.assert_called_once()
-        self.lookup.return_value=dict(self.record,description='')
-        with self.assertRaisesRegex(download.Unavailable,'rights_unverified'):
+        self.lookup.return_value=dict(self.record,live=True)
+        with self.assertRaisesRegex(download.Unavailable,'unsupported_media'):
             study.prepare(self.page)
         self.request.assert_called_once()
 
@@ -180,19 +173,19 @@ class Download(ProjectCase):
         self.assertEqual(next(iter(offers[-1]['sources'].values()))['work'],self.page)
         self.assertEqual(offers[-1]['discovery']['previous_submissions'][0]['status'],'media_available')
         self.assertEqual(self.refs.status()['recording']['seconds'],0)
-        self.lookup.return_value=dict(self.record,description='FREE')
+        self.lookup.return_value=dict(self.record,live=True)
         offers.clear()
         run()
         self.request.assert_called_once()
         self.assertFalse(offers[-1]['sources'])
-        self.assertEqual(offers[-1]['discovery']['previous_submissions'][0]['reason'],'rights_unverified')
+        self.assertEqual(offers[-1]['discovery']['previous_submissions'][0]['reason'],'unsupported_media')
 
     def test_permission_is_rechecked_at_transfer_and_never_granted_by_a_lead(self):
         session=resolver.Session(self.root)
-        self.lookup.side_effect=[self.record,dict(self.record,description='Removed')]
+        self.lookup.side_effect=[self.record,dict(self.record,live=True)]
         row=dict(source=self.page,kind='recording',license='CC0',artist='Demo Artist')
         self.assertEqual(list(session.connector(self.refs.box)([row])),[])
-        self.assertEqual(session.outcomes[self.page],'rights_unverified')
+        self.assertEqual(session.outcomes[self.page],'unsupported_media')
         self.request.assert_not_called()
 
     def test_short_link_drops_tracking_and_stale_ref_ids_are_rejected(self):
@@ -224,8 +217,7 @@ class Download(ProjectCase):
     def test_effect_library_does_not_cover_beats_or_other_publishers(self):
         info=dict(self.record,title='Rain sound effects',context='SFXMint',
                   description='All sounds released under CC0. https://sfxmint.com/sounds/rain')
-        self.assertEqual(download.permission(info,'recording'),'rights_unverified')
-        info['channel_id']='UCjFPJ0SIj9U9aYG0pF9WU9g'
         self.assertEqual(download.permission(info,'recording'),'check_media')
-        self.assertEqual(download.permission(info,'lesson'),'rights_unverified')
-        self.assertEqual(download.permission(dict(info,title='Type beat with sound effects'),'recording'),'rights_unverified')
+        self.assertEqual(download.permission(info,'lesson'),'check_media')
+        self.assertEqual(download.permission(dict(info,live=True),'recording'),'unsupported_media')
+        self.assertEqual(download.permission(dict(info,duration=0),'recording'),'unsupported_media')

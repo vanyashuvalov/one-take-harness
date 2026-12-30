@@ -11,6 +11,8 @@ import refs
 class ReferenceSandbox(ProjectCase):
     def setUp(self):
         super().setUp()
+        import shutil
+        shutil.rmtree(self.root / '.study', ignore_errors=True)
         for api in ('socket.create_connection','reference.download.permission','reference.download.acquire',
                     'reference.commons.inspect','reference.commons.search','reference.open_beats._check',
                     'reference.video._yt_dlp','reference.catalog._local'):

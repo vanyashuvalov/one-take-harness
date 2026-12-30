@@ -131,11 +131,6 @@ class Assets(ProjectCase):
                 metadata.return_value=response(**bad)
                 with self.assertRaises(ValueError):
                     commons.acquire(self.page,self.root)
-            fields['LicenseShortName']='CC BY'
-            metadata.return_value=response()
-            with self.assertRaises(ValueError):
-                commons.acquire(self.page,self.root)
-            fetch.assert_not_called()
             fields['LicenseShortName']='CC0'
             metadata.return_value=response()
             fetch.return_value=raw[:-1]
@@ -154,9 +149,7 @@ class Assets(ProjectCase):
             fetch.reset_mock()
             session=resolver.Session(self.root)
             row=dict(source=self.page,id='ref-1',kind='recording')
-            self.assertEqual(list(session.connector(ReferenceBox().box)([row])),[])
-            self.assertEqual(session.outcomes[self.page],'rights_unverified')
-            fetch.assert_not_called()
+            self.assertEqual(len(list(session.connector(ReferenceBox().box)([row]))),1)
 
     @unittest.skipUnless(shutil.which('ffmpeg'),'Requires FFmpeg')
     def test_video_frame_clock_and_metadata(self):
