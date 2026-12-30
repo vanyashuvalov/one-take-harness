@@ -301,11 +301,12 @@ def _write_ready_manifest(root, *, brief, selection_mode, selected_ids, packet,
     return manifest
 
 
-def pool(box, brief, *, limit=24, lesson_query=None):
+def pool(box, brief, *, limit=20, lesson_query=None):
     """Search recordings and lessons, store private pool.json, and return a blind candidate list."""
     text = ' '.join(str(brief).split())
     if not text:
         raise ValueError('Provide a brief for pool')
+    limit = max(1, min(int(limit), 20))
     box.begin()
 
     rec_res = box.find(text, lesson=False, limit=limit)
@@ -550,7 +551,7 @@ def main():
     prep.add_argument('--json',action='store_true')
     pl=commands.add_parser('pool',help='Search recordings and lessons and print a blind ID list (no URLs)')
     pl.add_argument('brief',help='Music brief or artist/style query')
-    pl.add_argument('--limit',type=int,default=24)
+    pl.add_argument('--limit',type=int,default=20)
     pl.add_argument('--lesson-query',dest='lesson_query')
     pl.add_argument('--json',action='store_true')
     ch=commands.add_parser('choose',help='Fetch and analyze selected pool IDs (or --skip for harness fallback)')
