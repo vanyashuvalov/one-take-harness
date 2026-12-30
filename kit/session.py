@@ -197,10 +197,8 @@ class Bar(Arranger):
 
 
 def _require_reference_ready(box):
-    """Block creating a brand-new Session until reference pool/choose (or prepare) has completed."""
+    """Block creating a brand-new Session until prep.py scan/study has completed."""
     import json
-    if os.environ.get('ONETAKE_SKIP_REF_GATE') == '1':
-        return
     root = box.root if box is not None else Path.cwd()
     if (root / 'song.json').is_file():
         return
@@ -218,13 +216,13 @@ def _require_reference_ready(box):
     if (root / '.study' / 'pool.json').is_file():
         raise RuntimeError(
             'Reference study is required before creating a new Session. '
-            'Run: .venv/bin/python kit/refs.py choose --recordings R01,R02 --lessons L01 '
+            'Run: .venv/bin/python kit/prep.py study --recordings R01,R02 --lessons L01 '
             '(or --skip if unable to choose).'
         )
     raise RuntimeError(
         'Reference study is required before creating a new Session. '
-        'Run: .venv/bin/python kit/refs.py pool "<brief>" first, '
-        'then choose IDs (or --skip).'
+        'Run: .venv/bin/python kit/prep.py scan "<brief>" first, '
+        'then study selected IDs (or --skip).'
     )
 
 

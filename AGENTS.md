@@ -11,10 +11,10 @@ Use expressive presets, sampled instruments and drum samples from the first sket
 One Take runs on a real computer or a cloud sandbox through your tools. Before the first music task in a session, run this from the project root:
 
 ```sh
-.venv/bin/python -c 'from session import Session; print("ready")'
+.venv/bin/python kit/prep.py env
 ```
 
-`ready` means go on. Then search your own tools once for `audiogen`, `splice`, `elevenlabs` and `suno`. If one is there, read [Plugins](kit/PLUGINS.md). Skip this check in a prepared room without `.venv` and in a sketch-only task. Otherwise find the case below. Never answer with a described, imagined or generated track instead of a working setup.
+`python` / `ffmpeg` / `ffprobe` marked `ok` means go on (note whether `surge_xt` and `htdemucs` are `ok` or `missing`). Then search your own tools once for `audiogen`, `splice`, `elevenlabs` and `suno`. If one is there, read [Plugins](kit/PLUGINS.md). Skip this check in a prepared room without `.venv` and in a sketch-only task. Otherwise find the case below. Never answer with a described, imagined or generated track instead of a working setup.
 
 | You have | Do |
 |---|---|
@@ -31,19 +31,29 @@ When something blocks you, tell the listener in their language and in two or thr
 
 ## Required for music work
 
-For new originals, the reference step is **enforced by `Session(...)`**: you cannot create a new `Session` until references are chosen, prepared, and analyzed into `RESEARCH.md`.
+For new originals, the preparation and study step is **enforced by `Session(...)`**: you cannot create a new `Session` until `kit/prep.py` has prepared and analyzed the selected material into `RESEARCH.md`.
 
-1. Search a blind candidate list (no URLs, channels, or extra metadata):
+1. Check environment readiness:
    ```sh
-   .venv/bin/python kit/refs.py pool "<brief>"
+   .venv/bin/python kit/prep.py env
    ```
-2. Choose opaque IDs from the printed list (or pass `--skip` only as a fallback if unable to choose, so the harness picks automatically):
+2. Collect a blind candidate list (opaque IDs, no URLs or channels):
    ```sh
-   .venv/bin/python kit/refs.py choose --recordings R01,R02 --lessons L01
+   .venv/bin/python kit/prep.py scan "<brief>"
+   ```
+3. Choose opaque IDs from the printed list (or pass `--skip` only as a fallback if unable to choose, so the harness picks automatically):
+   ```sh
+   .venv/bin/python kit/prep.py study --recordings R01,R02 --lessons L01
    # fallback:
-   .venv/bin/python kit/refs.py choose --skip
+   .venv/bin/python kit/prep.py study --skip
    ```
-3. Read the printed digest (and open the linked images / `RESEARCH.md`) before calling `Session(...)` and making musical decisions. Do not skip reference preparation or restrict research to text-only summaries unless the listener explicitly requests offline work.
+4. Read the printed digest (and open the linked images / `RESEARCH.md`) before picking sounds or calling `Session(...)`.
+5. After reading the analysis, find and import matching drum/synth sounds by the studied character:
+   ```sh
+   .venv/bin/python kit/prep.py palette "<character from analysis>" --roles "808,kick,clap,hat,snare"
+   .venv/bin/python kit/prep.py palette "<character from analysis>" --pack P01 --roles "808,kick,clap,hat,snare"
+   ```
+   Apply any printed `s.shorten(...)` hints when sample tails exceed beat spacing.
 
 (For non-interactive host runs, `compose.py` and `.venv/bin/python kit/refs.py prepare "<brief>"` remain available and write the same `.study/reference_ready.json` manifest.)
 
@@ -60,8 +70,8 @@ await eval((await tools.exec_command({cmd:"cat kit/reference/review.js"})).outpu
 ```
 
 - Other hosts run `.venv/bin/python kit/refs.py review` with the same arguments and open every printed image. No arguments reuse current studies. For a missing figure reopen its chapter with `--report PATH --chapter N`. Report any gaps. Use `--new` only once per brief.
-- For public artist or style searches, use the two-step blind flow above (`refs.py pool "<brief>"` then `refs.py choose --recordings ... --lessons ...` or `--skip`). Low-level `find`/`open`/`stage` commands remain available for debugging and explicit manual links. Use the full workflow when length is unspecified.
-- For selected public IDs, use `.venv/bin/python kit/refs.py review --download ID ...` or pass `"--download"` and the IDs to the review helper. Inspect the resulting chapters and images. Keep gaps explicit. The diagnostic `test` command never counts as research.
+- For public artist or style searches, use the unified flow above (`kit/prep.py scan "<brief>"`, then `kit/prep.py study --recordings ... --lessons ...` or `--skip`, then `kit/prep.py palette "<character>"`). Low-level `kit/refs.py` commands remain available for debugging and explicit manual links. Use the full workflow when length is unspecified.
+- For selected public IDs, use `.venv/bin/python kit/prep.py study --recordings ... --lessons ...` (or `.venv/bin/python kit/refs.py review --download ID ...` for manual packet checks). Inspect the resulting chapters and images. Keep gaps explicit. The diagnostic `test` command never counts as research.
 - Edits: open the song with `Session.open()`. Change only the requested parts. Earlier revisions stay available. Without `song.json`, work on a copy.
 - Production: use Session and its Sound Box. Inspect source cards and plots before choosing. Python may extend the tools. Never substitute a standalone generator.
 - Delivery: run full-rack Scope and `s.export`, which decodes the file, saves the song and names missing checks. If a required step fails, use the documented fallback or report the blocker and keep a draft.
@@ -79,6 +89,7 @@ Before choosing, bring full cards and legible plots into context. For comparison
 
 ### Explore and hear
 
+- [Prep Shell](kit/prep.py) · `kit/prep.py env` checks tools, `scan` lists blind IDs, `study` prepares and analyzes selected IDs into `RESEARCH.md`, and `palette` searches/imports matching drum packs (and live Surge presets when installed) after analysis. Always run `palette` **after** `study`.
 - [Reference Box](kit/reference/tools.md) · `kit/refs.py open ID ...` checks recording matches and lesson chapters. Use `kit/refs.py review` for one document with all current verified passages. See the image instructions above. Search the web for other sources. Report direct coverage separately from a successful export.
 - Use host web search. [Study](kit/reference/tools.md#study-a-passage) · `.venv/bin/python kit/reference/study.py SOURCE --start SECONDS` accepts an eligible public page, `yt:VIDEO_ID`, a prepared packet or a project file. Managed C prepares recordings and lessons automatically. A listing or download alone proves no study. Inspect the recording map, stems, pitch estimates, timeline and images. Add `--tutorial` for video frames.
 - [References](kit/reference/tools.md) · `.venv/bin/python kit/reference/video.py URL` lists chapters. Select a passage for frames and audio. In the same folder, `analyze.py` maps pulse, grid, bands and stereo. `pitches.py` estimates notes or compares a reference and aligned draft.
