@@ -326,6 +326,9 @@ def pool(box, brief, *, limit=20, lesson_query=None):
         return not re.search(r'\b(?:reaction|type beat)\b', t)
 
     rec_cands = [r for r in rec_res['candidates'] if _is_rec(r)]
+    if not rec_cands and not re.search(r'\btype[ -]?beat\b', text, re.I):
+        fallback_res = box.find(f'{text} type beat', lesson=False, limit=limit)
+        rec_cands = [r for r in fallback_res['candidates'] if _is_rec(r)]
     les_cands = [r for r in les_res['candidates'] if _is_les(r)]
 
     box.chapter_hints(les_cands[:8])
