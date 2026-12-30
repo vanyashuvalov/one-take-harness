@@ -37,9 +37,14 @@ def identity(source):
     return ('tiktok:' if tiktok else 'youtube:')+code
 
 
+MAX_WINDOW_SECONDS = 240
+
+
 def prepare(source, start=0, seconds=60, tutorial=False, root=Path('.study'), *, overview=True, bpm=None, analysis_only=False):
-    if not (0<=start<86400 and .25<=seconds<=60):
-        raise ValueError('Choose a nonnegative offset and a window of 0.25 to 60 seconds')
+    if not (0<=start<86400) or not math.isfinite(seconds) or seconds<.25:
+        raise ValueError('Choose a nonnegative offset and a window of at least 0.25 seconds')
+    requested=seconds
+    seconds=min(float(seconds),MAX_WINDOW_SECONDS)
     if bpm is not None and not 30<=bpm<=300:
         raise ValueError('Use a tempo of 30 to 300 BPM')
     if root.is_symlink():
@@ -96,7 +101,7 @@ def prepare(source, start=0, seconds=60, tutorial=False, root=Path('.study'), *,
         audio.append(dict(start=round(start+i/rate,6),seconds=round(len(part)/rate,6),
                           file=f.name,sha256=digest(f)))
     if tutorial:
-        n=math.ceil(length/12)
+        n=min(12,max(1,math.ceil(length/12)))
         for i in range(n):
             at=(i+.5)*length/n
             f=out/f'v{i}.jpg'
@@ -121,7 +126,7 @@ def prepare(source, start=0, seconds=60, tutorial=False, root=Path('.study'), *,
         except Exception as e:
             notes=['Unavailable. '+type(e).__name__+' '+str(e)[:120]]
     result=dict(overview=view,notes=notes,bpm=bpm,source=label,folder=str(out),start=start,seconds=round(len(samples)/rate,6),
-                requested=seconds,tutorial=bool(tutorial),audio=audio,frames=frames,timeline=timeline,
+                requested=requested,tutorial=bool(tutorial),audio=audio,frames=frames,timeline=timeline,
                 pulse_candidates=report['pulse_candidates_bpm'])
     # Readers can reuse a verified stereo passage without resolving the original path again.
     result['integrity']={name:digest(out/name) for name in ('passage.wav','analysis.json')}

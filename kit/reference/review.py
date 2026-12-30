@@ -203,13 +203,15 @@ def library_files(root):
 def selected(refs,tokens,*,start,seconds):
     """Use managed acquisition for a manual selection, then keep only study artifacts."""
     from tempfile import TemporaryDirectory
-    from . import matching, resolver
+    import math
+    from . import matching, resolver, study
 
     current={row['id']:row for row in matching._recent(refs)}
     if not tokens or any(token not in current for token in tokens):
         raise ValueError('Use public IDs from this brief. Run find before review --download.')
-    if not (0<=start<86400 and .25<=seconds<=60):
-        raise ValueError('Choose a nonnegative offset and a window of 0.25 to 60 seconds')
+    if not (0<=start<86400) or not math.isfinite(seconds) or seconds<.25:
+        raise ValueError('Choose a nonnegative offset and a window of at least 0.25 seconds')
+    seconds=min(float(seconds),study.MAX_WINDOW_SECONDS)
     rows=[dict(current[t],credit=matching._author(current[t])) for t in dict.fromkeys(tokens)]
     if len({r['source'] for r in rows})!=len(rows):
         raise ValueError('Choose one role per public source.')
