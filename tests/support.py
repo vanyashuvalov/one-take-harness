@@ -42,6 +42,8 @@ def seed_study(root):
     report.write_text('# Fixture research\n')
     (Path(root) / '.study' / 'reference_ready.json').write_text(json.dumps({
         'report': str(report.relative_to(root)),
+        'selection_mode': 'agent',
+        'selected_ids': ['R01', 'L01'],
         'recordings_analyzed': 1,
         'lessons_analyzed': 1,
     }))

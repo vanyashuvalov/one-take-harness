@@ -51,6 +51,8 @@ class References(ProjectCase):
         self.assertEqual(evidence.overview(self.refs.box,received=seen)['lesson']['status'],'delivered')
 
     def test_first_source_search_and_independent_windows(self):
+        import shutil
+        shutil.rmtree(self.root / '.study', ignore_errors=True)
         out=StringIO()
         with redirect_stderr(out):
             self.refs.box.reference_checkpoint()

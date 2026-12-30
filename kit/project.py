@@ -896,19 +896,8 @@ class Project:
         if run:
             need('Research is not recorded for this managed run', f'runcheck.research({run!r}, works, lessons)')
         else:
-            root = self._box.root
-            ready_file = root / '.study' / 'reference_ready.json'
-            has_study = False
-            if ready_file.is_file():
-                try:
-                    meta = json.loads(ready_file.read_text())
-                    report_rel = meta.get('report') or ''
-                    report_path = (root / report_rel) if not Path(report_rel).is_absolute() else Path(report_rel)
-                    total = int(meta.get('recordings_analyzed', 0)) + int(meta.get('lessons_analyzed', 0))
-                    has_study = total > 0 and report_path.is_file()
-                except (OSError, ValueError, TypeError):
-                    has_study = False
-            if not has_study:
+            from session import has_valid_study
+            if not has_valid_study(self._box.root):
                 need('Reference study is missing for this project',
                      '.venv/bin/python kit/prep.py scan "<brief>" && .venv/bin/python kit/prep.py study --recordings R01,R02 --lessons L01')
         for name, uid in assigned.items():

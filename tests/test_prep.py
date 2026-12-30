@@ -1,0 +1,106 @@
+"""Offline unit tests for kit/prep.py, study gate validation, and window clamping."""
+import json
+import os
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+
+import numpy as np
+import soundfile as sf
+
+from support import ProjectCase
+import prep
+from reference import study
+from session import Session, has_valid_study
+
+
+class PrepTests(ProjectCase):
+    def test_check_env_keys(self):
+        status = prep.check_env()
+        self.assertEqual(set(status), {'python', 'ffmpeg', 'ffprobe', 'surge_xt', 'htdemucs'})
+        text = prep.format_env(status)
+        self.assertIn('ENV STATUS', text)
+        self.assertIn('ffmpeg', text)
+
+    def test_pick_member_for_role_uses_stem_not_folder_name(self):
+        names = [
+            'Snares/Drift Bell - Clap (hard).wav',
+            'Snares/Drift Bell - Snare (hard).wav',
+            'Kicks/Drift Bell - 808 Blown (hard).wav',
+            'Kicks/Drift Bell - Kick Blown (hard).wav',
+            'Hats/Drift Bell - Hat (hard).wav',
+            'Hats/Drift Bell - Hat Hiss (hard).wav',
+        ]
+        self.assertEqual(prep._pick_member_for_role(names, 'snare'), 'Snares/Drift Bell - Snare (hard).wav')
+        self.assertEqual(prep._pick_member_for_role(names, 'clap'), 'Snares/Drift Bell - Clap (hard).wav')
+        self.assertEqual(prep._pick_member_for_role(names, '808'), 'Kicks/Drift Bell - 808 Blown (hard).wav')
+        self.assertEqual(prep._pick_member_for_role(names, 'kick'), 'Kicks/Drift Bell - Kick Blown (hard).wav')
+        self.assertEqual(prep._pick_member_for_role(names, 'hat'), 'Hats/Drift Bell - Hat (hard).wav')
+
+    def test_gate_ignores_skip_env_and_rejects_forged_manifest(self):
+        import shutil
+        shutil.rmtree(self.root / '.study', ignore_errors=True)
+        with patch.dict(os.environ, {'ONETAKE_SKIP_REF_GATE': '1'}):
+            with self.assertRaisesRegex(RuntimeError, 'prep.py auto'):
+                Session(148, key='F minor')
+
+        # Forged manifest using drum one-shots and custom selection_mode
+        study_dir = self.root / '.study' / 'forged'
+        study_dir.mkdir(parents=True)
+        report = study_dir / 'RESEARCH.md'
+        report.write_text('# Forged\n')
+        ready = self.root / '.study' / 'reference_ready.json'
+        ready.write_text(json.dumps({
+            'report': str(report.relative_to(self.root)),
+            'selection_mode': 'local drum study',
+            'selected_ids': ['.soundbox/audio/kick.wav'],
+            'recordings_analyzed': 1,
+            'lessons_analyzed': 0,
+        }))
+        self.assertFalse(has_valid_study(self.root))
+        with self.assertRaises(RuntimeError):
+            Session(148, key='F minor')
+
+        # Valid manifest with .soundbox/audio path is still rejected
+        ready.write_text(json.dumps({
+            'report': str(report.relative_to(self.root)),
+            'selection_mode': 'agent',
+            'selected_ids': ['.soundbox/audio/kick.wav'],
+            'recordings_analyzed': 1,
+            'lessons_analyzed': 0,
+        }))
+        self.assertFalse(has_valid_study(self.root))
+
+        # Properly prepared manifest passes both gate and Project.status()
+        ready.write_text(json.dumps({
+            'report': str(report.relative_to(self.root)),
+            'selection_mode': 'agent',
+            'selected_ids': ['R01', 'L01'],
+            'recordings_analyzed': 1,
+            'lessons_analyzed': 1,
+        }))
+        self.assertTrue(has_valid_study(self.root))
+        s = Session(148, key='F minor')
+        self.assertFalse([m for m in s.status()['missing'] if 'Reference study' in m['what']])
+
+    def test_status_returns_draft_without_valid_study(self):
+        import shutil
+        shutil.rmtree(self.root / '.study', ignore_errors=True)
+        s = Session(148, key='F minor', _opening=True)
+        st = s.status()
+        self.assertEqual(st['status'], 'draft')
+        self.assertTrue(any('Reference study is missing' in m['what'] for m in st['missing']))
+
+    def test_study_clamps_windows_above_max(self):
+        wav = self.root / 'tone.wav'
+        sr = 44100
+        t = np.linspace(0, 2, sr * 2, endpoint=False, dtype=np.float32)
+        sf.write(wav, np.stack([0.2 * np.sin(2 * np.pi * 220 * t)] * 2, axis=1), sr)
+        res = study.prepare(str(wav), start=0, seconds=study.MAX_WINDOW_SECONDS + 60,
+                            root=self.root / '.study-clamp', overview=False, analysis_only=True)
+        self.assertEqual(res['requested'], study.MAX_WINDOW_SECONDS + 60)
+        self.assertAlmostEqual(res['seconds'], 2.0, delta=0.05)
+
+
+if __name__ == '__main__':
+    unittest.main()

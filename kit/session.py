@@ -196,23 +196,40 @@ class Bar(Arranger):
         return self
 
 
+_VALID_STUDY_MODES = frozenset({'agent', 'fallback_skip', 'prepare', 'auto'})
+
+
+def has_valid_study(root):
+    """Return True when .study/reference_ready.json reflects a real study report."""
+    import json
+    ready_file = Path(root) / '.study' / 'reference_ready.json'
+    if not ready_file.is_file():
+        return False
+    try:
+        meta = json.loads(ready_file.read_text())
+        mode = meta.get('selection_mode')
+        if mode is not None and mode not in _VALID_STUDY_MODES:
+            return False
+        selected = meta.get('selected_ids') or []
+        if any('.soundbox/audio' in str(item).replace('\\', '/') for item in selected):
+            return False
+        report_rel = meta.get('report') or ''
+        if not report_rel:
+            return False
+        report_path = (Path(root) / report_rel) if not Path(report_rel).is_absolute() else Path(report_rel)
+        total = int(meta.get('recordings_analyzed', 0)) + int(meta.get('lessons_analyzed', 0))
+        return total > 0 and report_path.is_file()
+    except (OSError, ValueError, TypeError):
+        return False
+
+
 def _require_reference_ready(box):
     """Block creating a brand-new Session until prep.py scan/study has completed."""
-    import json
     root = box.root if box is not None else Path.cwd()
     if (root / 'song.json').is_file():
         return
-    ready_file = root / '.study' / 'reference_ready.json'
-    if ready_file.is_file():
-        try:
-            meta = json.loads(ready_file.read_text())
-            report_rel = meta.get('report') or ''
-            report_path = (root / report_rel) if not Path(report_rel).is_absolute() else Path(report_rel)
-            total = int(meta.get('recordings_analyzed', 0)) + int(meta.get('lessons_analyzed', 0))
-            if total > 0 and report_path.is_file():
-                return
-        except (OSError, ValueError, TypeError):
-            pass
+    if has_valid_study(root):
+        return
     if (root / '.study' / 'pool.json').is_file():
         raise RuntimeError(
             'Reference study is required before creating a new Session. '

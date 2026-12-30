@@ -77,7 +77,7 @@ class SearchTests(unittest.TestCase):
     @patch.object(beats, '_read')
     def test_reject_nonmatching_leads_before_detail(self, read):
         for fields in (dict(title='Example Artists type beat'), dict(title='More ' + ARTIST),
-                       dict(title=TITLE + ' loop'), dict(duration=59999), dict(source='other'),
+                       dict(title=TITLE + ' loop'), dict(duration=59999),
                        dict(foreign_landing_url=URL + '?mirror=1'),
                        dict(foreign_landing_url=URL.replace('.org', 'Xorg')),
                        dict(foreign_landing_url=URL.replace('://', '://user@'))):

@@ -25,6 +25,15 @@ def _which_media(name):
     return shutil.which(name, path=merged)
 
 
+def _has_htdemucs():
+    env_path = os.environ.get('ONE_TAKE_DEMUCS')
+    if env_path and Path(env_path).is_file():
+        return True
+    if (ROOT / '.venv' / 'htdemucs.onnx').is_file():
+        return True
+    return bool(importlib.util.find_spec('demucs'))
+
+
 def check_env():
     """Return environment readiness for local composition and audio analysis."""
     return {
@@ -32,7 +41,7 @@ def check_env():
         'ffmpeg': bool(_which_media('ffmpeg')),
         'ffprobe': bool(_which_media('ffprobe')),
         'surge_xt': (ROOT / '.surge' / 'data').exists(),
-        'htdemucs': bool(importlib.util.find_spec('demucs')),
+        'htdemucs': _has_htdemucs(),
     }
 
 
