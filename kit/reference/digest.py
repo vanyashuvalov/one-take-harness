@@ -260,7 +260,8 @@ def recording(receipt, number, dest, studied=None):
         else:
             near = [f'{v:g}' for v in view.get('pulse_candidates_bpm', []) if 65 <= v <= 185]
             lines.append('tempo: no steady drum grid' + (f", candidates {', '.join(near)}" if near else ''))
-        lines.append(f'length: {_clock(seconds)}'+(f', about {round(seconds*bpm/240)} bars' if bpm else ''))
+        cut = seconds > view.get('limit', 1200)-1
+        lines.append((f'length: more than {_clock(seconds)}, analyzed up to there' if cut else f'length: {_clock(seconds)}')+(f', about {round(seconds*bpm/240)} bars' if bpm else ''))
         keys = key(folder)
         if keys:
             lines.append('key: probably ' + ' or '.join(keys))

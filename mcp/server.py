@@ -108,7 +108,9 @@ def job(command, cwd, again):
     end = time.monotonic()+WAIT
     while not done.is_file():
         if time.monotonic() > end:
-            return False, True, f'Still working. {again}'
+            told = base.with_suffix('.err')
+            busy = 'separating drums, bass and melody. ' if told.is_file() and 'Separating' in told.read_text(errors='replace') else ''
+            return False, True, f'Still working{": " if busy else ". "}{busy}{again}'
         if not alive(int(state.read_text() or 0)) and not done.is_file():
             state.unlink()
             return True, False, 'The process stopped early. Call the tool again.'

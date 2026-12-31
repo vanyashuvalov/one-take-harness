@@ -69,7 +69,8 @@ def prepare(source, start=0, seconds=60, tutorial=False, root=Path('.study'), *,
     view=None
     if overview and not tutorial:
         try:
-            view=track.overview(source,label,root,analysis_only=True) if analysis_only else track.overview(source,label,root)
+            # Fetched recordings can be long club versions. A file of the listener is always mapped whole.
+            view=track.overview(source,label,root,analysis_only=True,limit=track.EXCERPT if start+seconds<=track.EXCERPT else 1200) if analysis_only else track.overview(source,label,root)
             path=Path(view['folder'])/'mix.wav'
         except Exception as e:
             # A failed map or missing model still leaves the verified local passage usable.

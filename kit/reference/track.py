@@ -362,11 +362,16 @@ def describe(folder, separated, warnings, *, analysis_only=False):
                 rises_from=src,note_candidates=len(notes),warnings=warnings)
 
 
-def overview(source,label,root,*,analysis_only=False):
+# Separation takes about as long as a third of the music. Four minutes hold the intro and the main part.
+EXCERPT=240
+
+
+def overview(source,label,root,*,analysis_only=False,limit=1200):
     root.mkdir(parents=True,exist_ok=True,mode=0o700)
     model=stems.weights()
     mode='activity-v3:' if analysis_only else 'v3:'
-    key=hashlib.sha256((mode+label+':'+str(model is not None)).encode()).hexdigest()[:24]
+    part=f':{limit}' if limit<1200 else ''
+    key=hashlib.sha256((mode+label+':'+str(model is not None)+part).encode()).hexdigest()[:24]
     dest=root/('track-'+key)
     # Concurrent studies share one render. Failed or partial files never become a hit.
     with (root/(key+'.lock')).open('a') as lock:
@@ -398,7 +403,7 @@ def overview(source,label,root,*,analysis_only=False):
             wav=folder/'mix.wav'
             # Protect the host against live sets and unusually long uploads.
             video.run('ffmpeg','-nostdin','-v','error',*video.LOCAL_INPUT,'-i',str(Path(source).resolve()),'-map','0:a:0',
-                      '-t','1201','-ar',str(SR),'-ac','2','-c:a','pcm_f32le',str(wav),timeout=120)
+                      '-t',str(limit if limit<1200 else 1201),'-ar',str(SR),'-ac','2','-c:a','pcm_f32le',str(wav),timeout=120)
             if not .25<=sf.info(wav).duration<=1200:
                 raise ValueError('Automatic maps cover recordings from 0.25 s to 20 min. Using passage only.')
             warnings=[]
@@ -419,7 +424,7 @@ def overview(source,label,root,*,analysis_only=False):
                         (folder/(n+'.wav')).unlink(missing_ok=True)
             else:
                 warnings.append('Stem separation is not installed, so this covers the mix alone. sh install.sh adds it')
-            data=dict(folder=str(dest),**describe(folder,separated,warnings,analysis_only=analysis_only))
+            data=dict(folder=str(dest),limit=limit,**describe(folder,separated,warnings,analysis_only=analysis_only))
             data.update(source=label,hashes={f:digest(folder/f) for f in data['files']})
             (folder/'summary.json').write_text(json.dumps(data,indent=2))
             folder.rename(dest)
