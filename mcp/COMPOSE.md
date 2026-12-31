@@ -30,6 +30,7 @@ Bars and beats count from 0. Positions and lengths are beats, four in a bar.
 - Give each part its own register and rhythm. The bass follows the harmony with several pitches, not one note.
 - Build sections that differ: an intro without drums, a full part, a break, a return with something new. Change an element every 4 or 8 bars.
 - Vary gains and lengths. Leave rests.
+- A sampled string or wind may end after a few seconds. If the export warns about a gate, choose another sound or shorter notes.
 
 ## Mix
 

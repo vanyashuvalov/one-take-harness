@@ -180,7 +180,8 @@ def _sample_stats(box, path):
         return dict(duration_ms=0, tail_ms=0, note='')
 
 
-_PLAYED = r'\b(?:pianos?|strings?|violins?|violas?|cellos?|guitars?|flutes?|sax\w*|trumpets?|horns?|brass|harps?|clarinets?|oboes?|rhodes|vibraphone|marimba|organ)\b'
+# Strings and winds are left out: a sampled one may end after a few seconds, a synth holds the note.
+_PLAYED = r'\b(?:pianos?|guitars?|harps?|rhodes|vibraphone|marimba|celesta|kalimba)\b'
 
 
 def _fits(name, low, text):
@@ -443,6 +444,7 @@ def main():
     scan_p = sub.add_parser('scan', help='Collect a blind candidate list (max 20 per group)')
     scan_p.add_argument('brief', help='Style or artist brief')
     scan_p.add_argument('--limit', type=int, default=20)
+    scan_p.add_argument('--artist', help='Search the own recordings of this artist too')
     scan_p.add_argument('--lesson-query', dest='lesson_query')
     scan_p.add_argument('--json', action='store_true')
 
@@ -459,6 +461,7 @@ def main():
     auto_p = sub.add_parser('auto', help='Run scan + auto-select + study in one command (for user terminal handoff)')
     auto_p.add_argument('brief', help='Style or artist brief')
     auto_p.add_argument('--limit', type=int, default=20)
+    auto_p.add_argument('--artist')
     auto_p.add_argument('--lesson-query', dest='lesson_query')
     auto_p.add_argument('--target-recordings', type=int, default=2, dest='target_recordings')
     auto_p.add_argument('--target-lessons', type=int, default=1, dest='target_lessons')
@@ -483,7 +486,7 @@ def main():
 
     if a.action == 'auto':
         rbox = refs.ReferenceBox()
-        refs.pool(rbox, a.brief, limit=a.limit, lesson_query=a.lesson_query)
+        refs.pool(rbox, a.brief, limit=a.limit, lesson_query=a.lesson_query, artist=a.artist)
         packet, manifest = refs.choose(
             rbox, skip=True,
             target_recordings=a.target_recordings, target_lessons=a.target_lessons,
@@ -497,7 +500,7 @@ def main():
 
     if a.action == 'scan':
         rbox = refs.ReferenceBox()
-        data = refs.pool(rbox, a.brief, limit=a.limit, lesson_query=a.lesson_query)
+        data = refs.pool(rbox, a.brief, limit=a.limit, lesson_query=a.lesson_query, artist=a.artist)
         if a.json:
             blind = {
                 'brief': data['brief'],

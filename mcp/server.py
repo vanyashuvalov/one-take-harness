@@ -54,7 +54,8 @@ TOOLS = [
          'first.', {}),
     tool('find_references', 'Step 1. Search recordings and lessons for a style, artist or mood. Returns IDs to choose from.',
          {'project': PROJECT, 'brief': {'type': 'string', 'description': 'Style in search words, such as "Ken Carson rage". '
-                                        'Leave out length, instructions and private details.'}},
+                                        'Leave out length, instructions and private details.'},
+          'artist': {'type': 'string', 'description': 'The artist named by the listener, if any. Adds their own recordings.'}},
          ('project', 'brief'), openWorldHint=True),
     tool('study_references', 'Step 2. Fetch the chosen public recordings and lessons and analyze them on this computer. '
          'Returns the whole study at once: notes and drum strokes as text, timbre, balance, form, pictures, audio, stems and '
@@ -209,6 +210,8 @@ def prepare(name, args):
     command = [str(PYTHON), str(ROOT/'kit'/'prep.py')]
     if name == 'find_references':
         command += ['scan', str(args['brief'])[:200], '--limit', '10']
+        if args.get('artist'):
+            command += ['--artist', str(args['artist'])[:80]]
     elif name == 'study_references':
         command += ['study', '--recordings', ids(args.get('recordings')), '--lessons', ids(args.get('lessons'))]
     else:

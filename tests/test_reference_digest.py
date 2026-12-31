@@ -83,6 +83,13 @@ class PoolTests(ProjectCase):
         self.assertEqual([r['title'] for r in data['recordings']], ['Night drive', 'Second song'])
         self.assertIn('rage type beat', box.asked)
 
+    def test_the_artist_comes_first(self):
+        box = self.find(lambda text, lesson: [] if lesson else [row(7, 'Says')] if text == 'Nils Frahm official audio' else [row(1, 'Sad piano')])
+        for more in ({}, dict(artist='Nils Frahm')):
+            data = refs.pool(box, 'Nils Frahm quiet piano' if not more else 'quiet piano', **more)
+            self.assertEqual([r['title'] for r in data['recordings']], ['Says', 'Sad piano'])
+        self.assertEqual(refs._artist('dark techno'), '')
+
     def test_study_needs_a_recording(self):
         box = self.find(lambda text, lesson: [row(9, 'How to make rage')] if lesson else [row(1, 'Night drive')])
         refs.pool(box, 'rage')

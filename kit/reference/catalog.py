@@ -160,7 +160,7 @@ def search(query, kind, root=Path('.'), limit=6, *, local_only=False, public_onl
         except OSError:
             warnings.append('Could not read all local references.')
         return rows, warnings
-    beat = kind == 'recording' and re.search(r'\b(?:type[ -]?beat|beats?|instrumental)\b', query, re.I)
+    beat = kind == 'recording' and re.search(r'\b(?:type[ -]?beat|beats?|instrumental|official audio)\b', query, re.I)
     provider = 'Apple Music' if kind == 'recording' and not beat else 'YouTube'
     try:
         if beat:

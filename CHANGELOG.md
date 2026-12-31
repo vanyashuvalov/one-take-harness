@@ -4,7 +4,7 @@
 
 - **MCP server that works from the first start.** Open the folder in Claude Code, Codex, Cursor or Gemini CLI and the agent gets instructions and tools for setup, references, study, sounds and a writing guide. It starts before anything is installed and can install One Take itself.
 - **The whole study in one answer.** Tempo, key, form of every part, notes and drum strokes as text, timbre, balance, pictures and audio arrive together. Files are named by reference: `melody-1.wav`, `bass-1.wav`, `notes-2.mid`.
-- **Better references.** Mixes longer than 20 minutes and tutorials no longer appear among the recordings, short lists are topped up, lessons start after the greeting and a study needs at least one recording.
+- **Better references.** Recordings by the artist you name come first. Mixes longer than 20 minutes and tutorials no longer appear among the recordings, short lists are topped up, lessons start after the greeting and a study needs at least one recording.
 - **Synths and basses next to the drums.** The sound search also finds playable instruments and returns a starter script with everything loaded. An 808 plays notes.
 - **Unified `kit/prep.py` shell.** One linear workflow in the right musical order: `env` → `scan` → `study` → `palette` (sound selection now happens after reading the analysis). Prints sample `dur`/`tail` ms and ready-to-paste `s.shorten(...)` hints for long 808/kick tails.
 - **Compacted `AGENTS.md`.** Reduced from 147 lines (17 KB) to 38 lines (3 KB) centered around `kit/prep.py`, removing duplicate legacy reference instructions.

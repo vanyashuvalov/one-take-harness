@@ -321,7 +321,13 @@ def _lesson_start(lesson):
     return float(int(min(90, (lesson.get('duration_s') or 0)/6)))
 
 
-def pool(box, brief, *, limit=20, lesson_query=None):
+def _artist(text):
+    """A name at the start of the brief, such as Nils Frahm in 'Nils Frahm quiet piano'."""
+    m = re.match(r"(?:[A-Z][\w.$'’&-]*\s*){1,4}(?=\s|$)", text)
+    return m[0].strip() if m and len(m[0].split()) > 1 else ''
+
+
+def pool(box, brief, *, limit=20, lesson_query=None, artist=None):
     """Search recordings and lessons, store private pool.json, and return a blind candidate list."""
     text = ' '.join(str(brief).split())
     if not text:
@@ -346,15 +352,25 @@ def pool(box, brief, *, limit=20, lesson_query=None):
         return not re.search(r'\b(?:reaction|type beat)\b', t)
 
     rec_cands = [r for r in rec_res['candidates'] if _is_rec(r)]
-    if len(rec_cands) < 5 and not re.search(r'\btype[ -]?beat\b', text, re.I):
-        # Catalog rows carry no audio, and a plain style search mostly finds hour-long mixes.
-        for words in (f'{text} type beat', f'{text} instrumental'):
-            known = {r['source'] for r in rec_cands}
-            more = box.find(words[:240], lesson=False, limit=limit)['candidates']
-            rec_cands += [r for r in more if _is_rec(r) and r['source'] not in known]
-            if len(rec_cands) >= 5:
+    # Catalog rows carry no audio, and a plain style search mostly finds hour-long mixes. The artist's own releases
+    # say most about a style. Beats by other producers fill the list.
+    name = ' '.join(str(artist or '').split()) or _artist(text)
+    beat = re.search(r'\btype[ -]?beat\b', text, re.I)
+    groups = [[], rec_cands]
+    if name:
+        for _ in range(2):
+            own = box.find(f'{name} official audio'[:240], lesson=False, limit=limit)
+            groups[0] = [r for r in own['candidates'] if _is_rec(r)]
+            # One dropped connection must not silently hide the artist.
+            if not any('unavailable' in w or 'Could not read' in w for w in own.get('warnings', ())):
                 break
-        rec_cands = rec_cands[:limit]
+    if not beat:
+        for words in (f'{text} type beat', f'{text} instrumental'):
+            if len(groups[1]) >= 5:
+                break
+            groups[1] = groups[1]+[r for r in box.find(words[:240], lesson=False, limit=limit)['candidates'] if _is_rec(r)]
+    half = max((limit+1)//2, limit-len(groups[1]))
+    rec_cands = list({r['source']: r for r in (*groups[0][:half], *groups[1], *groups[0][half:])}.values())[:limit]
     les_cands = [r for r in les_res['candidates'] if _is_les(r)]
 
     if not rec_cands and not les_cands:
