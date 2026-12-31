@@ -122,6 +122,34 @@ def key(folder, seconds=90):
     return [name for value, name in fits[:2] if value > .5]
 
 
+def _fits(row):
+    return {f'{NAMES[i]} {mode}': float(np.corrcoef(row, np.roll(profile, i))[0, 1])
+            for i in range(12) for profile, mode in ((MAJOR, 'major'), (MINOR, 'minor'))}
+
+
+def key_of_notes(folder):
+    """Key from the estimated notes. The melody gives the scale, the bass shows which of its notes is home."""
+    from reference.pitches import label
+    file = Path(folder)/'notes.csv'
+    if not file.is_file():
+        return None
+    height = {label(n): n for n in range(21, 109)}
+    tune, bass = np.zeros(12), np.zeros(12)
+    with file.open() as f:
+        for r in csv.DictReader(f):
+            if r['part'] != 'vocals':      # Often leftovers of other parts in instrumentals
+                (bass if r['part'] == 'bass' else tune)[height[r['note']] % 12] += min(float(r['length']), 2)
+    if tune.sum() < 4:
+        return None
+    tune /= tune.sum()
+    low = bass/bass.sum() if bass.sum() > 4 else np.zeros(12)
+    first, both = _fits(tune), _fits(tune+low)
+    score = {k: .5*first[k]+.5*both[k]+.2*low[NAMES.index(k.split()[0])]/max(low.max(), 1e-9) for k in first}
+    keys = sorted(score, key=score.get, reverse=True)[:2]
+    common = lambda row: ' '.join(f'{NAMES[i]} {100*row[i]:.0f}%' for i in np.argsort(row)[::-1][:7] if row[i] > .04)
+    return keys, 'melody '+common(tune)+('; bass '+common(low) if low.any() else '')
+
+
 def form(folder, seconds):
     """Loudness of the mix and of each part in four-second steps, on one scale."""
     folder = Path(folder)
@@ -184,14 +212,20 @@ def timbre(folder, at, seconds=30):
     return ['timbre in the full part, level against the mix:', *out] if out else []
 
 
-def notes(folder, start, bpm, seconds, bars=16, number=1):
-    """Notes and drum strokes as text, from a downbeat. The MIDI file holds the whole recording."""
+def transcribe(folder):
+    """Write notes.csv and notes.mid for the whole recording once."""
     from reference import track
     folder = Path(folder)
     if not (folder/'notes.csv').is_file():
         split = (folder/'bass.wav').is_file()
         names = track.present(folder, ['bass', 'other', 'vocals']) if split else ['mix']
         track.transcribe(folder, names, sf.info(folder/'mix.wav').duration)
+
+
+def notes(folder, start, bpm, seconds, bars=16, number=1):
+    """Notes and drum strokes as text, from a downbeat. The MIDI file holds the whole recording."""
+    from reference import track
+    folder = Path(folder)
     length = min(bars*240/bpm if bpm else 32, seconds-start)
     lines = []
     if (folder/'hits.csv').is_file():
@@ -262,9 +296,14 @@ def recording(receipt, number, dest, studied=None):
             lines.append('tempo: no steady drum grid' + (f", candidates {', '.join(near)}" if near else ''))
         cut = seconds > view.get('limit', 1200)-1
         lines.append((f'length: more than {_clock(seconds)}, analyzed up to there' if cut else f'length: {_clock(seconds)}')+(f', about {round(seconds*bpm/240)} bars' if bpm else ''))
-        keys = key(folder)
+        try:
+            transcribe(folder)
+        except (OSError, RuntimeError, ValueError) as e:
+            score = [f'gap: no notes, {type(e).__name__}']
+        heard = key_of_notes(folder)
+        keys, share_of = heard or (key(folder), '')
         if keys:
-            lines.append('key: probably ' + ' or '.join(keys))
+            lines.append('key: probably ' + ' or '.join(keys) + (f'. Time on each note: {share_of}' if share_of else ''))
         lines += form(folder, seconds)
         if pattern:
             lines.append(f"drums, two bars of sixteenths from the fullest part ({pattern['start']:g} s)"
@@ -273,7 +312,7 @@ def recording(receipt, number, dest, studied=None):
         at = pattern['downbeat'] if pattern else float(receipt['start'])
         lines += timbre(folder, at)
         try:
-            score = notes(folder, at, bpm if pattern else None, seconds, number=number)
+            score += notes(folder, at, bpm if pattern else None, seconds, number=number)
         except (OSError, RuntimeError, ValueError) as e:
             score = [f'gap: no notes, {type(e).__name__}']
         file = Path(folder)/'registers.json'

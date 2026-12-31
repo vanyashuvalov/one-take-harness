@@ -34,6 +34,16 @@ class DigestTests(ProjectCase):
         self.assertAlmostEqual(((found['downbeat']-1)/bar+.5) % 1, .5, delta=.05)
         self.assertEqual(digest.tempo(rows[:10])[0], None)
 
+    def test_bass_decides_between_relative_keys(self):
+        folder = self.root/'notes'
+        folder.mkdir()
+        scale = ['A4', 'B4', 'C5', 'D5', 'E5', 'G5', 'E5', 'C5']
+        for home, want in (('A2', 'A minor'), ('C3', 'C major')):
+            with (folder/'notes.csv').open('w') as f:
+                csv.writer(f).writerows([['second', 'length', 'note', 'part'], *([i, 1, n, 'other'] for i, n in enumerate(scale)),
+                                         *([i, 2, home, 'bass'] for i in range(4))])
+            self.assertEqual(digest.key_of_notes(folder)[0][0], want)
+
     def test_key_names_and_melody_alone(self):
         folder = self.root/'track'
         folder.mkdir()
