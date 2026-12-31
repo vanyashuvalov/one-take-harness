@@ -240,9 +240,10 @@ def _clock(seconds):
     return f'{int(seconds)//60}:{int(seconds)%60:02d}'
 
 
-def recording(receipt, number, dest):
+def recording(receipt, number, dest, studied=None):
     view = receipt.get('overview') or {}
     lines, score, at = [], [], 0.
+    bpm = None
     folder = view.get('folder')
     seconds = view.get('seconds') or receipt['seconds']
     chapters = [f"{_clock(c['at'])} {c['title']}" for c in receipt.get('chapters', [])[:8]]
@@ -259,6 +260,7 @@ def recording(receipt, number, dest):
         else:
             near = [f'{v:g}' for v in view.get('pulse_candidates_bpm', []) if 65 <= v <= 185]
             lines.append('tempo: no steady drum grid' + (f", candidates {', '.join(near)}" if near else ''))
+        lines.append(f'length: {_clock(seconds)}'+(f', about {round(seconds*bpm/240)} bars' if bpm else ''))
         keys = key(folder)
         if keys:
             lines.append('key: probably ' + ' or '.join(keys))
@@ -289,11 +291,13 @@ def recording(receipt, number, dest):
         lines.append('loud part: ' + ', '.join(f'{b:.0f}% {n}' for b, n in zip(bands, ('sub and kick', 'low mids', 'mids', 'presence', 'air')))
                      + (f', stereo side {np.mean(side):.0f}%' if side else '') + f", RMS {np.mean([r['rms'] for r in loud]):.0f} dBFS")
     for w in view.get('warnings', []):
-        lines.append('gap: no separate drums and bass, the stem model is missing. Run setup'
+        lines.append('gap: no separate drums and bass, the stem model is missing. The tool install adds it'
                      if w.startswith('Stem separation') else 'gap: ' + w[:140])
     lines += score
     if folder:
         lines.append(f"files of the whole recording in {dest}: {', '.join(share(folder, dest, number))}")
+    if studied is not None:
+        studied.append(dict(seconds=round(seconds, 1), bpm=bpm and round(bpm, 1)))
     return lines, at
 
 
@@ -335,6 +339,7 @@ def write(root, works, report, gaps=()):
     lines, images, sounds = [], [], []
     page = report.read_text() if report.is_file() else ''
     count = dict(Reference=0, Lesson=0)
+    studied = []
     dest = (root/'.study'/'references').resolve()
     for name in works:
         if name not in found:
@@ -350,7 +355,7 @@ def write(root, works, report, gaps=()):
         if video:
             lines += lesson(r)
         else:
-            text, at = recording(r, number, dest)
+            text, at = recording(r, number, dest, studied)
             lines += text
             try:
                 sounds += clips(dest, number, at)
@@ -366,6 +371,9 @@ def write(root, works, report, gaps=()):
             dest.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(image, named)
             images.append(str(named))
+    if studied:
+        dest.mkdir(parents=True, exist_ok=True)
+        (dest/'studied.json').write_text(json.dumps(studied))
     lines += [f'gap: {g}' for g in gaps]
     text = '\n'.join(lines).strip()
     (report.parent/'DIGEST.md').write_text(text+'\n')

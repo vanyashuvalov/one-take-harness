@@ -25,6 +25,8 @@ Bars and beats count from 0. Positions and lengths are beats, four in a bar.
 
 ## Arrangement
 
+- A full track has the length of the studied references, usually two to three minutes. That is 60 to 100 bars, not 16. Stop earlier only for a requested loop or sketch.
+- Write a section as a function or a pattern and place it several times, each time with a change.
 - Give each part its own register and rhythm. The bass follows the harmony with several pitches, not one note.
 - Build sections that differ: an intro without drums, a full part, a break, a return with something new. Change an element every 4 or 8 bars.
 - Vary gains and lengths. Leave rests.
@@ -33,7 +35,8 @@ Bars and beats count from 0. Positions and lengths are beats, four in a bar.
 
 The table from `s.export` shows level, loudness and energy by band. Compare the balance with the study.
 
-- Start with the melodic parts at -6 to -10 dB, so the drums and bass have room.
+- Start from the levels in the starter script. Samples and presets all come at full level.
+- The clipper on the master adds crunch above -6 dB. For a clean mix lower everything with `s.master.set(gain_db=-4)`.
 - Cut lows from everything except the kick and bass with `eq(low_cut=120)`.
 - If nearly all energy sits below 120 Hz, the lead and hats are too quiet or too dark.
 - Spread pads and doubles, keep the bass in the middle.

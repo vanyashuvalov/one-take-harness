@@ -13,7 +13,7 @@ Write original music using the local tools in this folder with `.venv/bin/python
 
 | Step | Tool | Command, run with `.venv/bin/python` |
 |---|---|---|
-| 1. Check | `setup` | `kit/prep.py env`, and `sh install.sh` if `.venv` is missing |
+| 1. Check, only if something is missing | `setup`, `install` | `kit/prep.py env`, `sh install.sh` |
 | 2. Choose references | `find_references` | `kit/prep.py scan "<brief>"` |
 | 3. Study them | `study_references` | `kit/prep.py study --recordings R01,R02 --lessons L01` |
 | 4. Choose sounds | `find_sounds`, then again with `pack` | `kit/prep.py palette "<character>" --drums "808,kick,clap,hat" --instruments "distorted lead,dark pad"`, then again with `--pack P01` |

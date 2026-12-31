@@ -29,10 +29,11 @@ For every new track, in this order:
 3. find_sounds: name the drums and instruments you heard. Then choose a drum pack. Returns a ready starter script.
 4. Save the starter as song.py in the project folder. Write your own notes, arrangement and mix in it with Session, then run it with the Python path it names. guide() lists the calls.
 5. Read the table that s.export returns, fix what it reports and export again.
+A request for a track or a beat means the full length of the references, usually 60 to 100 bars, with sections that differ.
 
 Sounds come from find_sounds and s.box (drum samples, Surge XT synths, sampled instruments). Do not write oscillators, noise drums, a mixer or a WAV writer of your own: a NumPy or SciPy track skips the sound library, the mix check and later edits.
 No need to open the source code of this project. If a tool fails, say what failed instead of working around it.
-If a tool says that One Take is not installed, call setup.
+If a tool says that One Take is not installed, call install.
 To change an existing song: s = Session.open() in its folder, change only what was asked."""
 
 PROJECT = {'type': 'string', 'description': 'Absolute path of the folder for this song. One folder per song, created if missing.'}
@@ -48,8 +49,9 @@ def tool(name, description, properties, required=(), **hints):
 
 
 TOOLS = [
-    tool('setup', 'Check the installation. With install=true, install what is missing into this folder (about 700 MB, several '
-         'minutes). Needed once.', {'install': {'type': 'boolean', 'description': 'Tell the listener first.'}}),
+    tool('setup', 'Check what is installed. Only needed when another tool says that One Take is not installed.', {}, readOnlyHint=True),
+    tool('install', 'Install what is missing into this folder, about 700 MB and several minutes. Needed once. Tell the listener '
+         'first.', {}),
     tool('find_references', 'Step 1. Search recordings and lessons for a style, artist or mood. Returns IDs to choose from.',
          {'project': PROJECT, 'brief': {'type': 'string', 'description': 'Style in search words, such as "Ken Carson rage". '
                                         'Leave out length, instructions and private details.'}},
@@ -64,7 +66,7 @@ TOOLS = [
          'drums and get the starter script.',
          {'project': PROJECT, 'character': {'type': 'string', 'description': 'Style and tone of the drums, such as "distorted rage trap".'},
           'drums': text_list('Drums to pick from the pack. Default 808, kick, clap, hat.'),
-          'instruments': text_list('Two to five melodic sounds with their tone, such as ["distorted lead", "dark pad", "sub bass"].'),
+          'instruments': text_list('Two to five melodic sounds as tag and instrument, such as ["saw lead", "dark pad", "bright pluck", "felt piano", "strings"]. Search is literal. The 808 is a drum here and plays notes.'),
           'pack': {'type': 'string', 'description': 'ID from the first call, such as "P01".'}},
          ('project', 'character'), openWorldHint=True),
     tool('guide', 'How to write music with Session: calls, arrangement, mix, edits. Read "compose" before writing song.py.',
@@ -154,27 +156,27 @@ def check():
     return not gaps, gaps+[n for n, k in (('Surge XT synths', 'surge_xt'), ('stem separation', 'htdemucs')) if not status[k]]
 
 
-def setup(args):
+def setup(start):
     running = ROOT/'.study'/'jobs'
     command = ['sh', str(ROOT/'install.sh')]
     base = running/hashlib.sha256(json.dumps(command).encode()).hexdigest()[:16]
     ready, gaps = (False, []) if base.with_suffix('.pid').is_file() else check()
     if ready and not gaps:
         return True, 'One Take is ready. Start with find_references.'
-    if not args.get('install') and not base.with_suffix('.pid').is_file():
+    if not start and not base.with_suffix('.pid').is_file():
         return True, (('One Take works, but without: ' if ready else 'One Take is not installed here. Missing: ')+', '.join(gaps)
-                      + '. Tell the listener that it takes about 700 MB and several minutes, then call setup with install=true.'
+                      + '. Tell the listener that it takes about 700 MB and several minutes, then call install.'
                       + (' You can also continue without them.' if ready else ''))
     tools = missing()
     if tools:
         how = 'brew install '+' '.join(sorted({dict([('ffprobe', 'ffmpeg'), ('python3.14', 'python@3.14'), ('python3.13', 'python@3.13')]).get(t, t) for t in tools})) \
             if sys.platform == 'darwin' else 'install them with the system package manager, see INSTALL.md'
-        return False, f"The computer lacks {', '.join(tools)}. Ask the listener to approve: {how}. Then call setup again."
-    finished, ok, output = job(command, ROOT, 'Call setup with install=true again to follow the installation.')
+        return False, f"The computer lacks {', '.join(tools)}. Ask the listener to approve: {how}. Then call install again."
+    finished, ok, output = job(command, ROOT, 'Call install again to follow it.')
     if not finished:
         log = base.with_suffix('.log')
         last = log.read_text(errors='replace').strip().splitlines()[-1:] if log.is_file() else []
-        return True, 'Installing. Call setup with install=true again to follow it.'+(f' Now: {last[0][:160]}' if last else '')
+        return True, 'Installing. Call install again to follow it.'+(f' Now: {last[0][:160]}' if last else '')
     if not ok:
         return False, 'Installation failed.\n'+output[-1200:]
     ready, gaps = check()
@@ -201,7 +203,7 @@ def ids(value):
 def prepare(name, args):
     project = folder(args)
     if not PYTHON.exists():
-        return False, 'One Take is not installed yet. Call setup.'
+        return False, 'One Take is not installed yet. Tell the listener that it takes about 700 MB and several minutes, then call install.'
     command = [str(PYTHON), str(ROOT/'kit'/'prep.py')]
     if name == 'find_references':
         command += ['scan', str(args['brief'])[:200], '--limit', '10']
@@ -230,8 +232,8 @@ def attachments(text):
 
 
 def call(name, args):
-    if name == 'setup':
-        ok, text = setup(args)
+    if name in ('setup', 'install'):
+        ok, text = setup(name == 'install')
     elif name == 'guide':
         topic = args.get('topic') or 'compose'
         if topic not in GUIDES:

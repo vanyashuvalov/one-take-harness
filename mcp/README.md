@@ -1,10 +1,11 @@
 # One Take MCP server
 
-Opens the references and sounds of One Take to an agent as five tools. The agent writes the music itself in Python with `Session`.
+Opens the references and sounds of One Take to an agent as six tools. The agent writes the music itself in Python with `Session`.
 
 | Tool | Answer |
 |---|---|
-| `setup` | What is installed. With `install=true` it installs the rest |
+| `setup` | What is installed |
+| `install` | Installs the rest, once |
 | `find_references` | A numbered list of recordings and lessons for the brief |
 | `study_references` | The whole study at once: tempo, key, form of every part, notes and drum strokes as text, timbre, balance, pictures and audio, with the stems and MIDI as `reference-1.wav`, `melody-1.wav`, `bass-1.wav`, `drums-1.wav`, `notes-1.mid`. A second recording gets the number 2 |
 | `find_sounds` | Drum packs, synths and instruments, then a starter script with the chosen ones |
@@ -26,7 +27,7 @@ codex mcp add one-take -- sh "$PWD/mcp/start.sh"
 
 Other clients take the command `sh` with one argument, the full path of `mcp/start.sh`.
 
-The server needs only Python 3 to start. If One Take is not installed yet, `setup` does it.
+The server needs only Python 3 to start. If One Take is not installed yet, `install` does it.
 
 ## Good to know
 

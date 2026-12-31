@@ -180,9 +180,10 @@ def _sample_stats(box, path):
         return dict(duration_ms=0, tail_ms=0, note='')
 
 
-def instruments_for(box, names, limit=3):
+def instruments_for(box, names, limit=4, unknown=None):
     """Playable presets for each named sound, over the register its name suggests."""
     found = {}
+    unknown = {} if unknown is None else unknown
     for name in names:
         low = re.search(r'\b(?:bass|sub|808)\b', name, re.I)
         try:
@@ -191,6 +192,9 @@ def instruments_for(box, names, limit=3):
             found[name] = [('', f'unavailable ({type(exc).__name__}: {str(exc)[:80]})')]
             continue
         rows = re.findall(r'^(pick-[0-9a-f]{12}) (.+)$', text, re.M)
+        lost = re.search(r'^No name or tag above contains: ([^.]+)\.', text, re.M)
+        if lost:
+            unknown[name] = lost[1]
         rows = [(i, t) for i, t in rows if not t.startswith('shot ')] or rows
         found[name] = [(i, re.sub(r'\s*\([^()]*\)\s*$', '', t)[:120]) for i, t in rows[:limit]]
     return found
@@ -201,21 +205,34 @@ def _root(path):
     import numpy as np
     import soundfile as sf
     x, rate = sf.read(path, dtype='float32', always_2d=True)
-    x = x.mean(1)[int(.08*rate):int(.6*rate)]
-    if len(x) < .12*rate or abs(x).max() < 1e-3:
+    x = x.mean(1)[int(.15*rate):int(.7*rate)]
+    if len(x) < .1*rate or abs(x).max() < 1e-3:
         return None
     n = 1 << 18
     f = np.fft.rfftfreq(n, 1/rate)
     p = abs(np.fft.rfft(x*np.hanning(len(x)), n))
-    use = (f > 25) & (f < 260)
+    use = (f > 30) & (f < 260)
     top = p[use].max()
     # The lowest strong peak is the note, louder ones above it are its overtones.
-    strong = np.flatnonzero(use & (p > .3*top) & (p >= np.roll(p, 1)) & (p >= np.roll(p, -1)))
+    strong = np.flatnonzero(use & (p > .5*top) & (p >= np.roll(p, 1)) & (p >= np.roll(p, -1)))
     return round(float(69+12*np.log2(f[strong[0]]/440)), 1) if len(strong) else None
 
 
 def _part(name):
     return re.sub(r'\W+', '_', name.lower()).strip('_') or 'part'
+
+
+# Pack samples all peak at full scale. These offsets are a balance to start from, not a finished mix.
+LEVELS = (('hat', -10), ('cymbal', -12), ('ride', -12), ('crash', -12), ('perc', -9), ('shaker', -12), ('clap', -5), ('snare', -5),
+          ('rim', -8), ('808', -4), ('kick', -3))
+
+
+def _studied(root):
+    """Length and tempo of the first studied recording, for the length of a full track."""
+    try:
+        return json.loads((Path(root)/'.study'/'references'/'studied.json').read_text())[0]
+    except (OSError, ValueError, IndexError):
+        return None
 
 
 def starter(root, picked, found, hints=()):
@@ -245,6 +262,18 @@ def starter(root, picked, found, hints=()):
             lines.append(f"s.add({_part(name)!r}, s.box.pick({rows[0][0]!r}))      # {rows[0][1].split('~')[0].strip()}")
     drum = next((r for r in picked if _part(r) not in tuned), None)
     tone = next((n for n, r in found.items() if r and r[0][0]), None)
+    lines += ['', '# A balance to start from. Adjust it by the table that the export returns.']
+    for part in [*map(_part, picked), *(_part(n) for n, r in found.items() if r and r[0][0])]:
+        level = next((db for word, db in LEVELS if word in part), -8)
+        lines.append(f"s[{part!r}].set(gain_db={level})")
+    for name, rows in found.items():
+        if rows and rows[0][0] and re.search(r'distort|aggress|drive|gritty|hard', name, re.I):
+            lines.append(f"s[{_part(name)!r}].fx('drive', saturate(3))")
+    like = _studied(root)
+    if like and like.get('bpm'):
+        bars = max(8, round(like['seconds']*like['bpm']/240/8)*8)
+        lines += ['', f"# Reference 1 runs {int(like['seconds']//60)}:{int(like['seconds'])%60:02d}, about {bars} bars at {like['bpm']:g} BPM. "
+                  'Plan sections up to a similar length for a full track.']
     lines += ['', '# Bars and beats count from 0. Write your own notes, the lines below only show the form.'
               + (' See guide.' if os.environ.get('ONE_TAKE_MCP') else ' See mcp/COMPOSE.md.')]
     if drum:
@@ -269,7 +298,8 @@ def palette(box, character, *, roles=('808', 'kick', 'clap', 'hat', 'snare'),
     if not (study_dir / 'reference_ready.json').is_file():
         warning = 'note: study references first, so the sounds match the analyzed material.'
 
-    found = instruments_for(box, instruments) if instruments else {}
+    unknown = {}
+    found = instruments_for(box, instruments, unknown=unknown) if instruments else {}
     surge_leads = []
     if (ROOT / '.surge' / 'data').exists() and keys:
         try:
@@ -332,11 +362,15 @@ def palette(box, character, *, roles=('808', 'kick', 'clap', 'hat', 'snare'),
 
     packs_file.write_text(json.dumps({'character': character, 'packs': packs, 'instruments': found}, ensure_ascii=False, indent=2) + '\n')
     return dict(mode='search', warning=warning, character=character, packs=packs, surge_leads=surge_leads,
-                instruments=found, root=str(box.root))
+                instruments=found, unknown=unknown, root=str(box.root))
 
 
 def _instrument_lines(data):
     lines = []
+    for name, words in (data.get('unknown') or {}).items():
+        lines += ['', f'{name}: no sound is tagged {words}. Search by a tag that exists (bright, dark, midrange, wide, dense, focused, '
+                  'shifting, sustained, decaying, saw, square, bell, pluck, string, piano, organ, bass) and add drive with '
+                  'saturate, tone with eq.']
     for name, rows in (data.get('instruments') or {}).items():
         lines += ['', f'{name}:'] + ([f'  {i} | {t}' if i else f'  {t}' for i, t in rows] or
                                      ['  nothing found, try plainer words such as lead, pad, pluck, bells, bass'])

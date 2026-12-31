@@ -37,6 +37,23 @@ class PrepTests(ProjectCase):
         self.assertEqual(prep._pick_member_for_role(names, 'kick'), 'Kicks/Drift Bell - Kick Blown (hard).wav')
         self.assertEqual(prep._pick_member_for_role(names, 'hat'), 'Hats/Drift Bell - Hat (hard).wav')
 
+    def test_808_root_ignores_the_click(self):
+        rate = 44100
+        t = np.arange(rate)/rate
+        glide = np.sin(2*np.pi*np.cumsum(49+120*np.exp(-t*40))/rate)*np.exp(-t*2)
+        sf.write('808.wav', .6*glide+.1*np.sin(2*np.pi*98*t), rate)
+        self.assertAlmostEqual(prep._root('808.wav'), 31, delta=.3)
+
+    def test_starter_runs_as_printed(self):
+        from support import hit
+        for name in ('808', 'kick', 'hat'):
+            sf.write(f'{name}.wav', hit(60), 44100)
+        picked = {n: dict(path=str(self.root/f'{n}.wav')) for n in ('808', 'kick', 'hat')}
+        script = prep.starter(self.root, picked, {})
+        code = '\n'.join(script[2:]).replace('BPM', '140', 1).replace('KEY', 'A').replace('print(s.export', '#')
+        exec(compile(code, 'song', 'exec'), {})
+        self.assertIn("s['hat'].set(gain_db=-10)", code)
+
     def test_gate_ignores_skip_env_and_rejects_forged_manifest(self):
         import shutil
         shutil.rmtree(self.root / '.study', ignore_errors=True)

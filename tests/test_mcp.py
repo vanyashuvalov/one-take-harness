@@ -61,7 +61,7 @@ class ServerTests(unittest.TestCase):
         r = c.hello['result']
         self.assertEqual(r['protocolVersion'], '2025-06-18')
         tools = {t['name']: t for t in c.ask('tools/list')['result']['tools']}
-        self.assertEqual(set(tools), {'setup', 'find_references', 'study_references', 'find_sounds', 'guide'})
+        self.assertEqual(set(tools), {'setup', 'install', 'find_references', 'study_references', 'find_sounds', 'guide'})
         for name in set(tools)-{'setup'}:
             self.assertIn(name, r['instructions'])
         self.assertIn('s.export', c.call('guide')['content'][0]['text'])
@@ -71,7 +71,7 @@ class ServerTests(unittest.TestCase):
         c = self.client()
         r = c.call('find_references', project=str(self.song), brief='house')
         self.assertTrue(r['isError'])
-        self.assertIn('Call setup', r['content'][0]['text'])
+        self.assertIn('call install', r['content'][0]['text'])
         self.assertIn('not installed', c.call('setup')['content'][0]['text'])
 
     def test_rejects_unclear_folders(self):
