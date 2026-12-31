@@ -1,5 +1,7 @@
 # Production pipeline
 
+**Did the tool `references` or `kit/prep.py references` return a study?** Then research is complete. Choose sounds, write and export as in [COMPOSE.md](../mcp/COMPOSE.md). The stages below are optional depth.
+
 For new music follow these stages in order. Revisit decisions freely. Keep short evidence in the sketch. Disclose unavailable material or checks. Never invent a listening result.
 
 **Small task outside managed C: take the short path.** Use this only when the listener asks for a short loop, a beat of 16 bars or less, a quick draft or one new part. A request for a track or an unspecified length uses the full workflow.

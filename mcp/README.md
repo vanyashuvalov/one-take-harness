@@ -6,9 +6,7 @@ Opens the references and sounds of One Take to an agent as a few tools. The agen
 |---|---|
 | `setup` | What is installed |
 | `install` | Installs the rest, once |
-| `suggest_references` | A message and a command for you, for the style it wants to study |
-| `read_study` | The whole study at once: tempo, key, form of every part, notes and drum strokes as text, timbre, balance, pictures and audio, with the stems and MIDI as `reference-1.wav`, `melody-1.wav`, `bass-1.wav`, `drums-1.wav`, `notes-1.mid`. A second recording gets the number 2 |
-| `start_study` | Passes on your yes from the chat |
+| `references` | Asks for your permission, then finds, downloads and analyzes two recordings and a lesson. The whole study at once: tempo, key, form of every part, notes and drum strokes as text, timbre, balance, pictures and audio, with the stems and MIDI as `reference-1.wav`, `melody-1.wav`, `bass-1.wav`, `drums-1.wav`, `notes-1.mid`. A second recording gets the number 2 |
 | `find_sounds` | Drum packs, synths and instruments, then a starter script with the chosen ones |
 | `guide` | How to write with `Session` |
 
@@ -37,6 +35,6 @@ The server needs only Python 3 to start. If One Take is not installed yet, `inst
 - Audio is attached for clients that support it. `ONE_TAKE_AUDIO=0` turns it off. The files stay available either way.
 - Chosen recordings and lessons are downloaded from their public pages and analyzed on your computer. Everything stays in the song folder.
 
-## You start the study
+## Your permission
 
-The agent names a style and gives you one command, `sh mcp/go.sh` with its full path. Running it is your yes: One Take picks, downloads and analyzes the references, one to three minutes. Then write "done" in the chat. If you answer yes in the chat instead, the agent can pass it on with `start_study`. Some models refuse that and leave the command to you.
+One Take downloads references mostly from YouTube to your computer, so it asks once per song. Say yes in the chat, or permit it in your first message. You can also run the command from the question yourself, `sh mcp/go.sh` with its full path. The study takes a few minutes and goes on by itself, also when the chat is interrupted.

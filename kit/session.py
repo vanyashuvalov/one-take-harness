@@ -231,8 +231,8 @@ def _require_reference_ready(box):
     if has_valid_study(root):
         return
     raise RuntimeError(
-        'Reference study is required before creating a new Session. Name the style with the tool suggest_references '
-        'or run in the song folder: <harness>/.venv/bin/python <harness>/kit/prep.py suggest "<style>"')
+        'Reference study is required before creating a new Session. Name the style with the tool references '
+        'or run in the song folder: <harness>/.venv/bin/python <harness>/kit/prep.py references "<style>"')
 
 
 class Session(Project, Structure, PatternEditor, Rack):

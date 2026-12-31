@@ -489,7 +489,7 @@ def _split_ids(values):
 
 
 def choose(box, *, recordings=(), lessons=(), skip=False,
-           target_recordings=2, target_lessons=1, seconds=60, start=0):
+           target_recordings=2, target_lessons=1, seconds=60, start=0, step=lambda text: None):
     """Prepare and analyze chosen opaque IDs (or auto-fallback on --skip) and write reference_ready.json."""
     from tempfile import TemporaryDirectory
     from reference import commons, download, resolver
@@ -572,6 +572,7 @@ def choose(box, *, recordings=(), lessons=(), skip=False,
         return picked, picked_ids
 
     works, starts = [], {}
+    step('downloading')
     staged_rec, got_rec = _fetch(rec_queue, need_rec, 'recording')
     staged_les, got_les = _fetch(les_queue, need_les, 'lesson')
 
@@ -582,9 +583,11 @@ def choose(box, *, recordings=(), lessons=(), skip=False,
     if swapped:
         gaps.append('Used '+', '.join(swapped)+' in place of a choice that could not be prepared')
 
+    step('separating drums, bass and melody')
     packet = build(box, [*staged_rec, *staged_les], lessons=staged_les,
                    start=start, seconds=seconds, gaps=gaps, starts=starts)
     from reference import digest
+    step('writing down notes and drums')
     packet['digest'], packet['pictures'], packet['sounds'] = digest.write(box.box.root, works, packet['report'], gaps)
     manifest = _write_ready_manifest(
         box.box.root,

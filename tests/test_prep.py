@@ -60,20 +60,28 @@ class PrepTests(ProjectCase):
         rows = [dict(id=f'R{i:02d}', about=a) for i, a in enumerate(
             ('release by the artist', 'release by the artist', 'beat in this style', 'other track'), 1)]
         data = dict(brief='rage', recordings=rows, lessons=[dict(id='L01', chapters=0), dict(id='L02', chapters=3)])
-        study_dir = Path('.study')
+        self.assertEqual(prep._choice(data, [], []), (['R01', 'R03'], ['L02']))
+        self.assertEqual(prep._choice(data, [2], ['R01', 'R03', 'L02']), (['R01', 'R02'], ['L02']))
+        self.assertNotIn('R03', [r['id'] for r in data['recordings']])
+        with self.assertRaisesRegex(ValueError, 'from 1 to 2'):
+            prep._choice(data, [3], ['R01', 'R02'])
+
+    def test_an_interrupted_study_goes_on_and_replaces_what_failed(self):
+        data = dict(brief='rage', recordings=[dict(id=f'R{i:02d}', about='other track') for i in range(1, 5)], lessons=[])
+        study_dir = Path.cwd()/'.study'
         study_dir.mkdir(exist_ok=True)
-        (study_dir/'pool.json').write_text(json.dumps(data))
         box = type('R', (), dict(box=type('B', (), dict(root=Path.cwd()))()))()
-        args = dict(brief='rage', artist='X', limit=10, lesson_query=None, target_recordings=2, target_lessons=1, seconds=60, start=0)
-        with patch.object(prep.refs, 'pool', return_value=data), patch.object(prep.refs, 'choose', return_value=({}, {})) as choose:
-            prep._automatic(box, type('A', (), dict(args, replace='')))
-            self.assertEqual((choose.call_args[1]['recordings'], choose.call_args[1]['lessons']), (['R01', 'R03'], ['L02']))
-            (study_dir/'reference_ready.json').write_text(json.dumps(dict(selected_ids=['R01', 'R03', 'L02'])))
-            prep._automatic(box, type('A', (), dict(args, replace='2')))
-            self.assertEqual((choose.call_args[1]['recordings'], choose.call_args[1]['lessons']), (['R01', 'R02'], ['L02']))
-            self.assertNotIn('R03', (study_dir/'pool.json').read_text())
-            with self.assertRaisesRegex(ValueError, 'from 1 to 2'):
-                prep._automatic(box, type('A', (), dict(args, replace='3')))
+        row = dict(brief='rage', artist='', replace='', code='c1', said='yes')
+        answer = lambda text: (dict(digest=text), dict(selected_ids=['R01', 'R02']))
+        offline = ValueError('The search could not reach the internet: x')
+        with patch.object(prep.refs, 'pool', side_effect=[offline, data]) as pool, patch.object(prep.time, 'sleep'), \
+                patch.object(prep.refs, 'choose', side_effect=[OSError('stopped'), answer('gap'), answer('## Reference 1')]) as choose:
+            with self.assertRaises(OSError):
+                prep.study(box, row)
+            self.assertEqual(pool.call_count, 2)
+            prep.study(box, row)
+            self.assertEqual(pool.call_count, 2)                                  # The same request does not search again
+            self.assertEqual([c[1]['recordings'] for c in choose.call_args_list], [['R01', 'R02'], ['R01', 'R02'], ['R03', 'R04']])
 
     def test_starter_runs_as_printed(self):
         from support import hit
@@ -89,7 +97,7 @@ class PrepTests(ProjectCase):
         import shutil
         shutil.rmtree(self.root / '.study', ignore_errors=True)
         with patch.dict(os.environ, {'ONETAKE_SKIP_REF_GATE': '1'}):
-            with self.assertRaisesRegex(RuntimeError, 'prep.py suggest'):
+            with self.assertRaisesRegex(RuntimeError, 'prep.py references'):
                 Session(148, key='F minor')
 
         # Forged manifest using drum one-shots and custom selection_mode

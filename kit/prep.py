@@ -1,5 +1,7 @@
-"""Unified preparation and study shell: env -> suggest, the listener's yes, read -> palette."""
+"""Unified preparation and study shell: env -> references -> palette."""
 import argparse
+from contextlib import contextmanager
+import fcntl
 import importlib.util
 import json
 import os
@@ -8,6 +10,7 @@ import re
 import shutil
 import sqlite3
 import sys
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 KIT = Path(__file__).resolve().parent
@@ -86,7 +89,7 @@ def _format_scan(pool_data):
         '',
         'Recordings go by number. After the study the first one you name is Reference 1, the next is Reference 2.',
         'Prefer a release by the artist, then a second recording that shows another side of the style.',
-        'Next: .venv/bin/python kit/prep.py study --recordings R01,R02 --lessons L01',
+        'Next: .venv/bin/python kit/refs.py choose --recordings R01,R02 --lessons L01',
     ]
     return '\n'.join(lines)
 
@@ -104,45 +107,99 @@ def _format_study(packet, manifest, row=None):
         *(f'Audio: {p}' for p in packet['sounds']),
         '',
         'If a reference does not suit the brief, replace it by number: '
-        +_next('suggest "<style>" --replace 2', 'suggest_references with replace=[2]')+'.',
+        +_next('references "<style>" --replace 2', 'references with replace=[2]')+'.',
         'Next, name the sounds this style needs: '
         +_next('palette "<character>" --drums "808,kick,clap,hat" --instruments "distorted lead,dark pad,sub bass"',
                'find_sounds with character, drums and two to five instruments'),
     ])
 
 
-def _automatic(rbox, a):
-    """Search, choose and study without the agent. With --replace only the named references change."""
-    study = rbox.box.root/'.study'
-    ready, listing = study/'reference_ready.json', study/'pool.json'
-    replace = sorted({int(n) for n in re.findall(r'\d+', a.replace)})
+def _step(text):
+    """Seen by whoever waits: jobs.py shows the last step."""
+    print('step: '+text, file=sys.stderr, flush=True)
+
+
+def _choice(data, replace, used, count=2):
+    """IDs to study: a release of the artist and a beat in the style, or the used ones with some replaced."""
+    rows = data['recordings']
+    order = [i for i in used if i.startswith('R')]
     if replace:
-        if not (ready.is_file() and listing.is_file()):
-            raise ValueError('Nothing to replace yet. Study references first')
-        data = json.loads(listing.read_text())
-        used = json.loads(ready.read_text())['selected_ids']
-        order = [i for i in used if i.startswith('R')]
-        lessons = [i for i in used if i.startswith('L')]
         if replace[0] < 1 or replace[-1] > len(order):
             raise ValueError(f'References go by number from 1 to {len(order)}')
         out = {order[n-1] for n in replace}
-        data['recordings'] = [r for r in data['recordings'] if r['id'] not in out]
-        fresh = [r['id'] for r in data['recordings'] if r['id'] not in order]
+        data['recordings'] = rows = [r for r in rows if r['id'] not in out]
+        fresh = [r['id'] for r in rows if r['id'] not in order]
         if len(fresh) < len(out):
             raise ValueError('No other recordings are left for this brief. Study a brief with other words')
-        listing.write_text(json.dumps(data, ensure_ascii=False, indent=2)+'\n')
-        recordings = [fresh.pop(0) if i in out else i for i in order]
+        return [fresh.pop(0) if i in out else i for i in order], [i for i in used if i.startswith('L')]
+    # The artist shows the sound, a beat in the style shows the drums and the bass without a voice.
+    beat = [r for r in rows[1:] if str(r.get('about')).startswith('beat in this style')]
+    picked = list(dict.fromkeys(r['id'] for r in (*rows[:1], *beat, *rows[1:])))[:count]
+    lessons = sorted(data['lessons'], key=lambda r: not r.get('chapters'))
+    return picked, [r['id'] for r in lessons[:1]]
+
+
+def study(rbox, row):
+    """Search, choose, download and analyze for a permitted request. An interrupted run goes on where it stopped."""
+    root = rbox.box.root/'.study'
+    ready, listing, mark = root/'reference_ready.json', root/'pool.json', root/'pool.code'
+    replace = sorted({int(n) for n in re.findall(r'\d+', row['replace'])})
+    known = listing.is_file() and mark.is_file() and mark.read_text() == row['code']
+    if replace and not known:
+        if not (ready.is_file() and listing.is_file()):
+            raise ValueError('Nothing to replace yet. Study references first')
+        data = json.loads(listing.read_text())
+        picked = _choice(data, replace, json.loads(ready.read_text())['selected_ids'])
+    elif known:
+        data = json.loads(listing.read_text())
+        picked = data['picked']
     else:
-        data = refs.pool(rbox, a.brief, limit=a.limit, lesson_query=a.lesson_query, artist=a.artist)
-        rows = data['recordings']
-        # The artist shows the sound, a beat in the style shows the drums and the bass without a voice.
-        beat = [r for r in rows[1:] if str(r.get('about')).startswith('beat in this style')]
-        first = rows[:1]
-        rest = [r for r in (*beat, *rows[1:]) if r not in first]
-        recordings = [r['id'] for r in (first+rest)[:max(1, a.target_recordings)]]
-        lessons = [r['id'] for r in sorted(data['lessons'], key=lambda r: not r.get('chapters'))[:max(0, a.target_lessons)]]
-    return refs.choose(rbox, recordings=recordings, lessons=lessons, skip=not recordings, target_recordings=a.target_recordings,
-                       target_lessons=a.target_lessons, seconds=a.seconds, start=a.start)
+        _step('searching')
+        for attempt in range(3):
+            try:
+                data = refs.pool(rbox, row['brief'], limit=10, artist=row['artist'] or None)
+                break
+            except ValueError as exc:
+                if 'could not reach the internet' not in str(exc) or attempt == 2:
+                    raise
+                time.sleep(3*(attempt+1))
+        picked = _choice(data, [], [])
+    listing.write_text(json.dumps(dict(data, picked=picked), ensure_ascii=False, indent=2)+'\n')
+    mark.write_text(row['code'])
+    recordings, lessons = picked
+    for attempt in range(2):
+        packet, manifest = refs.choose(rbox, recordings=recordings, lessons=lessons, skip=not recordings, step=_step)
+        got = packet['digest'].count('## Reference ')
+        # A file can arrive and still fail in the analysis. Then other recordings take its place once.
+        spare = [r['id'] for r in data['recordings'] if r['id'] not in (*recordings, *manifest['selected_ids'])]
+        if got or not spare:
+            break
+        recordings = spare[:2]
+    if not got:
+        ready.unlink(missing_ok=True)
+        raise ValueError('None of the found recordings could be analyzed. Study a brief with other words')
+    return packet, manifest
+
+
+@contextmanager
+def _alone(folder):
+    """One study at a time per song. A second caller waits and then finds the result."""
+    (folder/'.study').mkdir(parents=True, exist_ok=True)
+    with (folder/'.study'/'study.lock').open('w') as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+
+
+def references(here, row):
+    """The finished study of this request, made now if needed."""
+    with _alone(here):
+        text = proposal.finished(here)
+        if text is None:
+            text = _format_study(*study(refs.ReferenceBox(), row), row)
+            part = here/'.study'/'study.part'
+            part.write_text(row['code']+'\n'+text)
+            part.rename(here/'.study'/'study.txt')
+    return text
 
 
 def _extract_pages(result_obj):
@@ -503,35 +560,12 @@ def main():
     scan_p.add_argument('--lesson-query', dest='lesson_query')
     scan_p.add_argument('--json', action='store_true')
 
-    study_p = sub.add_parser('study', help='Prepare and analyze selected IDs (or --skip for auto)')
-    study_p.add_argument('--recordings', action='append', default=[])
-    study_p.add_argument('--lessons', action='append', default=[])
-    study_p.add_argument('--skip', action='store_true')
-    study_p.add_argument('--target-recordings', type=int, default=2, dest='target_recordings')
-    study_p.add_argument('--target-lessons', type=int, default=1, dest='target_lessons')
-    study_p.add_argument('--seconds', type=float, default=60)
-    study_p.add_argument('--start', type=float, default=0)
-    study_p.add_argument('--json', action='store_true')
-
-    sug_p = sub.add_parser('suggest', help='Name a style to study and get the question for the listener')
-    sug_p.add_argument('brief', help='Style in search words, such as "Ken Carson rage"')
-    sug_p.add_argument('--artist', default='', help='The artist named by the listener')
-    sug_p.add_argument('--replace', default='', help='Numbers of studied references to change, such as 2')
-    start_p = sub.add_parser('start', help='Find, choose, download and study references after the yes of the listener')
-    start_p.add_argument('--said', default='', help='Their own words')
-    sub.add_parser('read', help='Print the finished study')
-
-    auto_p = sub.add_parser('auto', help='Find, choose, download and study references in one step')
-    auto_p.add_argument('brief', help='Style or artist brief')
-    auto_p.add_argument('--limit', type=int, default=10)
-    auto_p.add_argument('--artist', help='The artist named by the listener')
-    auto_p.add_argument('--replace', default='', help='Numbers of studied references to change, such as 2')
-    auto_p.add_argument('--lesson-query', dest='lesson_query')
-    auto_p.add_argument('--target-recordings', type=int, default=2, dest='target_recordings')
-    auto_p.add_argument('--target-lessons', type=int, default=1, dest='target_lessons')
-    auto_p.add_argument('--seconds', type=float, default=60)
-    auto_p.add_argument('--start', type=float, default=0)
-    auto_p.add_argument('--json', action='store_true')
+    ref_p = sub.add_parser('references', help='Study music in a style. Asks for the permission of the listener first')
+    ref_p.add_argument('brief', help='Style in search words, such as "Ken Carson rage"')
+    ref_p.add_argument('--artist', default='', help='The artist named by the listener')
+    ref_p.add_argument('--said', default='', help='Words of the listener that permit the download')
+    ref_p.add_argument('--replace', default='', help='Numbers of studied references to change, such as 2')
+    sub.add_parser('study', help='Run the permitted request of this song folder to the end')
 
     pal_p = sub.add_parser('palette', help='Find and import drum/synth sounds matching the analyzed character')
     pal_p.add_argument('character', help='Sound character described after study')
@@ -549,34 +583,22 @@ def main():
         return 0
 
     here = Path.cwd()
-    if a.action == 'suggest':
-        print(proposal.suggest(here, a.brief, a.artist, a.replace))
-        return 0
-
-    if a.action in ('start', 'read'):
-        if a.action == 'start' and a.said:
-            proposal.approve(here, a.said)
-        text = proposal.finished(here)
-        row = proposal.current(here)
-        if text is None and (a.action == 'read' or not (row and row['said'])):
-            raise ValueError(proposal.waiting())
-        if text is None:
-            a = p.parse_args(['auto', row['brief'], '--artist', row['artist'], '--replace', row['replace']])
-            text = _format_study(*_automatic(refs.ReferenceBox(), a), row)
-            (here/'.study'/'study.txt').write_text(row['code']+'\n'+text)
-        print(text)
-        return 0
-
-    # These two download at once, so they belong to a person in a terminal or follow a yes in the chat.
-    if a.action in ('auto', 'study') and not sys.stdin.isatty() and not (proposal.current(here) or {}).get('said'):
-        raise ValueError(proposal.waiting())
-
-    if a.action == 'auto':
-        packet, manifest = _automatic(refs.ReferenceBox(), a)
-        if a.json:
-            print(json.dumps({'manifest': manifest, 'packet': packet}, ensure_ascii=False))
+    if a.action in ('references', 'study'):
+        row = proposal.ask(here, a.brief, a.artist, a.replace, a.said) if a.action == 'references' else proposal.current(here)
+        if not row:
+            raise ValueError('No request yet. Run: kit/prep.py references "<style>"')
+        if not row['said']:
+            print(proposal.question(row))
+        elif a.action == 'study' or os.environ.get('ONE_TAKE_MCP'):
+            print(references(here, row))
         else:
-            print(_format_study(packet, manifest))
+            # Shells of agents stop long commands. The work goes on beside them.
+            sys.path.insert(0, str(ROOT/'mcp'))
+            from jobs import job
+            _, ok, text = job([sys.executable, str(Path(__file__).resolve()), 'study'], here, 'Run the same command again to get the result.',
+                              ['study', row['code']], wait=90, mcp=False)
+            print(text)
+            return 0 if ok else 1
         return 0
 
     if a.action == 'scan':
@@ -591,19 +613,6 @@ def main():
             print(json.dumps(blind, ensure_ascii=False, indent=2))
         else:
             print(_format_scan(data))
-        return 0
-
-    if a.action == 'study':
-        rbox = refs.ReferenceBox()
-        packet, manifest = refs.choose(
-            rbox, recordings=a.recordings, lessons=a.lessons, skip=a.skip,
-            target_recordings=a.target_recordings, target_lessons=a.target_lessons,
-            seconds=a.seconds, start=a.start,
-        )
-        if a.json:
-            print(json.dumps({'manifest': manifest, 'packet': packet}, ensure_ascii=False))
-        else:
-            print(_format_study(packet, manifest))
         return 0
 
     sbox = SoundBox()

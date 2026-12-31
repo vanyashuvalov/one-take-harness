@@ -12,8 +12,8 @@ The listener stays in this chat, so do everything here yourself. They never need
 ## Hard rules
 
 - **Follow this pipeline strictly.** Do not skip, weaken, or work around any required step.
-- **Study what `read_study` returns** or what the listener supplied. Do not search this computer for music and do not study earlier One Take songs. Name the artist and the style in the brief, extra words change which music is found.
-- **Downloads are the listener's decision.** You name a style and send them the message and the command that `suggest_references` or `kit/prep.py suggest` returns. They run One Take themselves, it picks, downloads and analyzes the music. You download nothing. Until the study is there, wait: no sounds, no notes, no draft. If they name other music, suggest that. Never answer for them.
+- **Study what `references` returns** or what the listener supplied. Do not search this computer for music and do not study earlier One Take songs. Name the artist and the style in the brief, extra words change which music is found.
+- **Downloads are the listener's decision.** One Take finds references mostly on YouTube and downloads them to this computer. If the listener's message already permits it, pass their words in `said`. Otherwise ask the question that `references` returns and end your turn. One yes covers the song. Until the study is there, wait: no sounds, no notes, no draft. Never answer for them.
 - **Do not bypass the study gate.** Always complete the required step through the standard workflow before starting a new project.
 
 ## Pipeline (required for new tracks)
@@ -23,16 +23,15 @@ The listener stays in this chat, so do everything here yourself. They never need
 | Step | Tool | Command, run with `.venv/bin/python` |
 |---|---|---|
 | 1. Check, only if something is missing | `setup`, `install` | `kit/prep.py env`, `sh install.sh` |
-| 2. Name a style, send the message and command it returns, end your turn | `suggest_references` | `kit/prep.py suggest "<style>" --artist "<name>"` |
-| 3. After they ran it, read the study | `read_study` | `kit/prep.py read` |
-| 4. Choose sounds | `find_sounds`, then again with `pack` | `kit/prep.py palette "<character>" --drums "808,kick,clap,hat" --instruments "distorted lead,dark pad"`, then again with `--pack P01` |
-| 5. Write | your own `song.py` from the starter that step 4 returns | the same |
+| 2. Study references. Repeat the same call while it says `Still working` | `references` | `kit/prep.py references "<style>" --artist "<name>" --said "<their words>"` |
+| 3. Choose sounds | `find_sounds`, then again with `pack` | `kit/prep.py palette "<character>" --drums "808,kick,clap,hat" --instruments "distorted lead,dark pad"`, then again with `--pack P01` |
+| 4. Write | your own `song.py` from the starter that step 3 returns | the same |
 
 - The study arrives whole in one answer: form, notes and drum strokes, timbre, balance, pictures, audio, stems and MIDI, numbered by reference (`melody-1.wav`, `bass-2.wav`). Read all of it before writing. The code behind these tools needs no reading.
-- **Sounds come from step 4 and `s.box`.** Never write your own oscillators, noise drums, mixer or WAV writer. A NumPy or SciPy track is not a One Take track.
-- Write in `Session` with [COMPOSE.md](mcp/COMPOSE.md) at hand (tool `guide`). For a full track read [TASTE.md](kit/TASTE.md) and the stages after research in [WORKFLOW.md](kit/WORKFLOW.md).
+- **Sounds come from step 3 and `s.box`.** Never write your own oscillators, noise drums, mixer or WAV writer. A NumPy or SciPy track is not a One Take track.
+- Write in `Session` with [COMPOSE.md](mcp/COMPOSE.md) at hand (tool `guide`). That is all a track needs. [TASTE.md](kit/TASTE.md) and [WORKFLOW.md](kit/WORKFLOW.md) are deeper reading and add no required steps, research or comparisons once the study is there.
 - Export with `s.export("take.mp3", tail_beats=4)`. Read the table and the pictures it returns, run the calls listed in `missing`, fix clipping and mud, export again. End the first script with `s.save()`.
-- If you cannot reach the internet or run commands, do not bypass the study. Give the listener one command for the song folder and wait: `<harness>/.venv/bin/python <harness>/kit/prep.py auto "<brief>"`
+- If you cannot reach the internet, do not bypass the study. Give the listener the command from the question and wait.
 
 ## Edits & continuity
 
