@@ -3,7 +3,7 @@
 ## 1.3.0 · 2026-12-30
 
 - **MCP server that works from the first start.** Open the folder in Claude Code, Codex, Cursor or Gemini CLI and the agent gets instructions and tools for setup, references, study, sounds and a writing guide. It starts before anything is installed and can install One Take itself.
-- **References without extra steps.** The agent names a style and asks for your permission once per song. One Take then picks, downloads and studies the music itself. An interrupted study goes on where it stopped.
+- **References without extra steps.** The agent names a style. One Take picks, downloads and studies the music itself, mostly from YouTube. An interrupted study goes on where it stopped.
 - **The whole study in one answer.** Tempo, key, form of every part, notes and drum strokes as text, timbre, balance, pictures and audio arrive together. Files are named by reference: `melody-1.wav`, `bass-1.wav`, `notes-2.mid`.
 - **Better references.** The search uses your words as they are. Recordings by the artist you name come first. Mixes longer than 20 minutes and tutorials no longer appear among the recordings, lessons start after the greeting and a study needs at least one recording.
 - **Synths and basses next to the drums.** The sound search also finds playable instruments and returns a starter script with everything loaded. An 808 plays notes.

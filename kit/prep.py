@@ -17,7 +17,7 @@ KIT = Path(__file__).resolve().parent
 if str(KIT) not in sys.path:
     sys.path.insert(0, str(KIT))
 
-import proposal
+import request
 import refs
 from soundbox import SoundBox
 
@@ -94,11 +94,10 @@ def _format_scan(pool_data):
     return '\n'.join(lines)
 
 
-def _format_study(packet, manifest, row=None):
+def _format_study(packet, manifest):
     """Everything about the references in one answer. Recordings go by number, never by title."""
     return '\n'.join([
         f"STUDY READY | {manifest['recordings_analyzed']} recordings, {manifest['lessons_analyzed']} lessons",
-        *([f"One Take found and downloaded them with the listener's permission of {row['date']}: \"{row['said']}\""] if row else []),
         '',
         packet['digest'],
         '',
@@ -139,7 +138,7 @@ def _choice(data, replace, used, count=2):
 
 
 def study(rbox, row):
-    """Search, choose, download and analyze for a permitted request. An interrupted run goes on where it stopped."""
+    """Search, choose, download and analyze for a request. An interrupted run goes on where it stopped."""
     root = rbox.box.root/'.study'
     ready, listing, mark = root/'reference_ready.json', root/'pool.json', root/'pool.code'
     replace = sorted({int(n) for n in re.findall(r'\d+', row['replace'])})
@@ -192,9 +191,9 @@ def _alone(folder):
 def references(here, row):
     """The finished study of this request, made now if needed."""
     with _alone(here):
-        text = proposal.finished(here)
+        text = request.finished(here)
         if text is None:
-            text = _format_study(*study(refs.ReferenceBox(), row), row)
+            text = _format_study(*study(refs.ReferenceBox(), row))
             part = here/'.study'/'study.part'
             part.write_text(row['code']+'\n'+text)
             part.rename(here/'.study'/'study.txt')
@@ -588,12 +587,11 @@ def main():
     scan_p.add_argument('--lesson-query', dest='lesson_query')
     scan_p.add_argument('--json', action='store_true')
 
-    ref_p = sub.add_parser('references', help='Study music in a style. Asks for the permission of the listener first')
+    ref_p = sub.add_parser('references', help='Download and study music in a style')
     ref_p.add_argument('brief', help='Style in search words, such as "Ken Carson rage"')
     ref_p.add_argument('--artist', default='', help='The artist named by the listener')
-    ref_p.add_argument('--said', default='', help='Words of the listener that permit the download')
     ref_p.add_argument('--replace', default='', help='Numbers of studied references to change, such as 2')
-    sub.add_parser('study', help='Run the permitted request of this song folder to the end')
+    sub.add_parser('study', help='Run the last request of this song folder to the end')
 
     pal_p = sub.add_parser('palette', help='Find and import drum/synth sounds matching the analyzed character')
     pal_p.add_argument('character', help='Sound character described after study')
@@ -612,12 +610,10 @@ def main():
 
     here = Path.cwd()
     if a.action in ('references', 'study'):
-        row = proposal.ask(here, a.brief, a.artist, a.replace, a.said) if a.action == 'references' else proposal.current(here)
+        row = request.note(here, a.brief, a.artist, a.replace) if a.action == 'references' else request.current(here)
         if not row:
             raise ValueError('No request yet. Run: kit/prep.py references "<style>"')
-        if not row['said']:
-            print(proposal.question(row))
-        elif a.action == 'study' or os.environ.get('ONE_TAKE_MCP'):
+        if a.action == 'study' or os.environ.get('ONE_TAKE_MCP'):
             print(references(here, row))
         else:
             # Shells of agents stop long commands. The work goes on beside them.

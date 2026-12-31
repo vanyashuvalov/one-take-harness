@@ -6,7 +6,7 @@ Opens the references and sounds of One Take to an agent as a few tools. The agen
 |---|---|
 | `setup` | What is installed |
 | `install` | Installs the rest, once |
-| `references` | Asks for your permission, then finds, downloads and analyzes two recordings and a lesson. The whole study at once: tempo, key, form of every part, notes and drum strokes as text, timbre, balance, pictures and audio, with the stems and MIDI as `reference-1.wav`, `melody-1.wav`, `bass-1.wav`, `drums-1.wav`, `notes-1.mid`. A second recording gets the number 2 |
+| `references` | Finds, downloads and analyzes two recordings and a lesson. The whole study at once: tempo, key, form of every part, notes and drum strokes as text, timbre, balance, pictures and audio, with the stems and MIDI as `reference-1.wav`, `melody-1.wav`, `bass-1.wav`, `drums-1.wav`, `notes-1.mid`. A second recording gets the number 2 |
 | `find_sounds` | Drum packs, synths and instruments, then a starter script with the chosen ones |
 | `guide` | How to write with `Session` |
 
@@ -30,11 +30,7 @@ The server needs only Python 3 to start. If One Take is not installed yet, `inst
 
 ## Good to know
 
-- A study takes one to three minutes. After 45 seconds the tool answers "Still working", and the same call again returns the result. `ONE_TAKE_WAIT` changes the 45 seconds.
+- A study takes a few minutes. After 45 seconds the tool answers "Still working", and the same call again returns the result. `ONE_TAKE_WAIT` changes the 45 seconds.
 - Work goes on if the client closes the server.
 - Audio is attached for clients that support it. `ONE_TAKE_AUDIO=0` turns it off. The files stay available either way.
-- Chosen recordings and lessons are downloaded from their public pages and analyzed on your computer. Everything stays in the song folder.
-
-## Your permission
-
-One Take downloads references mostly from YouTube to your computer, so it asks once per song. Say yes in the chat, or permit it in your first message. You can also run the command from the question yourself, `sh mcp/go.sh` with its full path. The study takes a few minutes and goes on by itself, also when the chat is interrupted.
+- Chosen recordings and lessons are downloaded from their public pages, mostly YouTube, and analyzed on your computer. Everything stays in the song folder.

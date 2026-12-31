@@ -2,7 +2,6 @@
 import json
 import os
 from pathlib import Path
-import pty
 import shutil
 import subprocess
 import sys
@@ -57,45 +56,26 @@ class ServerTests(unittest.TestCase):
         python.chmod(0o755)
         (self.repo/'kit'/'prep.py').write_text(body)
 
-    def test_a_study_needs_permission_and_can_be_repeated(self):
-        shutil.copy(ROOT/'kit'/'proposal.py', self.repo/'kit')
-        self.fake("""import sys, os, proposal
+    def test_a_study_can_be_repeated(self):
+        shutil.copy(ROOT/'kit'/'request.py', self.repo/'kit')
+        self.fake("""import sys, request
 from pathlib import Path
 here, a = Path.cwd(), sys.argv
-value = lambda k: a[a.index(k)+1] if k in a else ''
-row = proposal.ask(here, a[2], '', value('--replace'), value('--said')) if a[1] == 'references' else proposal.current(here)
-if not row['said']:
-    print(proposal.question(row))
-else:
-    if proposal.finished(here) is None:
-        open('runs', 'a').write('1')
-        (here/'.study'/'study.txt').write_text(row['code']+chr(10)+'STUDY '+row['brief']+' '+row['said'])
-    print(proposal.finished(here))
+row = request.note(here, a[2], '', a[a.index('--replace')+1] if '--replace' in a else '')
+if request.finished(here) is None:
+    open('runs', 'a').write('1')
+    (here/'.study'/'study.txt').write_text(row['code']+chr(10)+'STUDY '+row['brief'])
+print(request.finished(here))
 """)
         c = self.client()
         ask = lambda **k: c.call('references', project=str(self.song), **k)['content'][0]['text']
-
-        def go(terminal):
-            """The command from the question, run by a person in a terminal or by an agent without one."""
-            ours, theirs = pty.openpty() if terminal else (None, subprocess.DEVNULL)
-            return subprocess.run(['sh', str(self.repo/'mcp'/'go.sh')], stdin=theirs, capture_output=True, text=True)
-
-        first = ask(brief='rage')
-        self.assertIn('downloads them', first)
-        self.assertIn(str(self.repo/'mcp'/'go.sh'), first)
-        self.assertIn('for the listener', go(False).stderr)
-        self.assertIn('Nothing has been downloaded', ask(brief='rage'))
-        self.assertIn('Nothing has been downloaded', ask(brief='rage', said='no, use my files'))
-        self.assertIn('STUDY rage yes', ask(brief='rage', said='yes'))
-        self.assertIn('STUDY rage yes', ask(brief='rage', said='yes, do it'))
-        self.assertIn('STUDY rage yes', ask(brief='rage'))                       # A repeated call only reads
-        self.assertEqual((self.song/'runs').read_text(), '1')
-        ask(brief='rage', replace=[2])                                           # The permission covers the song
-        self.assertEqual((self.song/'runs').read_text(), '11')
-        self.song = self.temp/'other'
-        self.assertIn('Nothing has been downloaded', ask(brief='house', said='Write a house track'))      # Another song asks again
-        self.assertIn('Done', go(True).stdout)
-        self.assertIn('ran the command', ask(brief='house'))
+        runs = lambda: (self.song/'runs').read_text()
+        self.assertIn('STUDY rage', ask(brief='rage'))
+        self.assertIn('STUDY rage', ask(brief='rage'))      # A repeated call only reads
+        self.assertEqual(runs(), '1')
+        ask(brief='rage', replace=[2])
+        self.assertEqual(runs(), '11')
+        self.assertIn('STUDY house', ask(brief='house'))
 
     def test_no_sounds_before_the_study(self):
         self.fake('print("PALETTE")')

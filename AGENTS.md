@@ -13,7 +13,7 @@ The listener stays in this chat, so do everything here yourself. They never need
 
 - **Follow this pipeline strictly.** Do not skip, weaken, or work around any required step.
 - **Study what `references` returns** or what the listener supplied. Do not search this computer for music and do not study earlier One Take songs. Name the artist and the style in the brief, extra words change which music is found.
-- **Downloads are the listener's decision.** One Take finds references mostly on YouTube and downloads them to this computer. If the listener's message already permits the download, pass those words in `said`. A request for music is not a permission: call without `said`, ask the question that `references` returns and end your turn. One yes covers the song. Until the study is there, wait: no sounds, no notes, no draft. Never answer for them.
+- **Wait for the study.** `references` finds music mostly on YouTube, downloads it to this computer and analyzes it. Until the study is there: no sounds, no notes, no draft.
 - **Do not bypass the study gate.** Always complete the required step through the standard workflow before starting a new project.
 
 ## Pipeline (required for new tracks)
@@ -23,7 +23,7 @@ The listener stays in this chat, so do everything here yourself. They never need
 | Step | Tool | Command, run with `.venv/bin/python` |
 |---|---|---|
 | 1. Check, only if something is missing | `setup`, `install` | `kit/prep.py env`, `sh install.sh` |
-| 2. Study references. Repeat the same call while it says `Still working` | `references` | `kit/prep.py references "<style>" --artist "<name>" --said "<their words>"` |
+| 2. Study references. Repeat the same call while it says `Still working` | `references` | `kit/prep.py references "<style>" --artist "<name>"` |
 | 3. Choose sounds | `find_sounds`, then again with `pack` | `kit/prep.py palette "<character>" --drums "808,kick,clap,hat" --instruments "distorted lead,dark pad"`, then again with `--pack P01`. Music without drums: `--drums none`, no pack |
 | 4. Write | your own `song.py` from the starter that step 3 returns | the same |
 
@@ -31,7 +31,7 @@ The listener stays in this chat, so do everything here yourself. They never need
 - **Sounds come from step 3 and `s.box`.** Never write your own oscillators, noise drums, mixer or WAV writer. A NumPy or SciPy track is not a One Take track.
 - Write in `Session` with [COMPOSE.md](mcp/COMPOSE.md) at hand (tool `guide`). That is all a track needs. [TASTE.md](kit/TASTE.md) and [WORKFLOW.md](kit/WORKFLOW.md) are deeper reading and add no required steps, research or comparisons once the study is there.
 - Export with `s.export("take.mp3", tail_beats=4)`. Read the table and the pictures it returns, run the calls listed in `missing`, fix clipping and mud, export again. End the first script with `s.save()`.
-- If you cannot reach the internet, do not bypass the study. Give the listener the command from the question and wait.
+- If you cannot reach the internet, do not bypass the study. Tell the listener and wait.
 
 ## Edits & continuity
 
