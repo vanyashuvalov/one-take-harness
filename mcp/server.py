@@ -24,8 +24,8 @@ VERSIONS = ('2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05')
 INSTRUCTIONS = """One Take makes original music on this computer. You are the composer, these tools prepare the material.
 
 For every new track, in this order:
-1. find_references: recordings and lessons for the brief.
-2. study_references: choose at least one recording. Everything comes back in this one answer: tempo, key, form, notes of each part, drum strokes, timbre, balance, pictures, audio and paths to the separated stems and MIDI. Nothing else to open.
+1. find_references: recordings and lessons for the brief. Study these, not files found on this computer or earlier songs, unless the listener gave them to you.
+2. study_references: choose at least one recording. Everything comes back in this one answer: tempo, key, form, notes of each part, drum strokes, timbre, balance, pictures, audio and paths to the separated stems and MIDI. Nothing else to open. The recordings are analyzed on this computer and serve only as study: write your own notes and never sample them.
 3. find_sounds: name the drums and instruments you heard. Then choose a drum pack. Returns a ready starter script.
 4. Save the starter as song.py in the project folder. Write your own notes, arrangement and mix in it with Session, then run it with the Python path it names. guide() lists the calls.
 5. Read the table that s.export returns, fix what it reports and export again.
@@ -54,7 +54,7 @@ TOOLS = [
          'first.', {}),
     tool('find_references', 'Step 1. Search recordings and lessons for a style, artist or mood. Returns IDs to choose from.',
          {'project': PROJECT, 'brief': {'type': 'string', 'description': 'Style in search words, such as "Ken Carson rage". '
-                                        'Leave out length, instructions and private details.'},
+                                        'Nothing else: every extra word changes which music is found.'},
           'artist': {'type': 'string', 'description': 'The artist named by the listener, if any. Adds their own recordings.'}},
          ('project', 'brief'), openWorldHint=True),
     tool('study_references', 'Step 2. Fetch the chosen public recordings and lessons and analyze them on this computer. '

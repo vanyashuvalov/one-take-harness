@@ -5,6 +5,7 @@ Write original music using the local tools in this folder with `.venv/bin/python
 ## Hard rules
 
 - **Follow this pipeline strictly.** Do not skip, weaken, or work around any required step.
+- **Study what `find_references` returns** or what the listener supplied. Do not search this computer for music and do not study earlier One Take songs. Name the artist and the style in the brief, extra words change which music is found.
 - **Do not bypass the study gate.** Always complete the required step through the standard workflow before starting a new project.
 
 ## Pipeline (required for new tracks)
