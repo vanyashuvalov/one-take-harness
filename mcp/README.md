@@ -6,8 +6,8 @@ Opens the references and sounds of One Take to an agent as six tools. The agent 
 |---|---|
 | `setup` | What is installed |
 | `install` | Installs the rest, once |
-| `find_references` | A numbered list of recordings and lessons for the brief |
-| `study_references` | The whole study at once: tempo, key, form of every part, notes and drum strokes as text, timbre, balance, pictures and audio, with the stems and MIDI as `reference-1.wav`, `melody-1.wav`, `bass-1.wav`, `drums-1.wav`, `notes-1.mid`. A second recording gets the number 2 |
+| `allow_downloads` | Keeps your answer to the question about downloads |
+| `study_references` | Finds, downloads and studies references by itself. The whole study at once: tempo, key, form of every part, notes and drum strokes as text, timbre, balance, pictures and audio, with the stems and MIDI as `reference-1.wav`, `melody-1.wav`, `bass-1.wav`, `drums-1.wav`, `notes-1.mid`. A second recording gets the number 2 |
 | `find_sounds` | Drum packs, synths and instruments, then a starter script with the chosen ones |
 | `guide` | How to write with `Session` |
 
@@ -36,12 +36,6 @@ The server needs only Python 3 to start. If One Take is not installed yet, `inst
 - Audio is attached for clients that support it. `ONE_TAKE_AUDIO=0` turns it off. The files stay available either way.
 - Chosen recordings and lessons are downloaded from their public pages and analyzed on your computer. Everything stays in the song folder.
 
-## Your consent to downloads
+## Your permission to download
 
-Before the study One Take shows you the chosen recordings and asks whether it may download them for analysis. The question comes from the server, not from the model. Until you answer, the agent waits. Tick "Always allow" to skip the question later, or run this once in your own terminal:
-
-```sh
-.venv/bin/python mcp/server.py --allow
-```
-
-The answer is kept in `~/.config/one-take/consent.json`. Delete the file to be asked again. In Codex the question appears only in the modes that ask, such as "Ask for approval". With Full access Codex declines it without showing it, so switch the mode or use the command above. An app that cannot show such a question asks only its usual approval of the tool call.
+One Take finds, downloads and analyzes references itself. The agent asks you once in the chat whether it may, and your answer is kept in your own words in `.consent.json` in this folder. Tell the agent to withdraw it, or delete the file.

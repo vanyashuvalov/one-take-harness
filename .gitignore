@@ -8,6 +8,7 @@ __pycache__/
 .takes/
 .surge
 .study/
+.consent.json
 ideas.json
 start.txt
 brief.txt

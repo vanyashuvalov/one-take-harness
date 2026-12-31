@@ -230,20 +230,9 @@ def _require_reference_ready(box):
         return
     if has_valid_study(root):
         return
-    if (root / '.study' / 'pool.json').is_file():
-        raise RuntimeError(
-            'Reference study is required before creating a new Session. '
-            'Run: .venv/bin/python kit/prep.py study --recordings R01,R02 --lessons L01 '
-            'or call the tool study_references '
-            '(or ask the user to run: <harness>/.venv/bin/python <harness>/kit/prep.py study --skip).'
-        )
     raise RuntimeError(
-        'Reference study is required before creating a new Session. '
-        'Run: .venv/bin/python kit/prep.py scan "<brief>" then study selected IDs, '
-        'or call the tools find_references and study_references. '
-        'If unable to run it yourself, ask the user to run one command in this project folder: '
-        '<harness>/.venv/bin/python <harness>/kit/prep.py auto "<brief>"'
-    )
+        'Reference study is required before creating a new Session. Call the tool study_references '
+        'or run in the song folder: <harness>/.venv/bin/python <harness>/kit/prep.py auto "<style>" --artist "<name>"')
 
 
 class Session(Project, Structure, PatternEditor, Rack):

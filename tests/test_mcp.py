@@ -12,11 +12,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class Client:
-    def __init__(self, root=ROOT, version='2025-06-18', asks=False, **env):
+    def __init__(self, root=ROOT, version='2025-06-18', **env):
         self.p = subprocess.Popen([sys.executable, str(root/'mcp'/'server.py')], stdin=-1, stdout=-1, text=True,
                                   env=dict(os.environ, **env))
         self.n = 0
-        self.hello = self.ask('initialize', protocolVersion=version, capabilities={'elicitation': {}} if asks else {}, clientInfo=dict(name='test', version='0'))
+        self.hello = self.ask('initialize', protocolVersion=version, capabilities={}, clientInfo=dict(name='test', version='0'))
 
     def ask(self, method, **params):
         self.n += 1
@@ -57,51 +57,29 @@ class ServerTests(unittest.TestCase):
         python.chmod(0o755)
         (self.repo/'kit'/'prep.py').write_text(body)
 
-    def study(self, c, reply=None):
-        """Call the study and answer the question as the listener. Returns (question, result)."""
-        c.n += 1
-        c.p.stdin.write(json.dumps(dict(jsonrpc='2.0', id=c.n, method='tools/call', params=dict(name='study_references', arguments=dict(
-            project=str(self.song), recordings=['R01'], lessons=[]))))+'\n')
-        c.p.stdin.flush()
-        first, question = json.loads(c.p.stdout.readline()), None
-        if first.get('method') == 'elicitation/create':
-            question = first['params']
-            if reply:
-                c.p.stdin.write(json.dumps(dict(jsonrpc='2.0', id=first['id'], result=reply))+'\n')
-                c.p.stdin.flush()
-            first = json.loads(c.p.stdout.readline())
-        return question, first['result']
-
-    def test_the_listener_approves_downloads(self):
-        self.fake('print("STUDY READY")')
-        (self.song/'.study').mkdir(parents=True)
-        (self.song/'.study'/'pool.json').write_text(json.dumps(dict(lessons=[], recordings=[
-            dict(id='R01', title='Night Song', context='Someone', source='https://example.org/1')])))
-        c = self.client(asks=True, ONE_TAKE_ASK='1', ONE_TAKE_UNSEEN='0')
-        for reply in (dict(action='decline'), dict(action='cancel')):
-            question, result = self.study(c, reply)
-            self.assertIn('Night Song', question['message'])
-            self.assertTrue(result['isError'])
-            self.assertNotIn('Night Song', result['content'][0]['text'])
-            self.assertIn('did not approve', result['content'][0]['text'])
-        question, result = self.study(self.client(asks=True, ONE_TAKE_UNSEEN='30'), dict(action='decline'))   # The app itself answered
-        self.assertTrue(result['isError'])
-        self.assertIn('has not refused', result['content'][0]['text'])
-        question, result = self.study(c)
-        self.assertIn('not answered yet', result['content'][0]['text'])
-        c = self.client(asks=True)
-        question, result = self.study(c, dict(action='accept', content={}))
-        self.assertTrue(result['content'][0]['text'].startswith('The listener approved'))
-        self.assertIsNone(self.study(c)[0])                                      # The same request is not asked twice
-        self.assertFalse((self.temp/'consent.json').exists())
-        c = self.client(asks=True)
-        self.study(c, dict(action='accept', content=dict(always=True)))
-        question, result = self.study(self.client(asks=True))                    # Holds for a new session
-        self.assertIsNone(question)
-        self.assertIn('The listener allowed', result['content'][0]['text'])
-        (self.temp/'consent.json').unlink()
-        question, result = self.study(self.client())                             # No question in this app, no claim about one
-        self.assertEqual((question, result['content'][0]['text']), (None, 'STUDY READY'))
+    def test_the_listener_answers_in_the_chat(self):
+        shutil.copy(ROOT/'kit'/'consent.py', self.repo/'kit')
+        self.fake("""import sys, consent
+if sys.argv[1] == 'allow':
+    print(consent.record(sys.argv[3], '--no' not in sys.argv))
+elif not consent.given():
+    sys.exit(consent.needed())
+else:
+    print('STUDY READY', sys.argv[1:])
+""")
+        c = self.client()
+        study = lambda **k: c.call('study_references', project=str(self.song), brief='rage', artist='Someone', **k)
+        r = study()
+        self.assertTrue(r['isError'])
+        self.assertIn('May One Take do this', r['content'][0]['text'])
+        self.assertIn('allow_downloads', r['content'][0]['text'])
+        self.assertTrue(c.call('allow_downloads', said=' ')['isError'])          # An answer without words is no answer
+        self.assertTrue(study()['isError'])
+        self.assertFalse(c.call('allow_downloads', said='да, качай')['isError'])
+        self.assertEqual(json.loads((self.temp/'consent.json').read_text())['said'], 'да, качай')
+        self.assertIn("['auto', 'rage', '--artist', 'Someone', '--replace', '2']", study(replace=[2])['content'][0]['text'])
+        c.call('allow_downloads', said='больше не надо', allowed=False)
+        self.assertTrue(study()['isError'])
 
     def test_no_sounds_before_the_study(self):
         self.fake('print("PALETTE")')
@@ -113,18 +91,12 @@ class ServerTests(unittest.TestCase):
         (self.song/'.study'/'reference_ready.json').write_text('{}')
         self.assertFalse(c.call('find_sounds', project=str(self.song), character='rage')['isError'])
 
-    def test_an_agent_cannot_give_the_consent(self):
-        file = self.temp/'consent.json'
-        r = subprocess.run([sys.executable, str(self.repo/'mcp'/'server.py'), '--allow'], input='yes\n', text=True,
-                           capture_output=True, env=dict(os.environ, ONE_TAKE_CONSENT=str(file)))
-        self.assertEqual((r.returncode, file.exists()), (1, False))
-
     def test_instructions_and_tools(self):
         c = self.client()
         r = c.hello['result']
         self.assertEqual(r['protocolVersion'], '2025-06-18')
         tools = {t['name']: t for t in c.ask('tools/list')['result']['tools']}
-        self.assertEqual(set(tools), {'setup', 'install', 'find_references', 'study_references', 'find_sounds', 'guide'})
+        self.assertEqual(set(tools), {'setup', 'install', 'allow_downloads', 'study_references', 'find_sounds', 'guide'})
         for name in set(tools)-{'setup'}:
             self.assertIn(name, r['instructions'])
         self.assertIn('s.export', c.call('guide')['content'][0]['text'])
@@ -132,7 +104,7 @@ class ServerTests(unittest.TestCase):
 
     def test_starts_before_the_installation(self):
         c = self.client()
-        r = c.call('find_references', project=str(self.song), brief='house')
+        r = c.call('study_references', project=str(self.song), brief='house')
         self.assertTrue(r['isError'])
         self.assertIn('call install', r['content'][0]['text'])
         self.assertIn('not installed', c.call('setup')['content'][0]['text'])
@@ -141,23 +113,23 @@ class ServerTests(unittest.TestCase):
         self.fake('print("ok")')
         c = self.client()
         for folder in ('song', '', '/', str(Path.home())):
-            self.assertTrue(c.call('find_references', project=folder, brief='x')['isError'], folder)
+            self.assertTrue(c.call('study_references', project=folder, brief='x')['isError'], folder)
 
     def test_long_work_continues_between_calls(self):
         self.fake('import time, sys\ntime.sleep(1.5)\nopen("runs","a").write("1")\nprint("result", *sys.argv[1:])')
         c = self.client(ONE_TAKE_WAIT='0.3')
-        first = c.call('find_references', project=str(self.song), brief='slow; $(house)')
+        first = c.call('study_references', project=str(self.song), brief='slow; $(house)')
         self.assertIn('Still working', first['content'][0]['text'])
         c.close()
         text = Client(self.repo, ONE_TAKE_WAIT='10')
         self.addCleanup(text.close)
-        r = text.call('find_references', project=str(self.song), brief='slow; $(house)')
-        self.assertIn('scan slow; $(house)', r['content'][0]['text'])
+        r = text.call('study_references', project=str(self.song), brief='slow; $(house)')
+        self.assertIn('auto slow; $(house)', r['content'][0]['text'])
         self.assertEqual((self.song/'runs').read_text(), '1')
 
     def test_failure_keeps_the_reason(self):
         self.fake('raise ValueError("No recordings for this brief")')
-        r = self.client().call('find_references', project=str(self.song), brief='x')
+        r = self.client().call('study_references', project=str(self.song), brief='x')
         self.assertTrue(r['isError'])
         self.assertIn('No recordings for this brief', r['content'][0]['text'])
 
@@ -166,10 +138,10 @@ class ServerTests(unittest.TestCase):
         (self.song/'reference-1.png').write_bytes(b'png')
         (self.song/'melody-1.mp3').write_bytes(b'mp3')
         self.fake(f'print("## Reference 1\\nImage: {self.song}/reference-1.png\\nAudio: {self.song}/melody-1.mp3")')
-        r = self.client().call('study_references', project=str(self.song), recordings=['R01'])
+        r = self.client().call('study_references', project=str(self.song), brief='x')
         self.assertEqual([x['type'] for x in r['content']], ['text', 'text', 'image', 'text', 'audio'])
         self.assertEqual(r['content'][3]['text'], 'melody 1:')
-        old = self.client(version='2024-11-05').call('study_references', project=str(self.song), recordings=['R01'])
+        old = self.client(version='2024-11-05').call('study_references', project=str(self.song), brief='x')
         self.assertNotIn('audio', [x['type'] for x in old['content']])
 
     def test_client_settings_point_at_the_launcher(self):

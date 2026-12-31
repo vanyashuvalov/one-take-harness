@@ -1,4 +1,4 @@
-"""Unified preparation and study shell: env -> scan -> study -> palette."""
+"""Unified preparation and study shell: env -> auto (search, choice, download, study) -> palette."""
 import argparse
 import importlib.util
 import json
@@ -14,6 +14,7 @@ KIT = Path(__file__).resolve().parent
 if str(KIT) not in sys.path:
     sys.path.insert(0, str(KIT))
 
+import consent
 import refs
 from soundbox import SoundBox
 
@@ -85,17 +86,17 @@ def _format_scan(pool_data):
         '',
         'Recordings go by number. After the study the first one you name is Reference 1, the next is Reference 2.',
         'Prefer a release by the artist, then a second recording that shows another side of the style.',
-        'Next: '+_next('study --recordings R01,R02 --lessons L01', 'study_references with one or two recordings and one lesson'),
+        'Next: .venv/bin/python kit/prep.py study --recordings R01,R02 --lessons L01',
     ]
-    if not os.environ.get('ONE_TAKE_MCP'):
-        lines.append('Fallback: .venv/bin/python kit/prep.py study --skip')
     return '\n'.join(lines)
 
 
 def _format_study(packet, manifest):
     """Everything about the references in one answer. Recordings go by number, never by title."""
+    allowed = consent.given()
     return '\n'.join([
-        f"STUDY READY ({manifest['selection_mode']}) | IDs: {', '.join(manifest['selected_ids'])}",
+        f"STUDY READY | {manifest['recordings_analyzed']} recordings, {manifest['lessons_analyzed']} lessons",
+        *([f"One Take found and downloaded them itself with the listener's permission of {allowed['date']}: \"{allowed['said']}\""] if allowed else []),
         '',
         packet['digest'],
         '',
@@ -103,10 +104,46 @@ def _format_study(packet, manifest):
         *(f'Image: {p}' for p in packet['pictures']),
         *(f'Audio: {p}' for p in packet['sounds']),
         '',
+        'If a reference does not suit the brief, replace it by number: '
+        +_next('auto "<brief>" --replace 2', 'study_references with the same brief and replace=[2]')+'.',
         'Next, name the sounds this style needs: '
         +_next('palette "<character>" --drums "808,kick,clap,hat" --instruments "distorted lead,dark pad,sub bass"',
                'find_sounds with character, drums and two to five instruments'),
     ])
+
+
+def _automatic(rbox, a):
+    """Search, choose and study without the agent. With --replace only the named references change."""
+    study = rbox.box.root/'.study'
+    ready, listing = study/'reference_ready.json', study/'pool.json'
+    replace = sorted({int(n) for n in re.findall(r'\d+', a.replace)})
+    if replace:
+        if not (ready.is_file() and listing.is_file()):
+            raise ValueError('Nothing to replace yet. Study references first')
+        data = json.loads(listing.read_text())
+        used = json.loads(ready.read_text())['selected_ids']
+        order = [i for i in used if i.startswith('R')]
+        lessons = [i for i in used if i.startswith('L')]
+        if replace[0] < 1 or replace[-1] > len(order):
+            raise ValueError(f'References go by number from 1 to {len(order)}')
+        out = {order[n-1] for n in replace}
+        data['recordings'] = [r for r in data['recordings'] if r['id'] not in out]
+        fresh = [r['id'] for r in data['recordings'] if r['id'] not in order]
+        if len(fresh) < len(out):
+            raise ValueError('No other recordings are left for this brief. Study a brief with other words')
+        listing.write_text(json.dumps(data, ensure_ascii=False, indent=2)+'\n')
+        recordings = [fresh.pop(0) if i in out else i for i in order]
+    else:
+        data = refs.pool(rbox, a.brief, limit=a.limit, lesson_query=a.lesson_query, artist=a.artist)
+        rows = data['recordings']
+        # The artist shows the sound, a beat in the style shows the drums and the bass without a voice.
+        beat = [r for r in rows[1:] if str(r.get('about')).startswith('beat in this style')]
+        first = rows[:1]
+        rest = [r for r in (*beat, *rows[1:]) if r not in first]
+        recordings = [r['id'] for r in (first+rest)[:max(1, a.target_recordings)]]
+        lessons = [r['id'] for r in sorted(data['lessons'], key=lambda r: not r.get('chapters'))[:max(0, a.target_lessons)]]
+    return refs.choose(rbox, recordings=recordings, lessons=lessons, skip=not recordings, target_recordings=a.target_recordings,
+                       target_lessons=a.target_lessons, seconds=a.seconds, start=a.start)
 
 
 def _extract_pages(result_obj):
@@ -477,10 +514,15 @@ def main():
     study_p.add_argument('--start', type=float, default=0)
     study_p.add_argument('--json', action='store_true')
 
-    auto_p = sub.add_parser('auto', help='Run scan + auto-select + study in one command (for user terminal handoff)')
+    allow_p = sub.add_parser('allow', help="Keep the listener's answer about downloads for study")
+    allow_p.add_argument('--said', default='', help='Their own words')
+    allow_p.add_argument('--no', action='store_true', help='They declined or withdrew the permission')
+
+    auto_p = sub.add_parser('auto', help='Find, choose, download and study references in one step')
     auto_p.add_argument('brief', help='Style or artist brief')
-    auto_p.add_argument('--limit', type=int, default=20)
-    auto_p.add_argument('--artist')
+    auto_p.add_argument('--limit', type=int, default=10)
+    auto_p.add_argument('--artist', help='The artist named by the listener')
+    auto_p.add_argument('--replace', default='', help='Numbers of studied references to change, such as 2')
     auto_p.add_argument('--lesson-query', dest='lesson_query')
     auto_p.add_argument('--target-recordings', type=int, default=2, dest='target_recordings')
     auto_p.add_argument('--target-lessons', type=int, default=1, dest='target_lessons')
@@ -503,14 +545,15 @@ def main():
         print(json.dumps(status, indent=2) if a.json else format_env(status))
         return 0
 
+    if a.action == 'allow':
+        print(consent.record(a.said, not a.no))
+        return 0
+
+    if a.action in ('auto', 'study') and not consent.given():
+        raise ValueError(consent.needed())
+
     if a.action == 'auto':
-        rbox = refs.ReferenceBox()
-        refs.pool(rbox, a.brief, limit=a.limit, lesson_query=a.lesson_query, artist=a.artist)
-        packet, manifest = refs.choose(
-            rbox, skip=True,
-            target_recordings=a.target_recordings, target_lessons=a.target_lessons,
-            seconds=a.seconds, start=a.start,
-        )
+        packet, manifest = _automatic(refs.ReferenceBox(), a)
         if a.json:
             print(json.dumps({'manifest': manifest, 'packet': packet}, ensure_ascii=False))
         else:

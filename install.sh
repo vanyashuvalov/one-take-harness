@@ -38,3 +38,5 @@ if [ "$mode" = --full ]; then
 elif [ "$mode" = --build ]; then
     .venv/bin/python kit/banks.py --build
 fi
+echo "Next, for the agent: AGENTS.md, section Just cloned. Ask the listener in the chat:"
+.venv/bin/python kit/prep.py allow || true

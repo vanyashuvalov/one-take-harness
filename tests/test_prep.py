@@ -56,6 +56,25 @@ class PrepTests(ProjectCase):
         self.assertEqual([r[0] for r in rows], [ids[2], ids[3], ids[1], ids[0]])
         self.assertEqual(unknown, {'felt piano': 'felt'})
 
+    def test_references_are_chosen_and_replaced_by_the_program(self):
+        rows = [dict(id=f'R{i:02d}', about=a) for i, a in enumerate(
+            ('release by the artist', 'release by the artist', 'beat in this style', 'other track'), 1)]
+        data = dict(brief='rage', recordings=rows, lessons=[dict(id='L01', chapters=0), dict(id='L02', chapters=3)])
+        study_dir = Path('.study')
+        study_dir.mkdir(exist_ok=True)
+        (study_dir/'pool.json').write_text(json.dumps(data))
+        box = type('R', (), dict(box=type('B', (), dict(root=Path.cwd()))()))()
+        args = dict(brief='rage', artist='X', limit=10, lesson_query=None, target_recordings=2, target_lessons=1, seconds=60, start=0)
+        with patch.object(prep.refs, 'pool', return_value=data), patch.object(prep.refs, 'choose', return_value=({}, {})) as choose:
+            prep._automatic(box, type('A', (), dict(args, replace='')))
+            self.assertEqual((choose.call_args[1]['recordings'], choose.call_args[1]['lessons']), (['R01', 'R03'], ['L02']))
+            (study_dir/'reference_ready.json').write_text(json.dumps(dict(selected_ids=['R01', 'R03', 'L02'])))
+            prep._automatic(box, type('A', (), dict(args, replace='2')))
+            self.assertEqual((choose.call_args[1]['recordings'], choose.call_args[1]['lessons']), (['R01', 'R02'], ['L02']))
+            self.assertNotIn('R03', (study_dir/'pool.json').read_text())
+            with self.assertRaisesRegex(ValueError, 'from 1 to 2'):
+                prep._automatic(box, type('A', (), dict(args, replace='3')))
+
     def test_starter_runs_as_printed(self):
         from support import hit
         for name in ('808', 'kick', 'hat'):
