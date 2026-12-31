@@ -180,6 +180,18 @@ def _sample_stats(box, path):
         return dict(duration_ms=0, tail_ms=0, note='')
 
 
+_PLAYED = r'\b(?:pianos?|strings?|violins?|violas?|cellos?|guitars?|flutes?|sax\w*|trumpets?|horns?|brass|harps?|clarinets?|oboes?|rhodes|vibraphone|marimba|organ)\b'
+
+
+def _fits(name, low, text):
+    """Sort key: a piano is a sampled piano before a synth bass that has piano in its name."""
+    synth = text.startswith('surge ')
+    title = text.split('|', 1)[-1].split('~')[0].lower()
+    return (not low and ('bass' in title) and 'bass' not in name.lower(),
+            bool(re.search(_PLAYED, name, re.I)) and synth and 'synth' not in name.lower(),
+            'pizz' in title and 'pizz' not in name.lower())
+
+
 def instruments_for(box, names, limit=4, unknown=None):
     """Playable presets for each named sound, over the register its name suggests."""
     found = {}
@@ -187,7 +199,7 @@ def instruments_for(box, names, limit=4, unknown=None):
     for name in names:
         low = re.search(r'\b(?:bass|sub|808)\b', name, re.I)
         try:
-            text = str(box.find(name, keys=[29, 36, 43] if low else [53, 60, 67, 74], limit=limit*2))
+            text = str(box.find(name, keys=[29, 36, 43] if low else [53, 60, 67, 74], limit=limit*3))
         except (ValueError, OSError, RuntimeError) as exc:
             found[name] = [('', f'unavailable ({type(exc).__name__}: {str(exc)[:80]})')]
             continue
@@ -196,6 +208,7 @@ def instruments_for(box, names, limit=4, unknown=None):
         if lost:
             unknown[name] = lost[1]
         rows = [(i, t) for i, t in rows if not t.startswith('shot ')] or rows
+        rows.sort(key=lambda r: _fits(name, low, r[1]))      # The order of the search decides between equals
         found[name] = [(i, re.sub(r'\s*\([^()]*\)\s*$', '', t)[:120]) for i, t in rows[:limit]]
     return found
 
@@ -309,6 +322,11 @@ def palette(box, character, *, roles=('808', 'kick', 'clap', 'hat', 'snare'),
         except Exception as exc:
             surge_leads.append(f'unavailable ({type(exc).__name__})')
 
+    if found and not roles:
+        # Music without drums needs no pack, so the starter comes at once.
+        return dict(mode='starter', warning=warning, character=character, picked={}, root=str(box.root),
+                    surge_leads=surge_leads, instruments=found, unknown=unknown)
+
     if pack_id:
         if not packs_file.is_file():
             raise ValueError('No pack list yet. Run prep.py palette "<character>" first.')
@@ -396,6 +414,11 @@ def format_palette(data):
             'Next, choose a drum pack. The answer is a starter script with all these sounds: '
             +_next('palette "<character>" --pack P01 --drums "808,kick,clap,hat"', 'find_sounds with the same arguments and pack="P01"'),
         ]
+        return '\n'.join(lines)
+
+    if data['mode'] == 'starter':
+        lines += [f"PALETTE without drums for: {data['character']}", *_instrument_lines(data), '',
+                  *starter(Path(data['root']), {}, data['instruments'])]
         return '\n'.join(lines)
 
     lines += [f"PALETTE ready: {data['pack']['id']} | {data['pack']['title']}", '', 'Samples:']
@@ -500,7 +523,7 @@ def main():
         return 0
 
     sbox = SoundBox()
-    roles = tuple(r.strip() for r in a.roles.split(',') if r.strip())
+    roles = tuple(r.strip() for r in a.roles.split(',') if r.strip() and r.strip().lower() != 'none')
     data = palette(sbox, a.character, roles=roles, pack_id=a.pack_id,
                    keys=_parse_keys(a.keys), limit=a.limit,
                    instruments=[x.strip() for x in a.instruments.split(',') if x.strip()])

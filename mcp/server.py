@@ -65,7 +65,7 @@ TOOLS = [
     tool('find_sounds', 'Step 3. Find drum packs and playable synths and instruments. Call again with pack to import the '
          'drums and get the starter script.',
          {'project': PROJECT, 'character': {'type': 'string', 'description': 'Style and tone of the drums, such as "distorted rage trap".'},
-          'drums': text_list('Drums to pick from the pack. Default 808, kick, clap, hat.'),
+          'drums': text_list('Drums to pick from the pack. Default 808, kick, clap, hat. An empty list for music without drums.'),
           'instruments': text_list('Two to five melodic sounds as tag and instrument, such as ["saw lead", "dark pad", "bright pluck", "felt piano", "strings"]. Search is literal. The 808 is a drum here and plays notes.'),
           'pack': {'type': 'string', 'description': 'ID from the first call, such as "P01".'}},
          ('project', 'character'), openWorldHint=True),
@@ -210,7 +210,7 @@ def prepare(name, args):
     elif name == 'study_references':
         command += ['study', '--recordings', ids(args.get('recordings')), '--lessons', ids(args.get('lessons'))]
     else:
-        command += ['palette', str(args['character'])[:200], '--drums', ids(args.get('drums')) or '808,kick,clap,hat',
+        command += ['palette', str(args['character'])[:200], '--drums', 'none' if args.get('drums') == [] else ids(args.get('drums')) or '808,kick,clap,hat',
                     '--instruments', ids(args.get('instruments'))]
         if args.get('pack'):
             command += ['--pack', str(args['pack'])]

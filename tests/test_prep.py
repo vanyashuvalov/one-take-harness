@@ -44,6 +44,18 @@ class PrepTests(ProjectCase):
         sf.write('808.wav', .6*glide+.1*np.sin(2*np.pi*98*t), rate)
         self.assertAlmostEqual(prep._root('808.wav'), 31, delta=.3)
 
+    def test_played_instruments_come_before_synths_that_share_the_word(self):
+        ids = [f'pick-{i:012x}' for i in range(4)]
+        text = '\n'.join(f'{i} {t}' for i, t in zip(ids, (
+            'surge Surge XT local | Bass / Piano Bass ~ dark (felt piano)', 'surge Surge XT local | Keys / Soft Piano ~ dark (felt piano)',
+            'bank X | piano (felt piano)', 'acoustic Composer CC0-1.0 | Grand Piano (felt piano)')))
+        text += '\nNo name or tag above contains: felt. Search matches words literally.'
+        box = type('Box', (), dict(find=lambda self, *a, **k: text))()
+        unknown = {}
+        rows = prep.instruments_for(box, ['felt piano'], unknown=unknown)['felt piano']
+        self.assertEqual([r[0] for r in rows], [ids[2], ids[3], ids[1], ids[0]])
+        self.assertEqual(unknown, {'felt piano': 'felt'})
+
     def test_starter_runs_as_printed(self):
         from support import hit
         for name in ('808', 'kick', 'hat'):
