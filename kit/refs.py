@@ -327,6 +327,25 @@ def _artist(text):
     return m[0].strip() if m and len(m[0].split()) > 1 else ''
 
 
+_TRAITS = ('no drums', 'drumless', 'piano', 'guitar', 'strings', 'orchestral', 'choir', 'acoustic', 'remix', 'extended',
+           'slowed', 'sped up', 'dark', 'sad', 'hard', 'melodic', 'ambient', 'vocal', 'instrumental')
+
+
+def about(row, artist=''):
+    """What helps to choose a recording by number: whose it is and what its title promises."""
+    plain = lambda t: re.sub(r'[\W_]+', '', str(t or '').casefold())
+    title = str(row.get('title') or '')
+    who = plain(row.get('context') or row.get('artist'))
+    name = plain(artist)
+    if re.search(r'\b(?:type|style)[ -]?beat|\bbeats?\b|\bstyle\b|\bremake\b', title, re.I):
+        kind = 'beat in this style'
+    elif name and (who.startswith(name) or plain(title).startswith(name)):
+        kind = 'release by the artist'
+    else:
+        kind = 'other track'
+    return ', '.join([kind, *(t for t in _TRAITS if re.search(rf'\b{t}\b', title, re.I))])
+
+
 def pool(box, brief, *, limit=20, lesson_query=None, artist=None):
     """Search recordings and lessons, store private pool.json, and return a blind candidate list."""
     text = ' '.join(str(brief).split())
@@ -393,6 +412,7 @@ def pool(box, brief, *, limit=20, lesson_query=None, artist=None):
         recordings.append({
             'id': rid,
             'title': (row.get('title') or '').strip(),
+            'about': about(row, name),
             'duration_s': row.get('duration_s') or row.get('duration'),
             'source': src,
             'kind': 'recording',
@@ -433,7 +453,7 @@ def pool(box, brief, *, limit=20, lesson_query=None, artist=None):
 
 
 def format_blind_pool(pool_data):
-    """Render opaque IDs, titles, durations and chapter counts with zero URLs or metadata leaks."""
+    """Render IDs with a neutral description. Recording titles, channels and URLs stay in pool.json."""
     lines = [
         f"POOL ready for: {pool_data['brief']}",
         'Choose recordings and lessons by ID:',
@@ -441,7 +461,7 @@ def format_blind_pool(pool_data):
         'Recordings:',
     ]
     for r in pool_data['recordings']:
-        lines.append(f"{r['id']} | {r['title']} | {_fmt_dur(r.get('duration_s'))}")
+        lines.append(f"{r['id']} | {r.get('about') or 'other track'} | {_fmt_dur(r.get('duration_s'))}")
     if not pool_data['recordings']:
         lines.append('(none found)')
     lines += ['', 'Lessons:']

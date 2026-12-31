@@ -9,6 +9,7 @@ import numpy as np
 import soundfile as sf
 
 from support import ProjectCase
+import prep
 import refs
 from reference import digest
 
@@ -92,6 +93,19 @@ class PoolTests(ProjectCase):
         data = refs.pool(box, 'rage')
         self.assertEqual([r['title'] for r in data['recordings']], ['Night drive', 'Second song'])
         self.assertIn('rage type beat', box.asked)
+
+    def test_recordings_are_offered_without_names(self):
+        data = dict(brief='x', lessons=[dict(id='L01', title='How to mix')], recordings=[
+            dict(id='R01', title='Nils Frahm - Says', about=refs.about(dict(title='Nils Frahm - Says'), 'Nils Frahm'))])
+        text = prep._format_scan(data)
+        self.assertIn('R01 | release by the artist', text)
+        self.assertNotIn('Says', text)
+        self.assertIn('How to mix', text)
+        self.assertEqual(refs.about(dict(title='Nils Frahm Type Beat (No Drums)'), 'Nils Frahm'), 'beat in this style, no drums')
+
+    def test_only_section_names_pass_as_chapters(self):
+        for title, kept in (('INTRO', True), ('Hook 2', True), ('Fighting My Demons', False)):
+            self.assertEqual(bool(digest._SECTION.search(title)), kept)
 
     def test_the_artist_comes_first(self):
         box = self.find(lambda text, lesson: [] if lesson else [row(7, 'Says')] if text == 'Nils Frahm official audio' else [row(1, 'Sad piano')])

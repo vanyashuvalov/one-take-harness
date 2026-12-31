@@ -72,7 +72,7 @@ def _format_scan(pool_data):
         'Recordings:',
     ]
     for r in pool_data['recordings']:
-        lines.append(f"{r['id']} | {r['title']} | {refs._fmt_dur(r.get('duration_s'))}")
+        lines.append(f"{r['id']} | {r.get('about') or 'other track'} | {refs._fmt_dur(r.get('duration_s'))}")
     if not pool_data['recordings']:
         lines.append('(none found)')
     lines += ['', 'Lessons:']
@@ -83,7 +83,8 @@ def _format_scan(pool_data):
         lines.append('(none found)')
     lines += [
         '',
-        'Prefer a finished track in the style over a tutorial or a remake.',
+        'Recordings go by number. After the study the first one you name is Reference 1, the next is Reference 2.',
+        'Prefer a release by the artist, then a second recording that shows another side of the style.',
         'Next: '+_next('study --recordings R01,R02 --lessons L01', 'study_references with one or two recordings and one lesson'),
     ]
     if not os.environ.get('ONE_TAKE_MCP'):
@@ -92,8 +93,7 @@ def _format_scan(pool_data):
 
 
 def _format_study(packet, manifest):
-    """Everything about the references in one answer. The long report is named for the rare extra question."""
-    path = Path(packet['report'])
+    """Everything about the references in one answer. Recordings go by number, never by title."""
     return '\n'.join([
         f"STUDY READY ({manifest['selection_mode']}) | IDs: {', '.join(manifest['selected_ids'])}",
         '',
@@ -102,7 +102,6 @@ def _format_study(packet, manifest):
         'Estimates. Learn the groove, balance and form, then write your own notes.',
         *(f'Image: {p}' for p in packet['pictures']),
         *(f'Audio: {p}' for p in packet['sounds']),
-        f"Full report, only if something above is unclear: {path}",
         '',
         'Next, name the sounds this style needs: '
         +_next('palette "<character>" --drums "808,kick,clap,hat" --instruments "distorted lead,dark pad,sub bass"',
@@ -524,7 +523,7 @@ def main():
         if a.json:
             blind = {
                 'brief': data['brief'],
-                'recordings': [{'id': r['id'], 'title': r['title'], 'duration_s': r.get('duration_s')} for r in data['recordings']],
+                'recordings': [{'id': r['id'], 'about': r.get('about'), 'duration_s': r.get('duration_s')} for r in data['recordings']],
                 'lessons': [{'id': r['id'], 'title': r['title'], 'duration_s': r.get('duration_s'), 'chapters': r.get('chapters', 0)} for r in data['lessons']],
             }
             print(json.dumps(blind, ensure_ascii=False, indent=2))

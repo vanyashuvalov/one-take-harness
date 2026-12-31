@@ -274,13 +274,17 @@ def _clock(seconds):
     return f'{int(seconds)//60}:{int(seconds)%60:02d}'
 
 
+_SECTION = re.compile(r'\b(?:intro|verse|hook|chorus|pre-?chorus|bridge|outro|drop|break(?:down)?|build(?:-?up)?|interlude|solo)\b', re.I)
+
+
 def recording(receipt, number, dest, studied=None):
     view = receipt.get('overview') or {}
     lines, score, at = [], [], 0.
     bpm = None
     folder = view.get('folder')
     seconds = view.get('seconds') or receipt['seconds']
-    chapters = [f"{_clock(c['at'])} {c['title']}" for c in receipt.get('chapters', [])[:8]]
+    chapters = [f"{_clock(c['at'])} {c['title']}" for c in receipt.get('chapters', [])
+                if _SECTION.search(str(c['title']))][:8]      # Names of sections only, a chapter can also be a song title
     if chapters:
         lines.append('chapters: ' + ' | '.join(chapters))
     if folder and Path(folder).is_dir():
@@ -383,15 +387,15 @@ def write(root, works, report, gaps=()):
     dest = (root/'.study'/'references').resolve()
     for name in works:
         if name not in found:
-            lines += [f'## {name}', 'gap: could not be analyzed', '']
+            lines += ['gap: one of the chosen sources could not be analyzed', '']
             continue
         r = found[name][1]
         video = r.get('tutorial')
         kind = 'Lesson' if video else 'Reference'
         count[kind] += 1
         number = count[kind]
-        # A recording goes by its number, like its files: melody-1.wav, bass-2.wav. A lesson keeps its topic.
-        lines.append(f'## {kind} {number}' + (f" · {r.get('display_name') or name}" if video else ''))
+        # Sources go by number, like their files: melody-1.wav, bass-2.wav. Names lead the writer away from the sound.
+        lines.append(f'## {kind} {number}')
         if video:
             lines += lesson(r)
         else:
