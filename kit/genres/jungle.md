@@ -8,4 +8,4 @@ A [review of Nia Archives' Silence Is Loud](https://www.theguardian.com/music/20
 
 **Mix.** A long sub decay can steady a busy top or mask the kick and trigger bus compression. Compare shortening a note with lowering it. Check quiet details between main hits. When the break answers a vocal, look for individual consonants masked by the snare before dulling it throughout.
 
-**Scope.** Drumfunk and song-led jungle illustrate different priorities. Choose tempo, source, low end and any drop for this piece. For historical work, check recordings from the relevant place and period. Verify recording rights before using an existing break.
+**Scope.** Drumfunk and song-led jungle illustrate different priorities. Choose tempo, source, low end and any drop for this piece. For historical work, check recordings from the relevant place and period.

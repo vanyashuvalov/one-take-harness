@@ -36,4 +36,4 @@ Write original music using the local tools in this folder with `.venv/bin/python
 - **Composition:** `s.add(part, src, align=True)`, `voice(path, root, align=True)`, `loop(path, bars=n)`, `s.bar(i).phrase/hits/scene`, `Pattern`, `s.copy`, `s.insert`, `s.cut`, `s.shorten(part, ms)`, `s.duck("bass", "kick")`, `s.layer`, `s.swap`.
 - **Mix & FX:** `s[part].set(gain_db=, pan=, mute=)`, `s.master.set(gain_db=, clip=False)`, `s[part].fx(name, ...)` from `effects` (`eq`, `compress`, `limit`, `saturate`, `tape`, `reverb`, `delay`, `chorus`, `lowpass`, `highpass`).
 - **Compare & check:** `s.listen(...)`, `s.audition(...)`, `s.compare(...)`, `s.branch(name)`, `s.undo()`, `s.scope()`, `s.export(...)`.
-- **Docs:** [Session](kit/SESSION.md) · [Rack](kit/RACK.md) · [Sound Box](kit/SOUND_BOX.md) · [Patterns](kit/PATTERNS.md) · [Knowledge](kit/KNOWLEDGE.md) · [Listening](kit/EAR.md) · [Reference tools](kit/reference/tools.md)
+- **Docs:** [Session](kit/SESSION.md) · [Rack](kit/RACK.md) · [Sound Box](kit/SOUND_BOX.md) · [Patterns](kit/PATTERNS.md) · [Knowledge](kit/KNOWLEDGE.md) · [Listening](kit/EAR.md)

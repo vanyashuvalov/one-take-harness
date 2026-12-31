@@ -249,7 +249,7 @@ def remind(box):
         gap = (not any(t>=29.95 for t in recordings) if short else
                sum(t>=59.95 for t in recordings)<3 or videos+report['lesson'].get('written_reviewed',0)<2)
         if gap:
-            hint = (' Direct coverage may be partial. Check another permitted source or a full shorter work '
+            hint = (' Direct coverage may be partial. Check another source or a full shorter work '
                     'before settling on the music. Report any gaps.')
         box.event('refs.coverage', coverage=report)
         print('[Reference Box] '+describe(report)+hint, file=sys.stderr)

@@ -436,7 +436,7 @@ def _research(refs,brief,research,read,required,offline,attempts,names,connect,s
         except MissingStems:
             raise
         except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
-            reason=str(exc) if isinstance(exc,Incomplete) else 'Unable to verify the selected media. Try another permitted source.'
+            reason=str(exc) if isinstance(exc,Incomplete) else 'Unable to verify the selected media. Try another source.'
             refs.box.event('refs.retry',stage='sources',error=type(exc).__name__)
     else:
         if (len({g.author for g in secondary})>=2

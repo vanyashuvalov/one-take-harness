@@ -1,6 +1,6 @@
 # Sound Box
 
-`box = s.box` finds, loads and remembers every sound of the project. Use any source the brief and its rights allow. There is no starter palette. How it stores and measures audio: [Sound store](SOUND_STORE.md).
+`box = s.box` finds, loads and remembers every sound of the project. Use any source that fits the brief. There is no starter palette. How it stores and measures audio: [Sound store](SOUND_STORE.md).
 
 Imagine the moment first, then turn it into several short search phrases: role, character, playing style, era, recording method. Could another instrument or technique give the same effect after shaping? Keep a fixed instrument or supplied kit. Only public words go online, never private cues or file names.
 
@@ -18,14 +18,14 @@ s.add("snare", box.pick(hit_id), align=True)
 - `sources=("surge", "acoustic")` stays on this computer. Other names are in [Sample tools](SAMPLES.md).
 - `box.pick(id)` returns a player for an instrument and a path for a hit. A list of IDs returns a dictionary. IDs work in every later script, offline too.
 - To play one hit as notes, check its real pitch on the card, then `box.pick(id, root=note)`. An 808 is such a hit: a low steady sound shows its note on the card, such as `E1`. A name or search word proves no pitch.
-- Results are CC0 by default, `allow_by=True` adds attribution licenses. Banks have their own terms. `box.info(id)["origins"]` shows credits.
+- `allow_by=True` widens the search to sounds that ask for a credit. `box.info(id)["origins"]` shows credits.
 - Nothing found? The answer names the routes that failed. Try a shorter word, another role or a web pack. If one kit keeps coming back, compare an independent source.
 
 ### Web packs
 
 ```python
 print(box.packs("trap drum kit", "dusty boom bap drums"))    # live publisher pages
-with box.pack(page_or_zip, license=terms, attribution=credit) as p:
+with box.pack(page_or_zip, attribution=credit) as p:
     print(p.find("snare", "clap"))                          # names inside
     hits = p.pick(chosen_names)                              # one name -> path, list -> name to path
 ```

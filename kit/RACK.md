@@ -94,7 +94,7 @@ A custom stereo function must keep the length and reset its state on each call. 
 
 ## Surge XT · optional local bank
 
-The full install brings Surge XT presets and CC0 acoustic recordings. Search them by role and tone together:
+The full install brings Surge XT presets and acoustic recordings. Search them by role and tone together:
 
 ```python
 print(s.box.find("dark wide pad", keys=[50, 57], sources="surge"))   # tags after ~ come from measurements

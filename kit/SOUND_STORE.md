@@ -6,7 +6,7 @@ Read this when a card or a stored file raises a question. For finding and playin
 
 - `.soundbox/` keeps exact file bytes and a private SQLite record keyed by SHA-256. Changed bytes get a new ID, the source stays untouched. Keep the folder with `song.json`.
 - Files you load, sampled voices, arrays and exports register automatically. Session also collects downloads and unpacked files in the project folder. Archives must be unpacked. Home, symlinks and dependencies are never scanned.
-- `box.add(path, credit={"page": page, "license": name, "attribution": text})` records where a file came from. `box.add(new, parent=old, action="trim")` links an edit to its source. `action="reference"` or `"tutorial"` keeps study material out of sound searches. Leave private details out of labels and credits.
+- `box.add(path, credit={"page": page, "attribution": text})` records where a file came from. `box.add(new, parent=old, action="trim")` links an edit to its source. `action="reference"` or `"tutorial"` keeps study material out of sound searches. Leave private details out of labels and credits.
 - `box.history(path)` lists revisions. If a compressed file fails to decode, FFmpeg prepares a WAV for playback and `box.original` still points to the input.
 - `.venv/bin/python kit/soundbox.py recent`, `info ID` and `events` print cards, details and the local log. The log proves preparation, not that anyone listened.
 

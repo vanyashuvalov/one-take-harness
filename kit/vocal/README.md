@@ -2,7 +2,7 @@
 
 Define the vocal role and deliverable. Test an actual phrase with words or vocalise. A score and engine settings establish preparation. Check performance on [audio](../EAR.md).
 
-- [Sources and rights](sources.md) covers performers, synthesis and song generation.
+- [Sources](sources.md) covers performers, synthesis and song generation.
 - [Score and WAV rendering](render.md) covers phoneme checks and import into One Take.
 - [Sessions, a cappella and full songs](session.md) covers takes, stems and reconstruction.
 

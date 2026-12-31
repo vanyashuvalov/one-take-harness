@@ -116,7 +116,7 @@ class Choice:
                 name += ' ['+' '.join(' '.join(h.tags[:4]).split())[:62]+']'
         else:
             label = h.source
-        return f'{self.id} {self.kind} {label} {h.license} | {name} ({self.query})'
+        return f'{self.id} {self.kind} {label} | {name} ({self.query})'
 
 
 class Results(list):

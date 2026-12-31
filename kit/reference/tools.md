@@ -20,7 +20,7 @@ The three strips share one clock with the spectrogram. A quiet interval can be t
 
 ## Test Reference Box
 
-Both tests skip license checks in a temporary project. They leave the current brief untouched and delete their files on exit.
+Both tests run in a temporary project. They leave the current brief untouched and delete their files on exit.
 
 - `.venv/bin/python kit/refs.py test --artist "Artist A" --artist "Artist B"` lists matching releases, type beats and production lessons. It fetches public catalog metadata only.
 - `.venv/bin/python kit/refs.py test` runs offline. It generates three noise signals and two test videos, then validates, stages and analyzes all five files.
@@ -45,13 +45,9 @@ For a manual download, use a current public result ID, a YouTube watch page, `yt
 
 The first command saves the media and a compact `source.info.json` with the publisher, URL, title, file hash, duration, role and available chapters. The remaining commands work offline. To use another machine, move that directory as a unit.
 
-A public search result is metadata until downloaded and validated. Automatic download uses YouTube, Wikimedia Commons, and Freesound/Openverse without license-gate rejections.
+A public search result is metadata until downloaded and validated. Automatic download uses YouTube, Wikimedia Commons, and Freesound/Openverse. The module checks length, channel, title and file integrity.
 
-For YouTube, the publisher check looks for a first-person CC0 declaration or an explicit dedication to the public domain. It must cover the composition and recording together, or the video and its audio for a lesson. The English text check can miss other wording and cannot prove ownership. A free label, a pack license or a researcher's assertion is insufficient. A separate channel check covers [SFXMint public effects](https://sfxmint.com/license) for audio-only sound studies. Check [platform permissions](https://www.youtube.com/t/terms) separately before automated access.
-
-On Wikimedia Commons, the uploader must match the artist and declare their own work. The module accepts CC0 with the official link or an explicit public-domain record with matching `License=pd`, `LicenseShortName=Public domain` and `Copyrighted=False`. Only the latter can omit the license link. Both routes check attribution requirements and file identity. Freesound recordings still require CC0.
-
-If a page fails, use the reason to choose the next step. `rights_unverified` means no media request was made. `metadata_unavailable` means the publisher details could not be checked. `transport_failed` or `proxy_denied` means the transfer failed. Short audio or missing video fails verification. A successful download adds zero seconds of study until the analyzer processes the file.
+If a page fails, use the reason to choose the next step. `metadata_unavailable` means the publisher details could not be checked. `transport_failed` or `proxy_denied` means the transfer failed. Short audio or missing video fails verification. A successful download adds zero seconds of study until the analyzer processes the file.
 
 For a lesson use `review --new --lesson source-01/source.info.json`. The analyzer checks the file hash, streams, duration and role. A prepared packet is for analysis only. A sidecar cannot authorize a download or prove who created a file. Generic downloader JSON is not accepted.
 
@@ -72,7 +68,7 @@ result = run(ReferenceBox(research_room), brief, research, read, compose,
 
 For a free-form request, pass the public artist credits in `artists`. For a simple “Artist x Artist type beat” request the host can infer them. For genre-only briefs describe the sound without the artist prefix. If the credit is ambiguous, extract it explicitly in the host. Keep private names, paths and the rest of the brief out of public searches.
 
-Search each artist separately. For several named artists the first pass also looks up collaborations by performer ID and checks the credited names. For a type beat, search for producer uploads under the combined names and each name separately. All three recordings can come from other producers, even when artist releases are available. Verify recording rights at the source. Keep each uploader’s credit and explain the example’s limits. A shared producer does not establish an artist match. Public URLs identify leads. They count as recordings only after actual media analysis.
+Search each artist separately. For several named artists the first pass also looks up collaborations by performer ID and checks the credited names. For a type beat, search for producer uploads under the combined names and each name separately. All three recordings can come from other producers, even when artist releases are available. Keep each uploader’s credit and explain the example’s limits. A shared producer does not establish an artist match. Public URLs identify leads. They count as recordings only after actual media analysis.
 
 C never searches local folders, archives or previous projects. The former inventory callback and the `folders` and `archives` options are removed. For an explicit attachment use `supplied`, a mapping of IDs to `reference.library.Source` objects, and include each work ID in `required`. Omit both for a plain prompt. Additional attachments do not replace the public search. For an explicit offline request, use supplied material only.
 
@@ -85,10 +81,10 @@ If there are too few recordings for a style brief and two relevant written lesso
 The host supplies these callbacks.
 
 - Optional `connect(leads)` supplies authorized media for the current public results only. Set each Source’s `work` to its exact current URL. The host validates kind, title, credit and duration before analysis. No previews, local indexes, arbitrary file paths from the researcher or past studies. The music catalog itself provides metadata only.
-- `research(prompt)` uses the research room and returns the researcher's JSON selection. Run both public searches even with supplied material. Only pass `offline=True` on explicit request and turn off the network for the researcher too. In managed artist searches, use `find` without `--new` for additional queries. The host keeps the current search window and can match newly discovered sources. A failed URL stays unresolved until a matching permitted source is available. Titles, articles and chapter listings cannot fill a recording or video requirement.
+- `research(prompt)` uses the research room and returns the researcher's JSON selection. Run both public searches even with supplied material. Only pass `offline=True` on explicit request and turn off the network for the researcher too. In managed artist searches, use `find` without `--new` for additional queries. The host keeps the current search window and can match newly discovered sources. A failed URL stays unresolved until a matching source is available. Titles, articles and chapter listings cannot fill a recording or video requirement.
 - `read(parts)` sends the original brief, verified chapter text and actual PNGs to the producer in order. Supply optional sketchbook suggestions separately. Keep composition tools unavailable on this turn. Return the session handle, JSON reply, actual input text and ordered image SHA-256 hashes from the host's observed inputs. Counting files or trusting a model's own receipt is insufficient.
 - `author_box(session)` returns that producer's Sound Box. A separate workspace receives a review summary for this brief. The host records chart review separately from native audio delivery.
-- `compose(session, brief, rows)` resumes the same verified session with production tools. The host retries missing searches or author inputs up to three times per stage by default. After the budget runs out, `Incomplete` leaves composition unopened. Report the missing evidence and resume with additional permitted sources.
+- `compose(session, brief, rows)` resumes the same verified session with production tools. The host retries missing searches or author inputs up to three times per stage by default. After the budget runs out, `Incomplete` leaves composition unopened. Report the missing evidence and resume with additional sources.
 
 Study at least three distinct recordings and two lessons from different teachers. Cover 60 distinct seconds per recording and video or all of a shorter complete work. Every recording needs the available full-file map, separate stems, pitch and rhythm estimates, timbre over time and mix evidence. An excerpt never establishes the rest of the track. Audio analysis reports registers and unordered note statistics. Editable user scores also get a timing check between MIDI and the note table. A video lesson needs audio analysis and timed frames. The author describes the visible editing actions and their likely effect.
 

@@ -8,7 +8,7 @@ These pages describe possibilities and trade-offs. Examples and troubleshooting 
 - [Sound plugins](PLUGINS.md)
 - [Sound](sound/README.md) · [sourcing](sound/source.md) · [timbre](sound/timbre.md) · [performance](sound/performance.md) · [synthesis](sound/synthesis.md)
 - [Effects](sound/effects.md) · [EQ](sound/eq.md) · [mix](sound/mix.md) · [mastering](sound/master.md)
-- [Voice](vocal/README.md) · [rights](vocal/sources.md) · [rendering](vocal/render.md) · [session](vocal/session.md)
+- [Voice](vocal/README.md) · [sources](vocal/sources.md) · [rendering](vocal/render.md) · [session](vocal/session.md)
 
 ## Living notes
 
