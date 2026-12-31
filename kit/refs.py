@@ -357,6 +357,13 @@ def pool(box, brief, *, limit=20, lesson_query=None):
         rec_cands = rec_cands[:limit]
     les_cands = [r for r in les_res['candidates'] if _is_les(r)]
 
+    if not rec_cands and not les_cands:
+        lost = [w for w in (*rec_res.get('warnings', ()), *les_res.get('warnings', ())) if 'unavailable' in w or 'Could not read' in w]
+        if lost:
+            # An agent took an empty list for an empty catalog and gave up. Say what is wrong and what helps.
+            raise ValueError('The search could not reach the internet: '+' '.join(dict.fromkeys(lost))+' If this command runs in a '
+                             'sandbox, use the one-take MCP tools or ask the listener to allow network access for it')
+        raise ValueError('Nothing found. Search with two to five words, such as an artist and a style, without a description')
     box.chapter_hints(les_cands[:8])
 
     recordings = []

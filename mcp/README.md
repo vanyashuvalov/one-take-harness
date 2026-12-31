@@ -12,7 +12,7 @@ Opens the references and sounds of One Take to an agent as five tools. The agent
 
 ## Connect
 
-**In this folder** there is nothing to do. Claude Code, Codex, Cursor and Gemini CLI read the settings that come with the repository and ask once whether you trust them.
+**In this folder** there is nothing to do. Claude Code, Codex, Cursor and Gemini CLI read the settings that come with the repository and ask once whether you trust them. For `codex exec` add `--trust` once.
 
 **In any other folder** add the server by its full path:
 

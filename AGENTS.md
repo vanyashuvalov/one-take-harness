@@ -9,7 +9,7 @@ Write original music using the local tools in this folder with `.venv/bin/python
 
 ## Pipeline (required for new tracks)
 
-`Session(...)` blocks new projects until a study exists. Use the MCP server `one-take` that comes with this folder. No MCP tools in your list? Run the command from the right column in the song folder, it does the same.
+`Session(...)` blocks new projects until a study exists. Use the MCP server `one-take` that comes with this folder. No MCP tools in your list? Run the command from the right column in the song folder, it does the same. It needs the internet, so in a sandbox ask for network access first. In Codex the server appears once the folder is trusted.
 
 | Step | Tool | Command, run with `.venv/bin/python` |
 |---|---|---|
