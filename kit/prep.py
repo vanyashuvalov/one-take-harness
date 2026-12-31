@@ -190,6 +190,8 @@ def _fits(name, low, text):
     title = text.split('|', 1)[-1].split('~')[0].lower()
     return (not low and ('bass' in title) and 'bass' not in name.lower(),
             bool(re.search(_PLAYED, name, re.I)) and synth and 'synth' not in name.lower(),
+            # One key of these presets already sounds as a whole chord.
+            'chords /' in title and 'stab' not in name.lower(),
             'pizz' in title and 'pizz' not in name.lower())
 
 
@@ -273,7 +275,8 @@ def starter(root, picked, found, hints=()):
     lines += [h for h in hints if not any(repr(p) in h for p in tuned)]
     for name, rows in found.items():
         if rows and rows[0][0]:
-            lines.append(f"s.add({_part(name)!r}, s.box.pick({rows[0][0]!r}))      # {rows[0][1].split('~')[0].strip()}")
+            whole = '. One note plays a whole chord, so write single notes' if 'Chords /' in rows[0][1] else ''
+            lines.append(f"s.add({_part(name)!r}, s.box.pick({rows[0][0]!r}))      # {rows[0][1].split('~')[0].strip()}{whole}")
     drum = next((r for r in picked if _part(r) not in tuned), None)
     tone = next((n for n, r in found.items() if r and r[0][0]), None)
     lines += ['', '# A balance to start from. Adjust it by the table that the export returns.']
