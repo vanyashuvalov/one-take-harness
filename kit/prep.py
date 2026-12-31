@@ -213,7 +213,8 @@ def instruments_for(box, names, limit=4, unknown=None):
             unknown[name] = lost[1]
         rows = [(i, t) for i, t in rows if not t.startswith('shot ')] or rows
         rows.sort(key=lambda r: _fits(name, low, r[1]))      # The order of the search decides between equals
-        found[name] = [(i, re.sub(r'\s*\([^()]*\)\s*$', '', t)[:120]) for i, t in rows[:limit]]
+        short = lambda t: '. Notes end after about 3 s, not for held chords' if _fits(name, low, t)[-1] else ''
+        found[name] = [(i, re.sub(r'\s*\([^()]*\)\s*$', '', t)[:120] + short(t)) for i, t in rows[:limit]]
     return found
 
 
