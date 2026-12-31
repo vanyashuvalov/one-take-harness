@@ -6,6 +6,7 @@ import platform
 import shutil
 import subprocess
 import sys
+import time
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
@@ -46,6 +47,9 @@ def platform_key():
             return f'Linux-{arch}'
 
 
+TRIES = 6
+
+
 def _checked(path, expected):
     with path.open('rb') as stream:
         if hashlib.file_digest(stream,'sha256').hexdigest() != expected:
@@ -54,9 +58,22 @@ def _checked(path, expected):
 
 def _get(archive, url, digest):
     print('Fetching', archive.name, flush=True)
-    subprocess.run(['curl','-q','-fsSL','--proto','=https','--retry','2','--max-time','1800',
-                    '-o',archive,url], check=True)
-    _checked(archive, digest)
+    # A dropped connection goes on where it stopped. A wrong file starts over.
+    for attempt in range(TRIES):
+        if attempt:
+            time.sleep(3*attempt)
+        code = subprocess.run(['curl','-q','-fsSL','--proto','=https','--connect-timeout','30','--speed-time','60',
+                               '--speed-limit','1000','--max-time','1800','-C','-','-o',archive,url]).returncode
+        if not code:
+            try:
+                return _checked(archive, digest)
+            except SystemExit:
+                if attempt == TRIES-1:
+                    raise
+        if code in (0, 22, 33, 36):      # Wrong content, or the server cannot resume.
+            Path(archive).unlink(missing_ok=True)
+        print(f'{archive.name} did not arrive whole, trying again', flush=True)
+    raise SystemExit(f'Could not download {archive.name}. Check the internet connection and run the installation again')
 
 
 def unpack(folder, name):
@@ -115,10 +132,9 @@ def reference_tools():
     try:
         _checked(model, STEMS[1])
     except (OSError, SystemExit):  # Missing or incomplete.
-        with TemporaryDirectory(dir=model.parent) as tmp:
-            fresh = Path(tmp)/model.name
-            _get(fresh, *STEMS)
-            os.replace(fresh, model)
+        fresh = model.with_suffix('.part')      # Stays after a failure, the next installation goes on with it.
+        _get(fresh, *STEMS)
+        os.replace(fresh, model)
     subprocess.run([sys.executable,'-m','pip','install','--only-binary=:all:',DENO],check=True)
 
 

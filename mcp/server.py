@@ -120,7 +120,8 @@ def setup(start):
         last = log.read_text(errors='replace').strip().splitlines()[-1:] if log.is_file() else []
         return True, 'Installing. Call install again to follow it.'+(f' Now: {last[0][:160]}' if last else '')
     if not ok:
-        return False, 'Installation failed.\n'+output[-1200:]
+        told = [x for x in output.splitlines() if x.strip()][-4:]
+        return False, 'Installation stopped. Call install again, it keeps what is done. Last lines:\n'+'\n'.join(told)[-700:]
     ready, gaps = check()
     return ready, 'One Take is ready. Start with references.' if ready else 'Still missing: '+', '.join(gaps)
 
