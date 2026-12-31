@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "one-take": {
+      "command": "sh",
+      "args": ["mcp/start.sh"],
+      "timeout": 120000
+    }
+  }
+}

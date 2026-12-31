@@ -18,6 +18,11 @@ import refs
 from soundbox import SoundBox
 
 
+def _next(cli, tool):
+    """Name the next step in the words of the caller: an MCP tool or a command."""
+    return tool if os.environ.get('ONE_TAKE_MCP') else '.venv/bin/python kit/prep.py '+cli
+
+
 def _which_media(name):
     extra = '/opt/homebrew/bin:/usr/local/bin'
     path = os.environ.get('PATH', '')
@@ -78,29 +83,31 @@ def _format_scan(pool_data):
         lines.append('(none found)')
     lines += [
         '',
-        'Next: .venv/bin/python kit/prep.py study --recordings R01,R02 --lessons L01',
-        'Fallback: .venv/bin/python kit/prep.py study --skip',
+        'Prefer a finished track in the style over a tutorial or a remake.',
+        'Next: '+_next('study --recordings R01,R02 --lessons L01', 'study_references with one or two recordings and one lesson'),
     ]
+    if not os.environ.get('ONE_TAKE_MCP'):
+        lines.append('Fallback: .venv/bin/python kit/prep.py study --skip')
     return '\n'.join(lines)
 
 
 def _format_study(packet, manifest):
+    """Everything about the references in one answer. The long report is named for the rare extra question."""
     path = Path(packet['report'])
-    lines = [
+    return '\n'.join([
         f"STUDY READY ({manifest['selection_mode']}) | IDs: {', '.join(manifest['selected_ids'])}",
-        f"Report: {path}",
-        packet['header'],
-    ]
-    for chapter in packet['chapters']:
-        lines.append(chapter['text'])
-        for name in chapter['images']:
-            lines.append(f"Image: {path.parent / name}")
-    lines += [
         '',
-        'Next (pick sounds after reading the analysis above):',
-        '  .venv/bin/python kit/prep.py palette "<character from analysis>" --roles "808,kick,clap,hat,snare"',
-    ]
-    return '\n'.join(lines)
+        packet['digest'],
+        '',
+        'Estimates. Learn the groove, balance and form, then write your own notes.',
+        *(f'Image: {p}' for p in packet['pictures']),
+        *(f'Audio: {p}' for p in packet['sounds']),
+        f"Full report, only if something above is unclear: {path}",
+        '',
+        'Next, name the sounds this style needs: '
+        +_next('palette "<character>" --drums "808,kick,clap,hat" --instruments "distorted lead,dark pad,sub bass"',
+               'find_sounds with character, drums and two to five instruments'),
+    ])
 
 
 def _extract_pages(result_obj):
@@ -173,16 +180,96 @@ def _sample_stats(box, path):
         return dict(duration_ms=0, tail_ms=0, note='')
 
 
+def instruments_for(box, names, limit=3):
+    """Playable presets for each named sound, over the register its name suggests."""
+    found = {}
+    for name in names:
+        low = re.search(r'\b(?:bass|sub|808)\b', name, re.I)
+        try:
+            text = str(box.find(name, keys=[29, 36, 43] if low else [53, 60, 67, 74], limit=limit*2))
+        except (ValueError, OSError, RuntimeError) as exc:
+            found[name] = [('', f'unavailable ({type(exc).__name__}: {str(exc)[:80]})')]
+            continue
+        rows = re.findall(r'^(pick-[0-9a-f]{12}) (.+)$', text, re.M)
+        rows = [(i, t) for i, t in rows if not t.startswith('shot ')] or rows
+        found[name] = [(i, re.sub(r'\s*\([^()]*\)\s*$', '', t)[:120]) for i, t in rows[:limit]]
+    return found
+
+
+def _root(path):
+    """The pitch an 808 settles on as a MIDI number, or None. Its first moments glide and click."""
+    import numpy as np
+    import soundfile as sf
+    x, rate = sf.read(path, dtype='float32', always_2d=True)
+    x = x.mean(1)[int(.08*rate):int(.6*rate)]
+    if len(x) < .12*rate or abs(x).max() < 1e-3:
+        return None
+    n = 1 << 18
+    f = np.fft.rfftfreq(n, 1/rate)
+    p = abs(np.fft.rfft(x*np.hanning(len(x)), n))
+    use = (f > 25) & (f < 260)
+    top = p[use].max()
+    # The lowest strong peak is the note, louder ones above it are its overtones.
+    strong = np.flatnonzero(use & (p > .3*top) & (p >= np.roll(p, 1)) & (p >= np.roll(p, -1)))
+    return round(float(69+12*np.log2(f[strong[0]]/440)), 1) if len(strong) else None
+
+
+def _part(name):
+    return re.sub(r'\W+', '_', name.lower()).strip('_') or 'part'
+
+
+def starter(root, picked, found, hints=()):
+    """A script that already uses Session and the chosen sounds. The agent writes the music in it."""
+    from session import has_valid_study
+    lines = ['Starter. Save it as song.py in the project folder, write your music in it and run it with '
+             f"{ROOT/'.venv/bin/python'}:", '',
+             'from session import Session, Pattern, chord, voice',
+             'from effects import reverb, delay, eq, saturate',
+             '',
+             's = Session(BPM, key="KEY minor")      # tempo and key from the study']
+    if not has_valid_study(root):
+        lines[-1] += '. Study references first, a new song needs them'
+    tuned = {}
+    for role, item in picked.items():
+        path = Path(item['path'])
+        path = path.relative_to(root) if path.is_relative_to(root) else path
+        root_note = _root(item['path']) if role == '808' else None
+        if root_note:
+            tuned[_part(role)] = root_note
+            lines.append(f"s.add({_part(role)!r}, voice({str(path)!r}, {root_note}, align=True))      # plays notes")
+        else:
+            lines.append(f"s.add({_part(role)!r}, {str(path)!r}, align=True)")
+    lines += [h for h in hints if not any(repr(p) in h for p in tuned)]
+    for name, rows in found.items():
+        if rows and rows[0][0]:
+            lines.append(f"s.add({_part(name)!r}, s.box.pick({rows[0][0]!r}))      # {rows[0][1].split('~')[0].strip()}")
+    drum = next((r for r in picked if _part(r) not in tuned), None)
+    tone = next((n for n, r in found.items() if r and r[0][0]), None)
+    lines += ['', '# Bars and beats count from 0. Write your own notes, the lines below only show the form.'
+              + (' See guide.' if os.environ.get('ONE_TAKE_MCP') else ' See mcp/COMPOSE.md.')]
+    if drum:
+        lines.append(f's.bar(0).hits({_part(drum)!r}, [0, 2.5, (3.5, .6)])')
+    if tone:
+        lines.append(f's.bar(0).phrase({_part(tone)!r}, [(0, "1", 1), (1.5, "5", .5, .7), (2, chord("Am7"), 2)])')
+    for name in tuned:
+        lines.append(f's.bar(0).phrase({name!r}, [(0, "A1", 1.5), (2.5, "E1", 1)])      # the bass line follows your harmony')
+    lines += ['s.copy(0, bars=1, to=1, repeats=3)',
+              'print(s.export("take.mp3", tail_beats=4))      # checks and measures the mix, read what it returns',
+              's.save()']
+    return lines
+
+
 def palette(box, character, *, roles=('808', 'kick', 'clap', 'hat', 'snare'),
-            pack_id=None, keys=None, limit=5):
+            pack_id=None, keys=None, limit=5, instruments=()):
     """Search packs (and live Surge presets when installed) after study, or import a chosen pack."""
     study_dir = box.root / '.study'
     study_dir.mkdir(exist_ok=True)
     packs_file = study_dir / 'packs.json'
     warning = None
     if not (study_dir / 'reference_ready.json').is_file():
-        warning = 'note: run prep.py scan/study first so palette matches the analyzed material.'
+        warning = 'note: study references first, so the sounds match the analyzed material.'
 
+    found = instruments_for(box, instruments) if instruments else {}
     surge_leads = []
     if (ROOT / '.surge' / 'data').exists() and keys:
         try:
@@ -221,8 +308,10 @@ def palette(box, character, *, roles=('808', 'kick', 'clap', 'hat', 'snare'),
                 shorten_hints.append("s.shorten('808', 600)")
             elif role == 'kick' and stats['tail_ms'] > 400:
                 shorten_hints.append("s.shorten('kick', 280)")
-        return dict(mode='imported', warning=warning, pack=chosen, picked=picked,
-                    shorten_hints=shorten_hints, surge_leads=surge_leads)
+        # Remember what was offered, so the starter after the import still has the instruments.
+        found = found or {k: [tuple(r) for r in v] for k, v in saved.get('instruments', {}).items()}
+        return dict(mode='imported', warning=warning, pack=chosen, picked=picked, root=str(box.root),
+                    shorten_hints=shorten_hints, surge_leads=surge_leads, instruments=found)
 
     # Search mode: collect unique pack leads matching character and roles
     queries = [character, *[r for r in roles if r not in character.lower()][:3]]
@@ -241,8 +330,17 @@ def palette(box, character, *, roles=('808', 'kick', 'clap', 'hat', 'snare'),
             seen_urls.add(url)
             packs.append({'id': f'P{len(packs) + 1:02d}', 'title': title, 'url': url})
 
-    packs_file.write_text(json.dumps({'character': character, 'packs': packs}, ensure_ascii=False, indent=2) + '\n')
-    return dict(mode='search', warning=warning, character=character, packs=packs, surge_leads=surge_leads)
+    packs_file.write_text(json.dumps({'character': character, 'packs': packs, 'instruments': found}, ensure_ascii=False, indent=2) + '\n')
+    return dict(mode='search', warning=warning, character=character, packs=packs, surge_leads=surge_leads,
+                instruments=found, root=str(box.root))
+
+
+def _instrument_lines(data):
+    lines = []
+    for name, rows in (data.get('instruments') or {}).items():
+        lines += ['', f'{name}:'] + ([f'  {i} | {t}' if i else f'  {t}' for i, t in rows] or
+                                     ['  nothing found, try plainer words such as lead, pad, pluck, bells, bass'])
+    return lines
 
 
 def format_palette(data):
@@ -258,9 +356,11 @@ def format_palette(data):
         if data.get('surge_leads'):
             lines += ['', 'Live synth preset leads:']
             lines.extend(f'  {x}' for x in data['surge_leads'][:5])
+        lines += _instrument_lines(data)
         lines += [
             '',
-            'Next: .venv/bin/python kit/prep.py palette "<character>" --pack P01 --roles "808,kick,clap,hat,snare"',
+            'Next, choose a drum pack. The answer is a starter script with all these sounds: '
+            +_next('palette "<character>" --pack P01 --drums "808,kick,clap,hat"', 'find_sounds with the same arguments and pack="P01"'),
         ]
         return '\n'.join(lines)
 
@@ -271,13 +371,8 @@ def format_palette(data):
     if data.get('surge_leads'):
         lines += ['', 'Live synth preset leads:']
         lines.extend(f'  {x}' for x in data['surge_leads'][:5])
-    lines += ['', 'Starter:']
-    lines.append('  from session import Session, Pattern, voice')
-    lines.append('  s = Session(144, key="A# minor")')
-    for role, item in data['picked'].items():
-        lines.append(f"  s.add({role!r}, {item['path']!r}, align=True)")
-    for hint in data.get('shorten_hints', ()):
-        lines.append(f'  {hint}')
+    lines += _instrument_lines(data)
+    lines += ['', *starter(Path(data['root']), data['picked'], data.get('instruments') or {}, data.get('shorten_hints', ()))]
     return '\n'.join(lines)
 
 
@@ -316,7 +411,8 @@ def main():
 
     pal_p = sub.add_parser('palette', help='Find and import drum/synth sounds matching the analyzed character')
     pal_p.add_argument('character', help='Sound character described after study')
-    pal_p.add_argument('--roles', default='808,kick,clap,hat,snare')
+    pal_p.add_argument('--roles', '--drums', default='808,kick,clap,hat,snare')
+    pal_p.add_argument('--instruments', default='', help='Melodic sounds, such as "distorted lead,dark pad,sub bass"')
     pal_p.add_argument('--pack', dest='pack_id')
     pal_p.add_argument('--keys')
     pal_p.add_argument('--limit', type=int, default=5)
@@ -372,7 +468,8 @@ def main():
     sbox = SoundBox()
     roles = tuple(r.strip() for r in a.roles.split(',') if r.strip())
     data = palette(sbox, a.character, roles=roles, pack_id=a.pack_id,
-                   keys=_parse_keys(a.keys), limit=a.limit)
+                   keys=_parse_keys(a.keys), limit=a.limit,
+                   instruments=[x.strip() for x in a.instruments.split(',') if x.strip()])
     print(json.dumps(data, ensure_ascii=False, indent=2) if a.json else format_palette(data))
     return 0
 

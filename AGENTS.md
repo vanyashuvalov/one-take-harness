@@ -9,27 +9,21 @@ Write original music using the local tools in this folder with `.venv/bin/python
 
 ## Pipeline (required for new tracks)
 
-`Session(...)` blocks new projects until `.study/reference_ready.json` exists. Follow this order:
+`Session(...)` blocks new projects until a study exists. Use the MCP server `one-take` that comes with this folder. No MCP tools in your list? Run the command from the right column in the song folder, it does the same.
 
-1. **Check environment**
-   `.venv/bin/python kit/prep.py env`
-   If `.venv` is missing or tools fail, run `sh install.sh` or follow [INSTALL.md](INSTALL.md). Report missing `surge_xt` / `htdemucs` honestly; work with what is available.
-2. **Scan candidates** (blind IDs only)
-   `.venv/bin/python kit/prep.py scan "<brief>"`
-3. **Study selected IDs** (writes `RESEARCH.md`)
-   `.venv/bin/python kit/prep.py study --recordings R01,R02 --lessons L01`
-   Fallback only if unable to choose: `--skip`. Read the digest and open any linked plots before composing.
-   *If you cannot run `scan`/`study` in your environment:* do not bypass the gate or give up. Give the user this one command to run in the project folder, wait for them to say done, then read `RESEARCH.md` and continue:
-   `<harness>/.venv/bin/python <harness>/kit/prep.py auto "<brief>"`
-4. **Pick sounds after study** (match the studied character)
-   `.venv/bin/python kit/prep.py palette "<character>" --roles "808,kick,clap,hat,snare"`
-   `.venv/bin/python kit/prep.py palette "<character>" --pack P01 --roles "808,kick,clap,hat,snare"`
-   Apply printed `s.shorten(...)` hints when 808/kick tails exceed beat spacing.
-5. **Compose, inspect, export**
-   - Build in `Session(bpm, key=key)` with `s.box` (read [WORKFLOW.md](kit/WORKFLOW.md) and [TASTE.md](kit/TASTE.md)).
-   - Check low-end/mono overlaps with `s.score().check(mono=['808'])`.
-   - Measure full mix and stems with `s.scope()` — read `summary` and open `plots`. Fix clipping and mud before finishing.
-   - Export with `s.export("take.mp3", tail_beats=4)` (and `.wav` if requested). End the first script with `s.save()`.
+| Step | Tool | Command, run with `.venv/bin/python` |
+|---|---|---|
+| 1. Check | `setup` | `kit/prep.py env`, and `sh install.sh` if `.venv` is missing |
+| 2. Choose references | `find_references` | `kit/prep.py scan "<brief>"` |
+| 3. Study them | `study_references` | `kit/prep.py study --recordings R01,R02 --lessons L01` |
+| 4. Choose sounds | `find_sounds`, then again with `pack` | `kit/prep.py palette "<character>" --drums "808,kick,clap,hat" --instruments "distorted lead,dark pad"`, then again with `--pack P01` |
+| 5. Write | your own `song.py` from the starter that step 4 returns | the same |
+
+- The study arrives whole in one answer: form, notes and drum strokes, timbre, balance, pictures, audio, stems and MIDI, numbered by reference (`melody-1.wav`, `bass-2.wav`). Read all of it before writing. The code behind these tools needs no reading.
+- **Sounds come from step 4 and `s.box`.** Never write your own oscillators, noise drums, mixer or WAV writer. A NumPy or SciPy track is not a One Take track.
+- Write in `Session` with [COMPOSE.md](mcp/COMPOSE.md) at hand (tool `guide`). For a full track read [TASTE.md](kit/TASTE.md) and the stages after research in [WORKFLOW.md](kit/WORKFLOW.md).
+- Export with `s.export("take.mp3", tail_beats=4)`. Read the table and the pictures it returns, run the calls listed in `missing`, fix clipping and mud, export again. End the first script with `s.save()`.
+- If you cannot reach the internet or run commands, do not bypass the study. Give the listener one command for the song folder and wait: `<harness>/.venv/bin/python <harness>/kit/prep.py auto "<brief>"`
 
 ## Edits & continuity
 

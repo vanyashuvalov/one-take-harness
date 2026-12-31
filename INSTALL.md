@@ -45,6 +45,10 @@ The first run downloads the [bank archive](https://github.com/vanyashuvalov/one-
 
 On other platforms the installer tries a local build. To request it explicitly use `sh install.sh --build`. This can take several minutes. On macOS install Xcode Command Line Tools. On Ubuntu install `build-essential libasound2-dev libsqlite3-dev`. The build measures every preset locally. If an archive fails verification, installation stops.
 
+## Agent tools (MCP)
+
+The repository brings an MCP server with the agent's instructions and tools for references and sounds. Claude Code, Codex, Cursor and Gemini CLI find it when you open this folder and ask once for your approval. To use it from other folders, see [mcp/README.md](mcp/README.md).
+
 ## Start a chat
 
 Send your brief in the chat that installed One Take. If you installed it yourself, open the folder containing `AGENTS.md` in your agent and start a new chat. You can use this prompt with your own brief.

@@ -1,0 +1,6 @@
+# Read by Codex when this folder is trusted.
+[mcp_servers.one-take]
+command = "sh"
+args = ["mcp/start.sh"]
+startup_timeout_sec = 20
+tool_timeout_sec = 120

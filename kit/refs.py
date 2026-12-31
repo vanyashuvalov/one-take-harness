@@ -301,6 +301,26 @@ def _write_ready_manifest(root, *, brief, selection_mode, selected_ids, packet,
     return manifest
 
 
+# A recording longer than this is a mix or a stream. The study refuses it anyway.
+_LONGEST = 1200
+_ABOUT = re.compile(r'\b(?:tutorials?|lessons?|how to|how i|masterclass|making (?:a|an|of|the)|we make|i made|beat ?making|'
+                    r'walkthrough|breakdown|playlist)\b', re.I)
+
+
+def _length_ok(row):
+    seconds = row.get('duration_s') or row.get('duration')
+    return seconds is None or 1 <= float(seconds) <= _LONGEST
+
+
+def _lesson_start(lesson):
+    """Skip the greeting: the first chapter that is about the work, or a sixth of the way in."""
+    raw = lesson.get('raw') or {}
+    for c in raw.get('public_chapters') or []:
+        if c['at'] > 0 and not re.search(r'\b(?:intro|introduction|preview|sponsor|welcome|subscribe)\b', c['title'], re.I):
+            return float(c['at'])
+    return float(int(min(90, (lesson.get('duration_s') or 0)/6)))
+
+
 def pool(box, brief, *, limit=20, lesson_query=None):
     """Search recordings and lessons, store private pool.json, and return a blind candidate list."""
     text = ' '.join(str(brief).split())
@@ -314,21 +334,27 @@ def pool(box, brief, *, limit=20, lesson_query=None):
     les_res = box.find(lesson_q, lesson=True, limit=limit)
 
     def _is_rec(row):
-        if not _downloadable_candidate(row):
+        if not _downloadable_candidate(row) or not _length_ok(row):
             return False
         t = (row.get('title') or '').lower()
-        return not re.search(r'\b(?:reaction|interview|acapella|concert|live)\b', t)
+        return not _ABOUT.search(t) and not re.search(r'\b(?:reaction|interview|acapella|concert|live)\b', t)
 
     def _is_les(row):
-        if not _downloadable_candidate(row):
+        if not _downloadable_candidate(row) or not _length_ok(row):
             return False
         t = (row.get('title') or '').lower()
         return not re.search(r'\b(?:reaction|type beat)\b', t)
 
     rec_cands = [r for r in rec_res['candidates'] if _is_rec(r)]
-    if not rec_cands and not re.search(r'\btype[ -]?beat\b', text, re.I):
-        fallback_res = box.find(f'{text} type beat', lesson=False, limit=limit)
-        rec_cands = [r for r in fallback_res['candidates'] if _is_rec(r)]
+    if len(rec_cands) < 5 and not re.search(r'\btype[ -]?beat\b', text, re.I):
+        # Catalog rows carry no audio, and a plain style search mostly finds hour-long mixes.
+        for words in (f'{text} type beat', f'{text} instrumental'):
+            known = {r['source'] for r in rec_cands}
+            more = box.find(words[:240], lesson=False, limit=limit)['candidates']
+            rec_cands += [r for r in more if _is_rec(r) and r['source'] not in known]
+            if len(rec_cands) >= 5:
+                break
+        rec_cands = rec_cands[:limit]
     les_cands = [r for r in les_res['candidates'] if _is_les(r)]
 
     box.chapter_hints(les_cands[:8])
@@ -444,6 +470,9 @@ def choose(box, *, recordings=(), lessons=(), skip=False,
         les_ids = _split_ids(lessons)
         if not rec_ids and not les_ids:
             raise ValueError('Pass --recordings R01,R02 and/or --lessons L01, or --skip to let the harness pick')
+        if not rec_ids and rec_map:
+            raise ValueError('Choose at least one recording, such as '+next(iter(rec_map))+'. A lesson shows how, '
+                             'only a recording shows the sound, the groove and the form')
         bad = [x for x in rec_ids if x not in rec_map] + [x for x in les_ids if x not in les_map]
         if bad:
             raise ValueError(f"Unknown pool ID(s): {', '.join(bad)}. Use exact IDs from refs.py pool")
@@ -470,6 +499,9 @@ def choose(box, *, recordings=(), lessons=(), skip=False,
             src = row.get('source', '')
             if src in seen_sources:
                 continue
+            if not _length_ok(row):
+                gaps.append(f"{row['id']} ({role}) is longer than 20 minutes and was skipped")
+                continue
             base = row.get('raw') if isinstance(row.get('raw'), dict) else dict(row, duration=row.get('duration_s'))
             lead = dict(base, kind=base.get('kind') or role, provider=base.get('provider') or 'YouTube', credit=base.get('artist') or base.get('context') or '')
             out_dir = bundle_dir / f"{role}-{hashlib.sha256(src.encode()).hexdigest()[:10]}"
@@ -485,6 +517,9 @@ def choose(box, *, recordings=(), lessons=(), skip=False,
                         item = download.acquire(src, tmp, role, lead=lead)
                         manifest = resolver.stage(item, out_dir)
                 rel = str(manifest.relative_to(box.box.root))
+                works.append(item.work)
+                if role == 'lesson' and not start:
+                    starts[rel] = min(_lesson_start(row), max(0., item.available-seconds))
                 picked.append(rel)
                 picked_ids.append(row['id'])
                 seen_sources.add(src)
@@ -493,14 +528,21 @@ def choose(box, *, recordings=(), lessons=(), skip=False,
                 gaps.append(f"{row['id']} ({role}) · {str(exc)[:100]}")
         return picked, picked_ids
 
+    works, starts = [], {}
     staged_rec, got_rec = _fetch(rec_queue, need_rec, 'recording')
     staged_les, got_les = _fetch(les_queue, need_les, 'lesson')
 
     if not staged_rec and not staged_les:
         raise ValueError('Could not prepare any reference from the pool: ' + '; '.join(gaps[:4]))
+    asked = [r['id'] for r in (*chosen_rec, *chosen_les)]
+    swapped = [i for i in (*got_rec, *got_les) if i not in asked]
+    if swapped:
+        gaps.append('Used '+', '.join(swapped)+' in place of a choice that could not be prepared')
 
     packet = build(box, [*staged_rec, *staged_les], lessons=staged_les,
-                   start=start, seconds=seconds, gaps=gaps)
+                   start=start, seconds=seconds, gaps=gaps, starts=starts)
+    from reference import digest
+    packet['digest'], packet['pictures'], packet['sounds'] = digest.write(box.box.root, works, packet['report'], gaps)
     manifest = _write_ready_manifest(
         box.box.root,
         brief=pool_data['brief'],

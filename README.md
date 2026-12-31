@@ -16,6 +16,7 @@ Read AGENTS.md and INSTALL.md from the project root.
 Install Full by default with sh install.sh.
 Verify the selected edition is ready. Confirm all 607 presets, 15 instruments and stem separation.
 If setup fails, report the blocker. Use .venv/bin/python and wait for my brief.
+The folder brings an MCP server named one-take. Approve it if your client asks.
 For every music request in this project, follow AGENTS.md strictly.
 For new tracks, read kit/TASTE.md and follow kit/WORKFLOW.md in order.
 Use One Take for sound selection, sequencing, analysis, export and versioning.

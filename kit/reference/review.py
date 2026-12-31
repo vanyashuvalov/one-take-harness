@@ -240,7 +240,7 @@ def selected(refs,tokens,*,start,seconds):
         return build(refs,sources,lessons=lessons,start=start,seconds=seconds,gaps=gaps)
 
 
-def build(refs,sources,*,lessons=(),start=0,seconds=60,library=False,studies=None,credits=(),guides=(),figures=(),gaps=()):
+def build(refs,sources,*,lessons=(),start=0,seconds=60,library=False,studies=None,credits=(),guides=(),figures=(),gaps=(),starts=None):
     box=refs.box
     root=box.root/'.study'
     if root.is_symlink():
@@ -260,7 +260,7 @@ def build(refs,sources,*,lessons=(),start=0,seconds=60,library=False,studies=Non
     for token in ordered:
         try:
             video=token in lessons or (token in files and Path(token).suffix.lower() in VIDEO)
-            result=refs.open(token,start=start,seconds=seconds,lesson=video)
+            result=refs.open(token,start=(starts or {}).get(token,start),seconds=seconds,lesson=video)
             if result.get('access')=='metadata_only':
                 notices.append('Catalog only · '+_plain(result['title'])+'. No media studied for this lead.')
                 notices.extend(f"Chapter {c['at']} s · "+_plain(c['title']) for c in result.get('chapters',[])[:5])

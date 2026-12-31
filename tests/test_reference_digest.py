@@ -1,0 +1,99 @@
+"""The study text on synthetic material with known tempo, key and pattern."""
+import csv
+import json
+from pathlib import Path
+from unittest.mock import patch
+import unittest
+
+import numpy as np
+import soundfile as sf
+
+from support import ProjectCase
+import refs
+from reference import digest
+
+
+def pattern(bpm=147, bars=24, start=1.):
+    step = 15/bpm
+    rows = []
+    for bar in range(bars):
+        for lane, at in (('kick', (0, 7, 10)), ('snare', (8,)), ('hat', range(0, 16, 2))):
+            rows += [(start+(16*bar+i)*step, lane, 1.) for i in at]
+    return sorted(rows)
+
+
+class DigestTests(ProjectCase):
+    def test_tempo_and_pattern(self):
+        rows = pattern()
+        bpm, fit = digest.tempo(rows)
+        self.assertAlmostEqual(bpm, 147, delta=.1)
+        found = digest.groove(rows, bpm)
+        self.assertTrue(found['grids']['kick'].startswith('x... ...x ..x. ....'))
+        self.assertIn('half time', found['feel'])
+        bar = 240/147
+        self.assertAlmostEqual(((found['downbeat']-1)/bar+.5) % 1, .5, delta=.05)
+        self.assertEqual(digest.tempo(rows[:10])[0], None)
+
+    def test_key_names_and_melody_alone(self):
+        folder = self.root/'track'
+        folder.mkdir()
+        t = np.arange(44100*4)/44100
+        # A minor: tonic, minor third and fifth.
+        chord = sum(np.sin(2*np.pi*f*t) for f in (220, 261.63, 329.63, 440))*.1
+        silence = np.zeros_like(chord)
+        parts = dict(mix=[chord]*4, other=[chord]*4, bass=[silence, silence, silence, chord*3], drums=[silence, silence, silence, chord*3],
+                     vocals=[silence]*4)
+        for name, blocks in parts.items():
+            sf.write(folder/f'{name}.wav', np.concatenate(blocks), 44100)
+        self.assertIn('A minor', digest.key(folder))
+        self.assertEqual(digest.alone(folder, 16), (0., 12.))
+        with (folder/'notes.csv').open('w') as f:
+            csv.writer(f).writerows([['second', 'length', 'note', 'part'], [0, 1, 'A3', 'other']])
+        names = digest.share(folder, self.root/'named', 2)
+        self.assertEqual(names, ['reference-2.wav', 'drums-2.wav', 'bass-2.wav', 'melody-2.wav', 'vocals-2.wav', 'notes-2.csv'])
+        self.assertTrue(all((self.root/'named'/n).is_file() for n in names))
+
+
+def row(n, title, seconds=150, **k):
+    return dict(id=f'x{n}', source=f'https://www.youtube.com/watch?v=abcdefgh{n:03d}', title=title, duration_s=seconds, **k)
+
+
+class PoolTests(ProjectCase):
+    def find(self, answers):
+        class Box:
+            box = type('B', (), dict(root=self.root))()
+            asked = []
+
+            def begin(self):
+                pass
+
+            def chapter_hints(self, rows, *a, **k):
+                return rows
+
+            def find(self, text, *, lesson=False, limit=20):
+                self.asked.append(text)
+                return dict(candidates=answers(text, lesson))
+        return Box()
+
+    def test_recordings_leave_out_mixes_and_tutorials(self):
+        box = self.find(lambda text, lesson: [row(9, 'How to make rage')] if lesson else [
+            row(1, 'Night drive'), row(2, 'House mix 2026', 4000), row(3, 'Making a rage beat from scratch'),
+            row(4, 'Rage beat tutorial'), row(5, 'Second song')])
+        data = refs.pool(box, 'rage')
+        self.assertEqual([r['title'] for r in data['recordings']], ['Night drive', 'Second song'])
+        self.assertIn('rage type beat', box.asked)
+
+    def test_study_needs_a_recording(self):
+        box = self.find(lambda text, lesson: [row(9, 'How to make rage')] if lesson else [row(1, 'Night drive')])
+        refs.pool(box, 'rage')
+        with self.assertRaisesRegex(ValueError, 'at least one recording'):
+            refs.choose(box, lessons=['L01'])
+
+    def test_lesson_starts_after_the_greeting(self):
+        chapters = [dict(at=0, title='Intro'), dict(at=20, title='Introduction'), dict(at=74, title='Drums')]
+        self.assertEqual(refs._lesson_start(dict(raw=dict(public_chapters=chapters), duration_s=600)), 74)
+        self.assertEqual(refs._lesson_start(dict(duration_s=300)), 50)
+
+
+if __name__ == '__main__':
+    unittest.main()
