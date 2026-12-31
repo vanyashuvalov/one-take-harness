@@ -390,8 +390,8 @@ def write(root, works, report, gaps=()):
         kind = 'Lesson' if video else 'Reference'
         count[kind] += 1
         number = count[kind]
-        lines.append(f"## {kind} {number} · {r.get('display_name') or name}"
-                     + (f" · {r['channel']}" if r.get('channel') else ''))
+        # A recording goes by its number, like its files: melody-1.wav, bass-2.wav. A lesson keeps its topic.
+        lines.append(f'## {kind} {number}' + (f" · {r.get('display_name') or name}" if video else ''))
         if video:
             lines += lesson(r)
         else:
