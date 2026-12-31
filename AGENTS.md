@@ -6,6 +6,7 @@ Write original music using the local tools in this folder with `.venv/bin/python
 
 - **Follow this pipeline strictly.** Do not skip, weaken, or work around any required step.
 - **Study what `find_references` returns** or what the listener supplied. Do not search this computer for music and do not study earlier One Take songs. Name the artist and the style in the brief, extra words change which music is found.
+- **Downloads are the listener's decision.** `study_references` asks them where the app can show a question. Until they answer, wait: no sounds, no notes, no draft. If they decline, stop and ask which references to take instead. Never answer for them, never run `--allow` or write the consent file yourself.
 - **Do not bypass the study gate.** Always complete the required step through the standard workflow before starting a new project.
 
 ## Pipeline (required for new tracks)

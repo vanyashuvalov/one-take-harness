@@ -33,6 +33,7 @@ A request for a track or a beat means the full length of the references, usually
 
 Sounds come from find_sounds and s.box (drum samples, Surge XT synths, sampled instruments). Do not write oscillators, noise drums, a mixer or a WAV writer of your own: a NumPy or SciPy track skips the sound library, the mix check and later edits.
 No need to open the source code of this project. If a tool fails, say what failed instead of working around it.
+The references are the base of the song. Until the listener has approved them and the study has arrived, choose no sounds and write nothing. If they decline, stop and ask what to take instead.
 If a tool says that One Take is not installed, call install.
 To change an existing song: s = Session.open() in its folder, change only what was asked."""
 
@@ -57,7 +58,8 @@ TOOLS = [
                                         'Nothing else: every extra word changes which music is found.'},
           'artist': {'type': 'string', 'description': 'The artist named by the listener, if any. Adds their own recordings.'}},
          ('project', 'brief'), openWorldHint=True),
-    tool('study_references', 'Step 2. Fetch the chosen public recordings and lessons and analyze them on this computer. '
+    tool('study_references', 'Step 2. Request the chosen recordings and lessons. One Take asks the listener where the app allows it, then '
+         'downloads them itself on the listener\'s behalf and analyzes them on this computer. '
          'Returns the whole study at once: notes and drum strokes as text, timbre, balance, form, pictures, audio, stems and '
          'MIDI. Takes one to three minutes.',
          {'project': PROJECT, 'recordings': text_list('One or two IDs, such as ["R02"]. Recordings carry the sound, groove and form.'),
@@ -215,12 +217,90 @@ def prepare(name, args):
     elif name == 'study_references':
         command += ['study', '--recordings', ids(args.get('recordings')), '--lessons', ids(args.get('lessons'))]
     else:
+        if not any((project/f).is_file() for f in ('.study/reference_ready.json', 'song.json')):
+            return False, ('No study yet, and everything in the song rests on it. Finish study_references first. If it waits for the '
+                           'listener, wait for their answer.')
         command += ['palette', str(args['character'])[:200], '--drums', 'none' if args.get('drums') == [] else ids(args.get('drums')) or '808,kick,clap,hat',
                     '--instruments', ids(args.get('instruments'))]
         if args.get('pack'):
             command += ['--pack', str(args['pack'])]
     _, ok, output = job(command, project, f'Call {name} again with the same arguments to get the result.')
     return ok, output or 'No answer'
+
+
+CONSENT = Path(os.environ.get('ONE_TAKE_CONSENT') or Path.home()/'.config'/'one-take'/'consent.json')
+ASKS = False          # The client can show a question to the listener
+QUESTIONS, GRANTED = {}, set()
+
+
+def always():
+    """The date of a standing consent, given by the listener in the question or with --allow in a terminal."""
+    try:
+        return json.loads(CONSENT.read_text()).get('download_references')
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def remember():
+    CONSENT.parent.mkdir(parents=True, exist_ok=True)
+    CONSENT.write_text(json.dumps({'download_references': time.strftime('%Y-%m-%d')})+'\n')
+
+
+def consent(args):
+    """Ask the listener, never the model. Returns (may go on, what to tell the model)."""
+    if always():
+        return True, f'The listener allowed One Take to download references for study on {always()}.'
+    if not ASKS:
+        return True, ''          # The app has no such question. Its own approval of this call stands.
+    project = folder(args)
+    chosen = [x for k in ('recordings', 'lessons') for x in ids(args.get(k)).upper().split(',') if x]
+    key = (str(project), *chosen)
+    if key in GRANTED:
+        return True, 'The listener approved these downloads.'
+    try:
+        pool = json.loads((project/'.study'/'pool.json').read_text())
+    except (OSError, ValueError):
+        return True, ''          # The study itself explains that a search comes first.
+    rows = {r['id']: r for r in (*pool['recordings'], *pool['lessons'])}
+    if any(x not in rows for x in chosen):
+        return True, ''
+    if key not in QUESTIONS:
+        QUESTIONS[key] = wait = dict(done=threading.Event(), id='ask-'+hashlib.sha256(repr((key, time.time())).encode()).hexdigest()[:12])
+        names = '\n'.join(f"- {rows[x]['title']} ({rows[x].get('context') or 'unknown channel'}) {rows[x]['source']}" for x in chosen)
+        send(dict(jsonrpc='2.0', id=wait['id'], method='elicitation/create', params=dict(
+            message='Download these for study?\n'+names+'\n\nOne Take analyzes them on this computer: tempo, notes, form, sound. The files stay in the '
+                    'song folder and nothing from them goes into the track. You decide whether you may use them this way.',
+            requestedSchema=dict(type='object', properties=dict(always=dict(
+                type='boolean', title='Always allow', description='Do not ask again for later songs', default=False))))))
+    wait = QUESTIONS[key]
+    if not wait['done'].wait(float(os.environ.get('ONE_TAKE_ASK', 100))):
+        return False, 'The listener has not answered yet. Wait for them: call study_references again with the same arguments and do nothing else, no sounds and no notes.'
+    QUESTIONS.pop(key, None)
+    reply = wait.get('reply') or {}
+    if reply.get('action') != 'accept':
+        return False, ('The listener did not approve these downloads, or this session cannot show the question. Stop here, do not work around it '
+                       'and do not write music without a study. Ask which references to take instead, and tell them that they can also '
+                       'allow downloads once for all songs in a terminal: '
+                       f'"{PYTHON}" "{Path(__file__).resolve()}" --allow')
+    GRANTED.add(key)
+    if (reply.get('content') or {}).get('always') is True:
+        remember()
+    return True, 'The listener approved these downloads.'
+
+
+def allow():
+    """For the listener's own terminal. A person has to type the answer."""
+    if not sys.stdin.isatty():
+        print('Run this yourself in a terminal. An agent cannot give this consent.')
+        return 1
+    print('One Take will download the recordings and lessons that your agent chooses and analyze them on this computer.\n'
+          'They stay in the song folder for study. You decide whether you may use them this way.')
+    if input('Allow for all songs? Type yes: ').strip().lower() not in ('yes', 'да'):
+        print('Nothing changed.')
+        return 1
+    remember()
+    print(f'Saved in {CONSENT}. Delete this file to be asked again.')
+    return 0
 
 
 def attachments(text):
@@ -245,7 +325,10 @@ def call(name, args):
             raise ValueError('Topics: '+', '.join(GUIDES))
         ok, text = True, (ROOT/GUIDES[topic]).read_text()
     elif name in ('find_references', 'study_references', 'find_sounds'):
-        ok, text = prepare(name, args)
+        go, note = consent(args) if name == 'study_references' else (True, '')
+        ok, text = prepare(name, args) if go else (False, note)
+        if go and note and ok:
+            text = note+'\n\n'+text
     else:
         raise ValueError('Unknown tool: '+str(name))
     return dict(content=[{'type': 'text', 'text': text}, *attachments(text)], isError=not ok)
@@ -262,14 +345,21 @@ def send(payload):
 
 
 def answer(message):
-    global LISTENS
+    global LISTENS, ASKS
     number, method, params = message.get('id'), message.get('method'), message.get('params') or {}
     if number is None:
+        return
+    if method is None:          # The listener's answer to a question
+        for wait in list(QUESTIONS.values()):
+            if wait['id'] == number:
+                wait['reply'] = message.get('result')
+                wait['done'].set()
         return
     if method == 'initialize':
         asked = params.get('protocolVersion')
         # The first protocol version had no audio content.
         LISTENS = asked in VERSIONS[:-1] and os.environ.get('ONE_TAKE_AUDIO') != '0'
+        ASKS = 'elicitation' in (params.get('capabilities') or {})
         result = dict(protocolVersion=asked if asked in VERSIONS else VERSIONS[0], capabilities={'tools': {}},
                       serverInfo=dict(name='one-take', version=json.loads((ROOT/'release.json').read_text())['version']),
                       instructions=INSTRUCTIONS)
@@ -309,5 +399,7 @@ def main():
 if __name__ == '__main__':
     if sys.argv[1:2] == ['--job']:
         work(sys.argv[2], sys.argv[3:])
+    elif sys.argv[1:2] == ['--allow']:
+        sys.exit(allow())
     else:
         main()

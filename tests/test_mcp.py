@@ -12,11 +12,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class Client:
-    def __init__(self, root=ROOT, version='2025-06-18', **env):
+    def __init__(self, root=ROOT, version='2025-06-18', asks=False, **env):
         self.p = subprocess.Popen([sys.executable, str(root/'mcp'/'server.py')], stdin=-1, stdout=-1, text=True,
                                   env=dict(os.environ, **env))
         self.n = 0
-        self.hello = self.ask('initialize', protocolVersion=version, capabilities={}, clientInfo=dict(name='test', version='0'))
+        self.hello = self.ask('initialize', protocolVersion=version, capabilities={'elicitation': {}} if asks else {}, clientInfo=dict(name='test', version='0'))
 
     def ask(self, method, **params):
         self.n += 1
@@ -46,6 +46,7 @@ class ServerTests(unittest.TestCase):
         self.song = self.temp/'song'
 
     def client(self, **k):
+        k.setdefault('ONE_TAKE_CONSENT', str(self.temp/'consent.json'))      # Never the listener's own file
         c = Client(self.repo, **k)
         self.addCleanup(c.close)
         return c
@@ -55,6 +56,64 @@ class ServerTests(unittest.TestCase):
         python.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
         python.chmod(0o755)
         (self.repo/'kit'/'prep.py').write_text(body)
+
+    def study(self, c, reply=None):
+        """Call the study and answer the question as the listener. Returns (question, result)."""
+        c.n += 1
+        c.p.stdin.write(json.dumps(dict(jsonrpc='2.0', id=c.n, method='tools/call', params=dict(name='study_references', arguments=dict(
+            project=str(self.song), recordings=['R01'], lessons=[]))))+'\n')
+        c.p.stdin.flush()
+        first, question = json.loads(c.p.stdout.readline()), None
+        if first.get('method') == 'elicitation/create':
+            question = first['params']
+            if reply:
+                c.p.stdin.write(json.dumps(dict(jsonrpc='2.0', id=first['id'], result=reply))+'\n')
+                c.p.stdin.flush()
+            first = json.loads(c.p.stdout.readline())
+        return question, first['result']
+
+    def test_the_listener_approves_downloads(self):
+        self.fake('print("STUDY READY")')
+        (self.song/'.study').mkdir(parents=True)
+        (self.song/'.study'/'pool.json').write_text(json.dumps(dict(lessons=[], recordings=[
+            dict(id='R01', title='Night Song', context='Someone', source='https://example.org/1')])))
+        c = self.client(asks=True, ONE_TAKE_ASK='1')
+        for reply in (dict(action='decline'), dict(action='cancel')):
+            question, result = self.study(c, reply)
+            self.assertIn('Night Song', question['message'])
+            self.assertTrue(result['isError'])
+            self.assertNotIn('Night Song', result['content'][0]['text'])
+        question, result = self.study(c)
+        self.assertIn('not answered yet', result['content'][0]['text'])
+        c = self.client(asks=True)
+        question, result = self.study(c, dict(action='accept', content={}))
+        self.assertTrue(result['content'][0]['text'].startswith('The listener approved'))
+        self.assertIsNone(self.study(c)[0])                                      # The same request is not asked twice
+        self.assertFalse((self.temp/'consent.json').exists())
+        c = self.client(asks=True)
+        self.study(c, dict(action='accept', content=dict(always=True)))
+        question, result = self.study(self.client(asks=True))                    # Holds for a new session
+        self.assertIsNone(question)
+        self.assertIn('The listener allowed', result['content'][0]['text'])
+        (self.temp/'consent.json').unlink()
+        question, result = self.study(self.client())                             # No question in this app, no claim about one
+        self.assertEqual((question, result['content'][0]['text']), (None, 'STUDY READY'))
+
+    def test_no_sounds_before_the_study(self):
+        self.fake('print("PALETTE")')
+        c = self.client()
+        r = c.call('find_sounds', project=str(self.song), character='rage')
+        self.assertTrue(r['isError'])
+        self.assertIn('No study yet', r['content'][0]['text'])
+        (self.song/'.study').mkdir(exist_ok=True)
+        (self.song/'.study'/'reference_ready.json').write_text('{}')
+        self.assertFalse(c.call('find_sounds', project=str(self.song), character='rage')['isError'])
+
+    def test_an_agent_cannot_give_the_consent(self):
+        file = self.temp/'consent.json'
+        r = subprocess.run([sys.executable, str(self.repo/'mcp'/'server.py'), '--allow'], input='yes\n', text=True,
+                           capture_output=True, env=dict(os.environ, ONE_TAKE_CONSENT=str(file)))
+        self.assertEqual((r.returncode, file.exists()), (1, False))
 
     def test_instructions_and_tools(self):
         c = self.client()

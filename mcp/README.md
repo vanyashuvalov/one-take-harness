@@ -35,3 +35,13 @@ The server needs only Python 3 to start. If One Take is not installed yet, `inst
 - Work goes on if the client closes the server.
 - Audio is attached for clients that support it. `ONE_TAKE_AUDIO=0` turns it off. The files stay available either way.
 - Chosen recordings and lessons are downloaded from their public pages and analyzed on your computer. Everything stays in the song folder.
+
+## Your consent to downloads
+
+Before the study One Take shows you the chosen recordings and asks whether it may download them for analysis. The question comes from the server, not from the model. Until you answer, the agent waits. Tick "Always allow" to skip the question later, or run this once in your own terminal:
+
+```sh
+.venv/bin/python mcp/server.py --allow
+```
+
+The answer is kept in `~/.config/one-take/consent.json`. Delete the file to be asked again. An app that cannot show such a question asks only its usual approval of the tool call.
