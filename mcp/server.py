@@ -265,7 +265,7 @@ def consent(args):
     if any(x not in rows for x in chosen):
         return True, ''
     if key not in QUESTIONS:
-        QUESTIONS[key] = wait = dict(done=threading.Event(), id='ask-'+hashlib.sha256(repr((key, time.time())).encode()).hexdigest()[:12])
+        QUESTIONS[key] = wait = dict(done=threading.Event(), asked=time.monotonic(), id='ask-'+hashlib.sha256(repr((key, time.time())).encode()).hexdigest()[:12])
         names = '\n'.join(f"- {rows[x]['title']} ({rows[x].get('context') or 'unknown channel'}) {rows[x]['source']}" for x in chosen)
         send(dict(jsonrpc='2.0', id=wait['id'], method='elicitation/create', params=dict(
             message='Download these for study?\n'+names+'\n\nOne Take analyzes them on this computer: tempo, notes, form, sound. The files stay in the '
@@ -278,9 +278,14 @@ def consent(args):
     QUESTIONS.pop(key, None)
     reply = wait.get('reply') or {}
     if reply.get('action') != 'accept':
-        return False, ('The listener did not approve these downloads, or this session cannot show the question. Stop here, do not work around it '
-                       'and do not write music without a study. Ask which references to take instead, and tell them that they can also '
-                       'allow downloads once for all songs in a terminal: '
+        # Codex with full access answers such questions itself, at once and without showing them.
+        unseen = wait.get('took', 9) < float(os.environ.get('ONE_TAKE_UNSEEN', .5))
+        return False, (('The app declined the question at once without showing it to the listener. Apps do this in modes that never ask, such as '
+                        'Full access in Codex. The listener has not refused. Stop here and tell them the two ways to answer: switch this chat '
+                        'to "Ask for approval" and say continue, or allow downloads once for all songs in a terminal: ' if unseen else
+                        'The listener did not approve these downloads. Stop here, do not work around it and do not write music without a '
+                        'study. Ask which references to take instead, and tell them that they can also allow downloads once for all songs '
+                        'in a terminal: ')+
                        f'"{PYTHON}" "{Path(__file__).resolve()}" --allow')
     GRANTED.add(key)
     if (reply.get('content') or {}).get('always') is True:
@@ -352,7 +357,7 @@ def answer(message):
     if method is None:          # The listener's answer to a question
         for wait in list(QUESTIONS.values()):
             if wait['id'] == number:
-                wait['reply'] = message.get('result')
+                wait.update(reply=message.get('result'), took=time.monotonic()-wait['asked'])
                 wait['done'].set()
         return
     if method == 'initialize':

@@ -44,4 +44,4 @@ Before the study One Take shows you the chosen recordings and asks whether it ma
 .venv/bin/python mcp/server.py --allow
 ```
 
-The answer is kept in `~/.config/one-take/consent.json`. Delete the file to be asked again. An app that cannot show such a question asks only its usual approval of the tool call.
+The answer is kept in `~/.config/one-take/consent.json`. Delete the file to be asked again. In Codex the question appears only in the modes that ask, such as "Ask for approval". With Full access Codex declines it without showing it, so switch the mode or use the command above. An app that cannot show such a question asks only its usual approval of the tool call.

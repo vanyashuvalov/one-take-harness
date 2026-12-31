@@ -77,12 +77,16 @@ class ServerTests(unittest.TestCase):
         (self.song/'.study').mkdir(parents=True)
         (self.song/'.study'/'pool.json').write_text(json.dumps(dict(lessons=[], recordings=[
             dict(id='R01', title='Night Song', context='Someone', source='https://example.org/1')])))
-        c = self.client(asks=True, ONE_TAKE_ASK='1')
+        c = self.client(asks=True, ONE_TAKE_ASK='1', ONE_TAKE_UNSEEN='0')
         for reply in (dict(action='decline'), dict(action='cancel')):
             question, result = self.study(c, reply)
             self.assertIn('Night Song', question['message'])
             self.assertTrue(result['isError'])
             self.assertNotIn('Night Song', result['content'][0]['text'])
+            self.assertIn('did not approve', result['content'][0]['text'])
+        question, result = self.study(self.client(asks=True, ONE_TAKE_UNSEEN='30'), dict(action='decline'))   # The app itself answered
+        self.assertTrue(result['isError'])
+        self.assertIn('has not refused', result['content'][0]['text'])
         question, result = self.study(c)
         self.assertIn('not answered yet', result['content'][0]['text'])
         c = self.client(asks=True)
