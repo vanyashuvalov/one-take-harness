@@ -1,5 +1,6 @@
 """Discover reference candidates. Search results carry no permission to use media."""
 from http.client import HTTPException, HTTPSConnection
+from itertools import zip_longest
 import json
 from pathlib import Path
 import re
@@ -107,11 +108,28 @@ def _tracks(items):
 def _lessons(query):
     if not re.search(r'\b(tutorials?|lessons?|how to)\b', query, re.I):
         query += ' production tutorial'
-    return sorted(_videos(query), key=lambda row: row['duration'] < 120)
+    return sorted(_videos(query, sp=_LENGTHS[1]) or _videos(query), key=lambda row: row['duration'] < 120)
 
 
-def _videos(query):
-    page = _request('www.youtube.com', '/results', dict(search_query=query))
+# The site's own length filter. Without it a plain style search returns hour-long mixes.
+_LENGTHS = ('EgQQARgB', 'EgQQARgD')      # Videos under 4 minutes, videos of 4 to 20 minutes
+
+
+def songs(query, limit=10):
+    """Recordings of song length for exactly these words. Return (rows, warnings)."""
+    pages, warnings = [], []
+    for length in _LENGTHS:
+        try:
+            pages.append([dict(row, artist=row['context']) for row in _videos(query, sp=length)])
+        except (HTTPException, OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError):
+            warnings.append('YouTube search unavailable.')
+    # Both lengths in the order of the site, short ones first.
+    rows = [r for pair in zip_longest(*pages) for r in pair if r]
+    return list({r['source']: r for r in rows}.values())[:limit], warnings
+
+
+def _videos(query, **more):
+    page = _request('www.youtube.com', '/results', dict(search_query=query, **more))
     marker = re.search(r'var ytInitialData\s*=\s*', page)
     if not marker:
         raise ValueError('Missing search metadata')

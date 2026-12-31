@@ -84,6 +84,9 @@ class PoolTests(ProjectCase):
             def find(self, text, *, lesson=False, limit=20):
                 self.asked.append(text)
                 return dict(candidates=answers(text, lesson))
+
+            def songs(self, text, *, limit=10):
+                return self.find(text)
         return Box()
 
     def test_recordings_leave_out_mixes_and_tutorials(self):
@@ -92,7 +95,7 @@ class PoolTests(ProjectCase):
             row(4, 'Rage beat tutorial'), row(5, 'Second song')])
         data = refs.pool(box, 'rage')
         self.assertEqual([r['title'] for r in data['recordings']], ['Night drive', 'Second song'])
-        self.assertIn('rage type beat', box.asked)
+        self.assertEqual(box.asked, ['rage', 'rage tutorial'])
 
     def test_recordings_are_offered_without_names(self):
         data = dict(brief='x', lessons=[dict(id='L01', title='How to mix')], recordings=[
@@ -108,7 +111,7 @@ class PoolTests(ProjectCase):
             self.assertEqual(bool(digest._SECTION.search(title)), kept)
 
     def test_the_artist_comes_first(self):
-        box = self.find(lambda text, lesson: [] if lesson else [row(7, 'Says')] if text == 'Nils Frahm official audio' else [row(1, 'Sad piano')])
+        box = self.find(lambda text, lesson: [] if lesson else [dict(row(7, 'Says'), context='Nils Frahm')] if text == 'Nils Frahm' else [row(1, 'Sad piano')])
         for more in ({}, dict(artist='Nils Frahm')):
             data = refs.pool(box, 'Nils Frahm quiet piano' if not more else 'quiet piano', **more)
             self.assertEqual([r['title'] for r in data['recordings']], ['Says', 'Sad piano'])

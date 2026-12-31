@@ -85,6 +85,19 @@ def deliver(path, audio, *, box=None, session=None, assigned=None):
 _SOFTWARE = 'One Take Harness'
 
 
+class Report(dict):
+    """All facts of an export. Printed, it shows only what the producer acts on."""
+    def __str__(self):
+        g = self.get
+        lines = [f"{g('path')} | {g('status')} | {int(g('seconds', 0))//60}:{int(g('seconds', 0))%60:02d} | {g('lufs')} LUFS | peak {g('peak_dbfs')} dBFS | "
+                 f"revision {g('revision')}"]
+        lines += [f"missing: {m['what']} -> {m['fix']}" for m in g('missing') or ()]
+        lines += [f'note: {n}' for n in g('notes') or ()]
+        lines += [f'issue: {i}' for i in g('first_issues') or ()]
+        lines += [str(self[k]) for k in ('scope', 'next') if g(k)]
+        return '\n'.join(lines)
+
+
 def _free(path):
     path = Path(path)
     if path.exists():
@@ -123,7 +136,7 @@ def _write_take(path, audio):
         os.link(draft,path)
     peak = float(np.max(abs(decoded)))
     loud = float(Meter(SR).integrated_loudness(decoded)) if len(decoded) > .4*SR else -np.inf
-    return dict(path=str(path), seconds=round(len(decoded)/SR,3), peak_dbfs=round(20*np.log10(peak),2),
+    return Report(path=str(path), seconds=round(len(decoded)/SR,3), peak_dbfs=round(20*np.log10(peak),2),
                 lufs=round(loud,1) if np.isfinite(loud) else None,
                 over_full_scale=peak>1, rms_lr=np.sqrt(np.mean(decoded**2,axis=0)).round(5).tolist(),
                 last_50ms_peak=float(np.max(abs(decoded[-SR//20:]))))
@@ -789,13 +802,19 @@ class Session(Project, Structure, PatternEditor, Rack):
         if (low(rows[0]) or 0) >= 85:
             yield (f'mix: {low(rows[0])}% of the energy is below 80 Hz. Phones and laptops play almost none of it. '
                    'Give the bass overtones or raise the other parts')
+        beats = {n: sorted(e.beat for e in self.song.events if e.part == n) for n in parts}
+        def doubled(name):
+            return any(beats[n] == beats[name] and (low(r) or 0) < 80 for n, r in zip(parts, rows[1:]) if n != name)
         loudest = max(((row['lufs'],name) for name,row in zip(parts,rows[1:]) if row['lufs'] is not None), default=None)
         for name,row in zip(parts,rows[1:]):
             strip = self[name]
             if (low(row) or 0) >= 60 and row['lufs'] is not None and loudest[0]-row['lufs'] >= 10:
                 yield (f"{name}: carries the low end but is {loudest[0]-row['lufs']:.0f} dB quieter than {loudest[1]}, so it is hardly "
                        f'heard. Try s[{name!r}].set(gain_db={min(24, strip.gain_db+loudest[0]-row["lufs"]-4):.0f})')
-            if callable(strip.source) and (low(row) or 0) >= 95:
+            elif callable(strip.source) and row['lufs'] is not None and loudest[0]-row['lufs'] >= 16:
+                yield (f"{name}: {loudest[0]-row['lufs']:.0f} dB quieter than {loudest[1]}, so it may get lost. "
+                       f'If it should be heard: s[{name!r}].set(gain_db={min(24, strip.gain_db+loudest[0]-row["lufs"]-8):.0f})')
+            if callable(strip.source) and (low(row) or 0) >= 95 and not doubled(name):
                 yield (f'{name}: {low(row)}% is below 80 Hz, so small speakers lose this part. Swap it for a bass with '
                        f'overtones or double it: s.layer({name!r}, {name+" top"!r}, brighter_sound, transpose=12). '
                        'Saturation adds little to a pure sub')

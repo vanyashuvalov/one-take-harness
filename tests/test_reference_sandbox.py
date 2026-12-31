@@ -34,7 +34,7 @@ class ReferenceSandbox(ProjectCase):
         self.assertGreaterEqual(report['frames'],2)
 
     def test_search_keeps_uncleared_listings_out_of_project_and_playback(self):
-        def videos(query):
+        def videos(query, **more):
             lesson='tutorial' in query
             title='How to make Demo Artist beats' if lesson else 'Demo Artist type beat'
             return [dict(provider='YouTube',duration=120,context='Demo Producer',title=title,

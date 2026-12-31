@@ -80,7 +80,7 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(rows[0]['source'], 'https://www.youtube.com/watch?v=abcdefgh-_1')
         self.assertEqual(rows[0]['duration'], 3784)
         self.request.assert_called_once_with('www.youtube.com', '/results',
-                                             dict(search_query='breakbeat production tutorial'))
+                                             dict(search_query='breakbeat production tutorial', sp=catalog._LENGTHS[1]))
 
     def test_failed_web_search_never_falls_back_to_files(self):
         (self.refs / 'lesson.mov').touch()

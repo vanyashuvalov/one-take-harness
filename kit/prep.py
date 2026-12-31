@@ -121,7 +121,7 @@ def _step(text):
 
 
 def _choice(data, replace, used, count=2):
-    """IDs to study: a release of the artist and a beat in the style, or the used ones with some replaced."""
+    """IDs to study: the first found, or the used ones with some replaced."""
     rows = data['recordings']
     order = [i for i in used if i.startswith('R')]
     if replace:
@@ -133,9 +133,7 @@ def _choice(data, replace, used, count=2):
         if len(fresh) < len(out):
             raise ValueError('No other recordings are left for this brief. Study a brief with other words')
         return [fresh.pop(0) if i in out else i for i in order], [i for i in used if i.startswith('L')]
-    # The artist shows the sound, a beat in the style shows the drums and the bass without a voice.
-    beat = [r for r in rows[1:] if str(r.get('about')).startswith('beat in this style')]
-    picked = list(dict.fromkeys(r['id'] for r in (*rows[:1], *beat, *rows[1:])))[:count]
+    picked = [r['id'] for r in rows[:count]]
     lessons = sorted(data['lessons'], key=lambda r: not r.get('chapters'))
     return picked, [r['id'] for r in lessons[:1]]
 
@@ -243,6 +241,8 @@ def _pick_member_for_role(names, role):
         score = 10
         if r == 'kick' and '808' in low:
             score -= 20
+        if 'ghost' in low or 'roll' in low:
+            score -= 6
         if r == 'hat' and ('hiss' in low or 'open' in low):
             score -= 10
         if 'hard' in low:
@@ -371,7 +371,7 @@ def starter(root, picked, found, hints=(), top=None):
         root_note = _root(item['path']) if role == '808' else None
         if root_note:
             tuned[_part(role)] = root_note
-            lines.append(f"s.add({_part(role)!r}, voice({str(path)!r}, {root_note}, align=True))      # plays notes")
+            lines.append(f"s.add({_part(role)!r}, voice({str(path)!r}, {root_note}, align=True))      # plays notes, {root_note} is its own pitch as a MIDI note")
         else:
             lines.append(f"s.add({_part(role)!r}, {str(path)!r}, align=True)")
     lines += [h for h in hints if not any(repr(p) in h for p in tuned)]

@@ -60,11 +60,11 @@ class PrepTests(ProjectCase):
         rows = [dict(id=f'R{i:02d}', about=a) for i, a in enumerate(
             ('release by the artist', 'release by the artist', 'beat in this style', 'other track'), 1)]
         data = dict(brief='rage', recordings=rows, lessons=[dict(id='L01', chapters=0), dict(id='L02', chapters=3)])
-        self.assertEqual(prep._choice(data, [], []), (['R01', 'R03'], ['L02']))
-        self.assertEqual(prep._choice(data, [2], ['R01', 'R03', 'L02']), (['R01', 'R02'], ['L02']))
-        self.assertNotIn('R03', [r['id'] for r in data['recordings']])
+        self.assertEqual(prep._choice(data, [], []), (['R01', 'R02'], ['L02']))
+        self.assertEqual(prep._choice(data, [2], ['R01', 'R02', 'L02']), (['R01', 'R03'], ['L02']))
+        self.assertNotIn('R02', [r['id'] for r in data['recordings']])
         with self.assertRaisesRegex(ValueError, 'from 1 to 2'):
-            prep._choice(data, [3], ['R01', 'R02'])
+            prep._choice(data, [3], ['R01', 'R03'])
 
     def test_an_interrupted_study_goes_on_and_replaces_what_failed(self):
         data = dict(brief='rage', recordings=[dict(id=f'R{i:02d}', about='other track') for i in range(1, 5)], lessons=[])
@@ -82,13 +82,6 @@ class PrepTests(ProjectCase):
             prep.study(box, row)
             self.assertEqual(pool.call_count, 2)                                  # The same request does not search again
             self.assertEqual([c[1]['recordings'] for c in choose.call_args_list], [['R01', 'R02'], ['R01', 'R02'], ['R03', 'R04']])
-
-    def test_solo_music_is_not_searched_as_a_type_beat(self):
-        from refs import beatless
-        for brief in ('sad solo piano', 'dark ambient', 'orchestral score', 'piano no drums'):
-            self.assertTrue(beatless(brief), brief)
-        for brief in ('Ken Carson rage', 'piano house', 'ambient techno', 'jazz piano trio', 'sad piano type beat'):
-            self.assertFalse(beatless(brief), brief)
 
     def test_a_request_for_music_is_no_permission(self):
         from proposal import permits

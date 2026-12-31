@@ -24,6 +24,14 @@ class ReferenceBox:
         """Start a new brief without deleting earlier projects or their research."""
         self.box.event('refs.begin',short=short)
 
+    def songs(self, query, *, limit=10):
+        """Recordings that can be studied, for the words as given."""
+        with self.box.operation('refs.search', kind='recording', local_only=False) as log:
+            items, warnings = catalog.songs(query, limit)
+            self._register('recording', items)
+            log.update(matches=len(items), warnings=len(warnings))
+        return dict(candidates=items, warnings=warnings)
+
     def find(self, query, *, lesson=False, local=False, limit=6, public_only=False, credits=()):
         kind='lesson' if lesson else 'recording'
         with self.box.operation('refs.search',kind=kind,local_only=local) as log:
@@ -327,17 +335,6 @@ def _artist(text):
     return m[0].strip() if m and len(m[0].split()) > 1 else ''
 
 
-_BEATLESS = re.compile(r'\b(?:solo|piano|classical|neoclassical|orchestra\w*|strings|choir|choral|ambient|drones?|acoustic guitar|'
-                       r'no drums|drumless|without drums|score)\b', re.I)
-_BEATS = re.compile(r'\b(?:beats?|type|trap|rage|drill|hip[ -]?hop|rap|lo-?fi|house|techno|phonk|garage|amapiano|jungle|bass|dnb|'
-                    r'funk|rock|metal|pop|trio|quartet|band)\b', re.I)
-
-
-def beatless(brief):
-    """Music that usually has no drums. A type beat teaches nothing there."""
-    return bool(_BEATLESS.search(brief)) and not _BEATS.search(re.sub(r'\b(?:no|without) drums\b', '', brief, flags=re.I))
-
-
 _TRAITS = ('no drums', 'drumless', 'piano', 'guitar', 'strings', 'orchestral', 'choir', 'acoustic', 'remix', 'extended',
            'slowed', 'sped up', 'dark', 'sad', 'hard', 'melodic', 'ambient', 'vocal', 'instrumental')
 
@@ -363,11 +360,10 @@ def pool(box, brief, *, limit=20, lesson_query=None, artist=None):
     text = ' '.join(str(brief).replace(',', ' ').split()[:6])
     if not text:
         raise ValueError('Provide a brief for pool')
-    calm = beatless(text)
     limit = max(1, min(int(limit), 20))
     box.begin()
 
-    rec_res = box.find(text, lesson=False, limit=limit)
+    rec_res = box.songs(text, limit=20)
     lesson_q = lesson_query or (text if re.search(r'\b(?:tutorial|lesson|how to)\b', text, re.I) else text + ' tutorial')
     les_res = box.find(lesson_q, lesson=True, limit=limit)
 
@@ -375,9 +371,9 @@ def pool(box, brief, *, limit=20, lesson_query=None, artist=None):
         if not _downloadable_candidate(row) or not _length_ok(row):
             return False
         t = (row.get('title') or '').lower()
-        if calm and re.search(r'\b(?:beats?|remix|cover|karaoke)\b', t):
-            return False
-        return not _ABOUT.search(t) and not re.search(r'\b(?:reaction|interview|acapella|concert|live)\b', t)
+        return (float(row.get('duration') or 60) >= 60 and not _ABOUT.search(t)
+                and not re.search(r'\b(?:reaction|interview|acapella|concert|live|unreleased|leak(?:ed)?|snippet|teaser|preview|albums|'
+                                  r'top \d+|megamix|mixtape|ep\.? ?\d+)\b', t))
 
     def _is_les(row):
         if not _downloadable_candidate(row) or not _length_ok(row):
@@ -385,26 +381,15 @@ def pool(box, brief, *, limit=20, lesson_query=None, artist=None):
         t = (row.get('title') or '').lower()
         return not re.search(r'\b(?:reaction|type beat)\b', t)
 
-    rec_cands = [r for r in rec_res['candidates'] if _is_rec(r)]
-    # Catalog rows carry no audio, and a plain style search mostly finds hour-long mixes. The artist's own releases
-    # say most about a style. Beats by other producers fill the list.
+    # The listener's words as they are. A named artist's own releases come first.
     name = ' '.join(str(artist or '').split()) or _artist(text)
-    beat = re.search(r'\btype[ -]?beat\b', text, re.I)
-    groups = [[], rec_cands]
-    if name:
-        for _ in range(2):
-            own = box.find(f'{name} official audio'[:240], lesson=False, limit=limit)
-            groups[0] = [r for r in own['candidates'] if _is_rec(r)]
-            # One dropped connection must not silently hide the artist.
-            if not any('unavailable' in w or 'Could not read' in w for w in own.get('warnings', ())):
-                break
-    if not beat:
-        for words in ([f'{text} {w}' for w in ('official audio', 'instrumental', 'single official audio', 'short instrumental piece')] if calm else (f'{text} type beat', f'{text} instrumental')):
-            if len(groups[1]) >= 5:
-                break
-            groups[1] = groups[1]+[r for r in box.find(words[:240], lesson=False, limit=limit)['candidates'] if _is_rec(r)]
-    half = max((limit+1)//2, limit-len(groups[1]))
-    rec_cands = list({r['source']: r for r in (*groups[0][:half], *groups[1], *groups[0][half:])}.values())[:limit]
+    found = rec_res['candidates']
+    plain = lambda t: re.sub(r'[\W_]+', '', str(t or '').casefold())
+    own = lambda r: bool(name) and plain(r.get('context')).startswith(plain(name))
+    if name and sum(map(own, found)) < 2:
+        found = found+box.songs(name, limit=20)['candidates']
+    rec_cands = sorted((r for r in found if _is_rec(r)), key=lambda r: (not own(r), not 90 <= float(r.get('duration') or 180) <= 480))
+    rec_cands = list({r['source']: r for r in rec_cands}.values())[:limit]
     les_cands = [r for r in les_res['candidates'] if _is_les(r)]
 
     if not rec_cands and not les_cands:
