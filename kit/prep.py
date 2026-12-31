@@ -346,6 +346,11 @@ def _studied(root):
         return None
 
 
+def _tops(box, found):
+    top = _bass_top(box, found)
+    return dict(bass_top=top, even=_evened(box, found, top))
+
+
 def _bass_top(box, found):
     """An audible bass to double a chosen sub with."""
     if any(re.search(r'\bsub\b', n, re.I) and r and r[0][0] for n, r in found.items()):
@@ -353,7 +358,26 @@ def _bass_top(box, found):
     return None
 
 
-def starter(root, picked, found, hints=(), top=None):
+_EVEN = -18      # LUFS of one held note. Banks differ by up to 40 dB, LEVELS expect them alike.
+
+
+def _evened(box, found, top=None):
+    """Gain in dB that brings each offered sound to the same loudness. {pick id: dB}"""
+    import numpy as np
+    from pyloudnorm import Meter
+    gains = {}
+    for name, token in [*((n, r[0][0]) for n, r in found.items() if r and r[0][0]), *([('bass', top)] if top else [])]:
+        try:
+            x = np.asarray(box.pick(token)(65.41 if re.search(r'bass|808|sub', name, re.I) else 261.63, 2., 44100))
+            loud = Meter(44100).integrated_loudness(x if x.ndim > 1 else np.stack([x, x], 1))
+        except Exception:      # A sound that cannot play this note keeps the usual level.
+            continue
+        if np.isfinite(loud):
+            gains[token] = round(max(-12, min(30, _EVEN-float(loud))))
+    return gains
+
+
+def starter(root, picked, found, hints=(), top=None, even=None):
     """A script that already uses Session and the chosen sounds. The agent writes the music in it."""
     from session import has_valid_study
     lines = ['Starter. Save it as song.py in the project folder, write your music in it and run it with '
@@ -381,9 +405,10 @@ def starter(root, picked, found, hints=(), top=None):
             lines.append(f"s.add({_part(name)!r}, s.box.pick({rows[0][0]!r}))      # {rows[0][1].split('~')[0].strip()}{whole}")
     drum = next((r for r in picked if _part(r) not in tuned), None)
     tone = next((n for n, r in found.items() if r and r[0][0]), None)
-    lines += ['', '# A balance to start from. Adjust it by the table that the export returns.']
-    for part in [*map(_part, picked), *(_part(n) for n, r in found.items() if r and r[0][0])]:
-        level = next((db for word, db in LEVELS if word in part), -8)
+    lines += ['', '# A balance to start from, the loudness of the instruments is already evened out. Adjust it by the table that the export returns.']
+    even = even or {}
+    for part, token in [*((_part(p), None) for p in picked), *((_part(n), r[0][0]) for n, r in found.items() if r and r[0][0])]:
+        level = next((db for word, db in LEVELS if word in part), -8)+even.get(token, 0)
         lines.append(f"s[{part!r}].set(gain_db={level})")
     for name, rows in found.items():
         if rows and rows[0][0] and re.search(r'distort|aggress|drive|gritty|hard', name, re.I):
@@ -407,7 +432,7 @@ def starter(root, picked, found, hints=(), top=None):
         # A sub alone sits below 80 Hz, and drive adds almost nothing above it.
         lines.append(f"if any(e.part == {_part(sub)!r} for e in s.song.events):      # doubles the sub for small speakers, keep it after the notes")
         lines.append(f"    s.layer({_part(sub)!r}, 'bass_top', s.box.pick({top!r}))")
-        lines.append("    s['bass_top'].set(gain_db=-8)")
+        lines.append(f"    s['bass_top'].set(gain_db={-8+even.get(top, 0)})")
         lines.append("    s['bass_top'].fx('eq', eq(low_cut=80))")
     lines += [
               'print(s.export("take.mp3", tail_beats=4))      # checks and measures the mix, read what it returns',
@@ -439,7 +464,7 @@ def palette(box, character, *, roles=('808', 'kick', 'clap', 'hat', 'snare'),
     if found and not roles:
         # Music without drums needs no pack, so the starter comes at once.
         return dict(mode='starter', warning=warning, character=character, picked={}, root=str(box.root),
-                    surge_leads=surge_leads, instruments=found, unknown=unknown, bass_top=_bass_top(box, found))
+                    surge_leads=surge_leads, instruments=found, unknown=unknown, **_tops(box, found))
 
     if pack_id:
         if not packs_file.is_file():
@@ -473,7 +498,7 @@ def palette(box, character, *, roles=('808', 'kick', 'clap', 'hat', 'snare'),
         # Remember what was offered, so the starter after the import still has the instruments.
         found = found or {k: [tuple(r) for r in v] for k, v in saved.get('instruments', {}).items()}
         return dict(mode='imported', warning=warning, pack=chosen, picked=picked, root=str(box.root),
-                    shorten_hints=shorten_hints, surge_leads=surge_leads, instruments=found, bass_top=_bass_top(box, found))
+                    shorten_hints=shorten_hints, surge_leads=surge_leads, instruments=found, **_tops(box, found))
 
     # Search mode: collect unique pack leads matching character and roles
     queries = [character, *[r for r in roles if r not in character.lower()][:3]]
@@ -532,7 +557,7 @@ def format_palette(data):
 
     if data['mode'] == 'starter':
         lines += [f"PALETTE without drums for: {data['character']}", *_instrument_lines(data), '',
-                  *starter(Path(data['root']), {}, data['instruments'], top=data.get('bass_top'))]
+                  *starter(Path(data['root']), {}, data['instruments'], top=data.get('bass_top'), even=data.get('even'))]
         return '\n'.join(lines)
 
     lines += [f"PALETTE ready: {data['pack']['id']} | {data['pack']['title']}", '', 'Samples:']
@@ -543,7 +568,7 @@ def format_palette(data):
         lines += ['', 'Live synth preset leads:']
         lines.extend(f'  {x}' for x in data['surge_leads'][:5])
     lines += _instrument_lines(data)
-    lines += ['', *starter(Path(data['root']), data['picked'], data.get('instruments') or {}, data.get('shorten_hints', ()), data.get('bass_top'))]
+    lines += ['', *starter(Path(data['root']), data['picked'], data.get('instruments') or {}, data.get('shorten_hints', ()), data.get('bass_top'), data.get('even'))]
     return '\n'.join(lines)
 
 

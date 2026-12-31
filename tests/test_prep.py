@@ -182,5 +182,20 @@ class HeldSounds(unittest.TestCase):
         self.assertEqual(prep._fits('piano', None, 'bank X | piano')[-1], False)
 
 
+class EvenTests(unittest.TestCase):
+    def test_quiet_and_loud_banks_start_alike(self):
+        import numpy as np
+        tone = lambda gain: lambda hz, seconds, sr: gain*np.sin(2*np.pi*hz*np.arange(int(seconds*sr))/sr)
+        class Box:
+            def pick(self, token):
+                return dict(quiet=tone(.005), loud=tone(.5))[token]
+        found = {'soft piano': [('quiet', 'x')], 'lead': [('loud', 'x')], 'pad': [('broken', 'x')]}
+        gains = prep._evened(Box(), found)
+        self.assertGreater(gains['quiet'], 20)
+        self.assertLess(gains['loud'], 0)
+        self.assertNotIn('broken', gains)
+        plain, even = ('\n'.join(prep.starter(Path('.'), {}, found, even=e)) for e in (None, gains))
+        self.assertNotEqual(plain, even)
+
 if __name__ == '__main__':
     unittest.main()
