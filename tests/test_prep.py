@@ -131,5 +131,13 @@ class PrepTests(ProjectCase):
         self.assertAlmostEqual(res['seconds'], 2.0, delta=0.05)
 
 
+class HeldSounds(unittest.TestCase):
+    def test_held_notes_do_not_start_with_a_short_bank(self):
+        rows = ['bank X | string ensemble 1', 'sfz VSCO CC0 | Cello Ensemble Pizzicato', 'surge Surge XT local | Pads / Comb Strings ~ sustained']
+        order = sorted(rows, key=lambda r: prep._fits('string ensemble', None, r))
+        self.assertTrue(order[0].startswith('surge'))
+        self.assertEqual(prep._fits('piano', None, 'bank X | piano')[-1], False)
+
+
 if __name__ == '__main__':
     unittest.main()

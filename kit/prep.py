@@ -180,7 +180,6 @@ def _sample_stats(box, path):
         return dict(duration_ms=0, tail_ms=0, note='')
 
 
-# Strings and winds are left out: a sampled one may end after a few seconds, a synth holds the note.
 _PLAYED = r'\b(?:pianos?|guitars?|harps?|rhodes|vibraphone|marimba|celesta|kalimba)\b'
 
 
@@ -192,7 +191,9 @@ def _fits(name, low, text):
             bool(re.search(_PLAYED, name, re.I)) and synth and 'synth' not in name.lower(),
             # One key of these presets already sounds as a whole chord.
             'chords /' in title and 'stab' not in name.lower(),
-            'pizz' in title and 'pizz' not in name.lower())
+            any(w in title and w not in name.lower() for w in ('pizz', 'spicc', 'stacc')),
+            # Notes of these small banks end after a few seconds. Fine for a piano, too short for held strings and pads.
+            text.startswith('bank ') and not re.search(_PLAYED, name, re.I))
 
 
 def instruments_for(box, names, limit=4, unknown=None):
