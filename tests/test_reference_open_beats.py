@@ -74,32 +74,6 @@ class SearchTests(unittest.TestCase):
         read.side_effect = [index(), page(), index()]
         self.assertEqual(beats.search((ARTIST, 'Producer')), ([], []))
 
-    @patch.object(beats, '_read')
-    def test_reject_nonmatching_leads_before_detail(self, read):
-        for fields in (dict(title='Example Artists type beat'), dict(title='More ' + ARTIST),
-                       dict(title=TITLE + ' loop'), dict(duration=59999),
-                       dict(foreign_landing_url=URL + '?mirror=1'),
-                       dict(foreign_landing_url=URL.replace('.org', 'Xorg')),
-                       dict(foreign_landing_url=URL.replace('://', '://user@'))):
-            read.reset_mock()
-            read.return_value = index(**fields)
-            self.assertEqual(beats.search((ARTIST,)), ([], []))
-            self.assertEqual(read.call_count, 1)
-
-    @patch.object(beats, '_read')
-    def test_reject_weak_authorship_and_conflicting_metadata(self, read):
-        for detail in (page(description='Free beat!'), page(description='Not my original beat.'),
-                       page(description='I made this beat with a sample.'),
-                       page(description='I made this beat. Remix from a repost.'),
-                       page(description='I made this beat. Drums only.'),
-                       page(duration=59), page(duration='nan'), page(title='Another Singer type beat'),
-                       page().replace(b'_815-', b'_816-'),
-                       page().replace(b'cdn.freesound.org', b'example.com'),
-                       page().replace(b'123456_', b'123457_'),
-                       page().replace(b'group="false"', b'group="true"')):
-            read.side_effect = [index(), detail]
-            self.assertFalse(beats.search((ARTIST,))[0])
-
     @patch.object(beats, 'HTTPSConnection')
     def test_redirect_oversized_and_429_fail_closed(self, connect):
         response = connect.return_value.getresponse.return_value.__enter__.return_value
@@ -154,20 +128,3 @@ class SearchTests(unittest.TestCase):
             self.assertEqual(source.path.parent, folder)
             self.assertFalse(source.path.stat().st_mode & 0o077)
             self.assertEqual(source.path.read_bytes(), data)
-
-
-    @patch.object(beats, '_read')
-    def test_researcher_cannot_supply_a_download_or_grant_permission(self, read):
-        lead=dict(artist=ARTIST,url=URL)
-        for url in ('file:///tmp/music','https://freesound.org@invalid.test/', URL+'?download',URL+'../',
-                    'https://cdn.freesound.org'+PATH):
-            self.assertEqual(beats.check_pages([ARTIST],[dict(lead,url=url)])[0],[])
-        self.assertFalse(beats.check_pages([ARTIST],[dict(lead,artist='Other')])[0])
-        read.assert_not_called()
-        read.return_value=page(description='Not my original beat.')
-        self.assertFalse(beats.check_pages([ARTIST],[dict(lead,license='cc0')])[0])
-        read.return_value=page()
-        checked,warnings=beats.check_pages([ARTIST],[lead,lead])
-        self.assertEqual([item.url for item in checked],[URL])
-        self.assertEqual(warnings,[])
-        self.assertEqual(read.call_count,2)

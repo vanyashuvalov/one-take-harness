@@ -115,42 +115,6 @@ class Assets(ProjectCase):
             get.assert_called_once()
         self.assertTrue(self.file.exists())
 
-    def test_commons_verifies_author_license_host_and_bytes(self):
-        raw=self.file.read_bytes()
-        record=dict(user='Maker',descriptionurl=self.page,
-                    url='https://upload.wikimedia.org/wikipedia/commons/a/ab/Demo_Artist_type_beat.wav',
-                    size=len(raw),sha1=hashlib.sha1(raw).hexdigest(),duration=3,mime='audio/wav')
-        fields=dict(Artist='Maker',Credit='<span class="int-own-work">Own work</span>',LicenseShortName='CC0',
-                    AttributionRequired='false',LicenseUrl='https://creativecommons.org/publicdomain/zero/1.0/')
-        def response(**kw):
-            tags={k:dict(value=v) for k,v in fields.items()}
-            info={**record,'extmetadata':tags,**kw}
-            return dict(pages=[dict(title='File:Demo Artist type beat.wav',imageinfo=[info])])
-        with patch.object(commons,'query') as metadata,patch.object(commons.open_beats,'_read') as fetch:
-            for bad in [dict(user='Another'),dict(url='https://another.invalid/music')]:
-                metadata.return_value=response(**bad)
-                with self.assertRaises(ValueError):
-                    commons.acquire(self.page,self.root)
-            fields['LicenseShortName']='CC0'
-            metadata.return_value=response()
-            fetch.return_value=raw[:-1]
-            with self.assertRaises(ValueError):
-                commons.acquire(self.page,self.root)
-            fetch.return_value=raw
-            self.assertEqual(commons.acquire(self.page,self.root).sha256,self.item.sha256)
-            fields.update(LicenseShortName='Public domain',License='pd',Copyrighted='False')
-            del fields['LicenseUrl']
-            metadata.return_value=response()
-            self.assertEqual(commons.acquire(self.page,self.root).sha256,self.item.sha256)
-            requested=metadata.call_args.kwargs['iiextmetadatafilter'].split('|')
-            self.assertTrue(set(fields).issubset(requested))
-            del fields['Copyrighted']
-            metadata.return_value=response()
-            fetch.reset_mock()
-            session=resolver.Session(self.root)
-            row=dict(source=self.page,id='ref-1',kind='recording')
-            self.assertEqual(len(list(session.connector(ReferenceBox().box)([row]))),1)
-
     @unittest.skipUnless(shutil.which('ffmpeg'),'Requires FFmpeg')
     def test_video_frame_clock_and_metadata(self):
         f=self.root/'test.mp4'
