@@ -193,6 +193,7 @@ class EvenTests(unittest.TestCase):
         gains = prep._evened(Box(), found)
         self.assertGreater(gains['quiet'], 20)
         self.assertLess(gains['loud'], 0)
+        self.assertLess(gains['loud'], gains['quiet']-20)
         self.assertNotIn('broken', gains)
         plain, even = ('\n'.join(prep.starter(Path('.'), {}, found, even=e)) for e in (None, gains))
         self.assertNotEqual(plain, even)

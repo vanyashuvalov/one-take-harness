@@ -335,7 +335,9 @@ def _part(name):
 
 # Pack samples all peak at full scale. These offsets are a balance to start from, not a finished mix.
 LEVELS = (('hat', -10), ('cymbal', -12), ('ride', -12), ('crash', -12), ('perc', -9), ('shaker', -12), ('clap', -5), ('snare', -5),
-          ('rim', -8), ('808', -4), ('kick', -3))
+          ('rim', -8), ('808', -4), ('kick', -3),
+          # These play several notes at once.
+          ('pad', -14), ('chord', -14), ('string', -14), ('choir', -14))
 
 
 def _studied(root):
@@ -358,7 +360,7 @@ def _bass_top(box, found):
     return None
 
 
-_EVEN = -18      # LUFS of one held note. Banks differ by up to 40 dB, LEVELS expect them alike.
+_EVEN = -12      # LUFS of one held note. Banks differ by up to 40 dB, LEVELS expect them alike.
 
 
 def _evened(box, found, top=None):
