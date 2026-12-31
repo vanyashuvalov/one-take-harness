@@ -35,26 +35,38 @@ def agrees(text):
     return bool(re.match(_YES, str(text), re.I)) and not re.search(_NO, str(text)[:80], re.I)
 
 
+def question(row, russian=False):
+    what = row['brief']
+    if russian:
+        what = f"другая музыка вместо референса {row['replace']}, стиль: {what}" if row['replace'] else what
+        return (f'Референсы: {what}. One Take сам выберет две записи и урок, в основном с YouTube, скачает их на твой компьютер и разберёт. '
+                'Некоторые сайты не разрешают скачивание, поэтому решаешь ты. Файлы останутся в папке песни и в трек не попадут. '
+                'Ответь «да» или назови другую музыку.')
+    what = f"other music in place of reference {row['replace']}, style: {what}" if row['replace'] else what
+    return (f'References: {what}. One Take will pick two recordings and a lesson, mostly from YouTube, download them to your computer and analyze '
+            'them. Some sites do not permit downloads, so this is your decision. The files stay in the song folder and never go into the track. '
+            'Reply yes, or name other music.')
+
+
 def suggest(project, brief, artist='', replace=''):
     """Write the proposal down and return the question. Nothing is searched or downloaded here."""
     project = Path(project).resolve()
     brief = ' '.join(str(brief).split())
     if not brief:
         raise ValueError('Name a style, such as "Ken Carson rage"')
+    if project == ROOT:
+        raise ValueError('Do this in the folder of the song, not in the folder of One Take')
     if replace and not (project/'.study'/'study.txt').is_file():
         raise ValueError('Nothing to replace yet. Study references first')
     (project/'.study').mkdir(parents=True, exist_ok=True)
     row = dict(code=secrets.token_hex(4), project=str(project), brief=brief, artist=str(artist or ''), replace=str(replace or ''), said='')
     (project/'.study'/'proposal.json').write_text(json.dumps(row, ensure_ascii=False)+'\n')
     LAST.write_text(json.dumps(dict(project=str(project), code=row['code']), ensure_ascii=False)+'\n')
-    what = f'other music in place of reference {replace}, style: {brief}' if replace else brief
     mcp = os.environ.get('ONE_TAKE_MCP')
     return '\n'.join([
         f'PROPOSED {row["code"]}. Nothing has been downloaded, and you download nothing. Ask the listener now, in their language, then end your turn:',
         '',
-        f'"References: {what}. One Take will pick two recordings and a lesson, mostly from YouTube, download them to your computer and analyze '
-        'them. Some sites do not permit downloads, so this is your decision. The files stay in the song folder and never go into the track. '
-        'Reply yes, or name other music."',
+        f'"{question(row)}"',
         '',
         'Their yes starts One Take. '+('Then call read_study.' if mcp else 'Then run .venv/bin/python kit/prep.py read in the song folder.')
         +' If it says that nothing has started, pass their words on as it tells you.',
@@ -92,17 +104,24 @@ def waiting():
 
 
 def answer():
-    """Called by the app with each message of the listener. Silent unless it is a yes to a question asked in this chat."""
+    """Called by the app after each turn, to show an open question, and with each message of the listener, to catch their yes."""
     try:
         event = json.load(sys.stdin)
         last = _read(LAST)
-        if not last or not agrees(event.get('prompt') or ''):
+        ended = event.get('hook_event_name') == 'Stop'
+        if not last or not (ended or agrees(event.get('prompt') or '')):
             return
         project = Path(last['project'])
         row = current(project)
         # The code of the proposal proves that this chat asked, not another one.
         chat = Path(event.get('transcript_path') or '')
         if not row or row['code'] != last['code'] or row['said'] or not chat.is_file() or row['code'] not in chat.read_text(errors='replace'):
+            return
+        if ended:
+            # The listener sees the question in our words, whatever the agent made of it.
+            if not row.get('shown'):
+                (project/'.study'/'proposal.json').write_text(json.dumps(dict(row, shown=True), ensure_ascii=False)+'\n')
+                print(json.dumps(dict(systemMessage=question(row, bool(re.search('[а-яё]', event.get('last_assistant_message') or '', re.I)))), ensure_ascii=False))
             return
     except (OSError, ValueError, KeyError, AttributeError):
         return

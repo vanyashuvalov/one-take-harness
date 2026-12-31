@@ -74,9 +74,9 @@ else:
         chat = self.temp/'chat.jsonl'
         c = self.client()
 
-        def say(prompt, transcript=chat):
+        def say(prompt, transcript=chat, **more):
             return subprocess.run(['sh', str(self.repo/'mcp'/'answer.sh')], text=True, capture_output=True,
-                                  input=json.dumps(dict(prompt=prompt, transcript_path=str(transcript)))).stdout
+                                  input=json.dumps(dict(prompt=prompt, transcript_path=str(transcript), **more))).stdout
 
         read = lambda: c.call('read_study', project=str(self.song))
         self.assertTrue(python.exists())
@@ -86,6 +86,9 @@ else:
         chat.write_text(asked)
         other = self.temp/'other.jsonl'
         other.write_text('another chat')
+        ended = dict(hook_event_name='Stop', last_assistant_message='Пришли файлы')
+        self.assertIn('Ken Carson rage', json.loads(say('', **ended))['systemMessage'])
+        self.assertEqual(say('', **ended), '')                                   # Shown once
         for prompt, where in (('нет, не надо', chat), ('да не качай', chat), ('а что это?', chat), ('no', chat), ('да', other)):
             self.assertEqual(say(prompt, where), '', prompt)
         self.assertIn('Nothing has started', read()['content'][0]['text'])

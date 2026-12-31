@@ -11,6 +11,17 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/mcp/answer.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }
