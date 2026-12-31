@@ -44,6 +44,11 @@ class Download(ProjectCase):
                                chapters=[dict(start_time=0,title='Intro'),dict(start_time=1,title='https://secret'),
                                          dict(start_time=2,title='End'),dict(start_time=6,title='Outside')]))
 
+    def test_an_official_channel_has_two_names(self):
+        self.assertEqual(download._channel('Ken Carson'),download._channel('KenCarsonVEVO'))
+        self.assertEqual(download._channel('Ken Carson'),download._channel('Ken Carson - Topic'))
+        self.assertNotEqual(download._channel('Ken Carson'),download._channel('808rick'))
+
     def test_unverified_never_calls_media_transport(self):
         self.lookup.return_value=dict(self.record,live=True)
         with self.assertRaisesRegex(download.Unavailable,'unsupported_media'):

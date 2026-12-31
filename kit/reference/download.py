@@ -57,6 +57,11 @@ def _validate(path,kind,expected):
     return seconds
 
 
+def _channel(name):
+    """Search shows Ken Carson where the page shows KenCarsonVEVO. It is the same official channel."""
+    return re.sub(r'[\W_]+','',re.sub(r'(?:\s*-\s*topic|vevo)$','',str(name or '').strip().casefold()))
+
+
 def acquire(page,folder,kind='recording',*,lead=None):
     """Accept a publisher page only. Researcher-supplied license fields have no authority."""
     if kind not in ('recording','lesson'):
@@ -79,7 +84,7 @@ def acquire(page,folder,kind='recording',*,lead=None):
     result=permission(info,kind)
     if result!='check_media':
         raise Unavailable(result)
-    if lead and (lead['source']!=page or lead['kind']!=kind or lead['credit']!=info['context']
+    if lead and (lead['source']!=page or lead['kind']!=kind or _channel(lead['credit'])!=_channel(info['context'])
                  or lead['title']!=info['title'] or abs(lead['duration']-info['duration'])>5):
         raise Unavailable('listing_changed')
     with TemporaryDirectory(dir=folder) as tmp:
