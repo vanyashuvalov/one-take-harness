@@ -6,9 +6,9 @@ Opens the references and sounds of One Take to an agent as a few tools. The agen
 |---|---|
 | `setup` | What is installed |
 | `install` | Installs the rest, once |
-| `suggest_references` | The question for you about the style to study |
+| `suggest_references` | A message and a command for you, for the style it wants to study |
 | `read_study` | The whole study at once: tempo, key, form of every part, notes and drum strokes as text, timbre, balance, pictures and audio, with the stems and MIDI as `reference-1.wav`, `melody-1.wav`, `bass-1.wav`, `drums-1.wav`, `notes-1.mid`. A second recording gets the number 2 |
-| `start_study` | Passes your yes on where the app has no hooks |
+| `start_study` | Passes on your yes from the chat |
 | `find_sounds` | Drum packs, synths and instruments, then a starter script with the chosen ones |
 | `guide` | How to write with `Session` |
 
@@ -37,6 +37,6 @@ The server needs only Python 3 to start. If One Take is not installed yet, `inst
 - Audio is attached for clients that support it. `ONE_TAKE_AUDIO=0` turns it off. The files stay available either way.
 - Chosen recordings and lessons are downloaded from their public pages and analyzed on your computer. Everything stays in the song folder.
 
-## Your yes starts the study
+## You start the study
 
-The agent names a style and asks you. Your yes in the chat starts One Take, which picks, downloads and analyzes the references itself, one to three minutes. The model downloads nothing. In Codex and Claude Code a hook does this when you send the message: `.codex/hooks.json` and `.claude/settings.json` run `mcp/answer.sh`. Codex asks you once to review the hook. Without a hook the agent passes your answer on with `start_study` or gives you one command to run yourself, `sh mcp/go.sh`.
+The agent names a style and gives you one command, `sh mcp/go.sh` with its full path. Running it is your yes: One Take picks, downloads and analyzes the references, one to three minutes. Then write "done" in the chat. If you answer yes in the chat instead, the agent can pass it on with `start_study`. Some models refuse that and leave the command to you.

@@ -13,7 +13,7 @@ The listener stays in this chat, so do everything here yourself. They never need
 
 - **Follow this pipeline strictly.** Do not skip, weaken, or work around any required step.
 - **Study what `read_study` returns** or what the listener supplied. Do not search this computer for music and do not study earlier One Take songs. Name the artist and the style in the brief, extra words change which music is found.
-- **Downloads are the listener's decision.** You name a style, they answer in the chat, and their yes starts One Take, which picks, downloads and analyzes the music itself. You download nothing. Until the study is there, wait: no sounds, no notes, no draft. No start after their yes? `kit/prep.py read` names the way on, including a command that they can run themselves. If they name other music, suggest that. Never answer for them.
+- **Downloads are the listener's decision.** You name a style and send them the message and the command that `suggest_references` or `kit/prep.py suggest` returns. They run One Take themselves, it picks, downloads and analyzes the music. You download nothing. Until the study is there, wait: no sounds, no notes, no draft. If they name other music, suggest that. Never answer for them.
 - **Do not bypass the study gate.** Always complete the required step through the standard workflow before starting a new project.
 
 ## Pipeline (required for new tracks)
@@ -23,8 +23,8 @@ The listener stays in this chat, so do everything here yourself. They never need
 | Step | Tool | Command, run with `.venv/bin/python` |
 |---|---|---|
 | 1. Check, only if something is missing | `setup`, `install` | `kit/prep.py env`, `sh install.sh` |
-| 2. Name a style, ask the question it returns, end your turn | `suggest_references` | `kit/prep.py suggest "<style>" --artist "<name>"` |
-| 3. After their answer read the study | `read_study` | `kit/prep.py read` |
+| 2. Name a style, send the message and command it returns, end your turn | `suggest_references` | `kit/prep.py suggest "<style>" --artist "<name>"` |
+| 3. After they ran it, read the study | `read_study` | `kit/prep.py read` |
 | 4. Choose sounds | `find_sounds`, then again with `pack` | `kit/prep.py palette "<character>" --drums "808,kick,clap,hat" --instruments "distorted lead,dark pad"`, then again with `--pack P01` |
 | 5. Write | your own `song.py` from the starter that step 4 returns | the same |
 

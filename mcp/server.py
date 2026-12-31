@@ -24,7 +24,7 @@ VERSIONS = ('2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05')
 INSTRUCTIONS = """One Take makes original music on this computer. You are the composer, these tools prepare the material.
 
 For every new track, in this order:
-1. suggest_references: name the style. Ask the listener the question it returns and end your turn. Their yes starts One Take, which picks, downloads and analyzes the music itself. You download nothing.
+1. suggest_references: name the style. Send the listener the message and the command it returns, then end your turn. They run One Take themselves, it picks, downloads and analyzes the music. You download nothing.
 2. read_study: the result in one answer: tempo, key, form, notes of each part, drum strokes, timbre, balance, pictures, audio and paths to the separated stems and MIDI. Nothing else to open. The recordings serve only as study: write your own notes and never sample them. Do not study files found on this computer or earlier songs unless the listener gave them to you.
 3. find_sounds: name the drums and instruments you heard. Then choose a drum pack. Returns a ready starter script.
 4. Save the starter as song.py in the project folder. Write your own notes, arrangement and mix in it with Session, then run it with the Python path it names. guide() lists the calls.
@@ -33,7 +33,7 @@ A request for a track or a beat means the full length of the references, usually
 
 Sounds come from find_sounds and s.box (drum samples, Surge XT synths, sampled instruments). Do not write oscillators, noise drums, a mixer or a WAV writer of your own: a NumPy or SciPy track skips the sound library, the mix check and later edits.
 No need to open the source code of this project. If a tool fails, say what failed instead of working around it.
-The references are the base of the song. Until the study has arrived, choose no sounds and write nothing. Never answer for the listener. start_study is only for apps where their yes did not start it, read_study tells you when.
+The references are the base of the song. Until the study has arrived, choose no sounds and write nothing. Never answer for the listener. start_study is only for a listener who said yes in the chat instead of running the command.
 If a tool says that One Take is not installed, call install.
 To change an existing song: s = Session.open() in its folder, change only what was asked."""
 
@@ -53,17 +53,17 @@ TOOLS = [
     tool('setup', 'Check what is installed. Only needed when another tool says that One Take is not installed.', {}, readOnlyHint=True),
     tool('install', 'Install what is missing into this folder, about 700 MB and several minutes. Needed once. Tell the listener '
          'first.', {}),
-    tool('suggest_references', 'Step 1. Name the style of music worth studying for this song. Downloads nothing. Returns the question for the listener, '
-         'their yes starts One Take, which picks, downloads and analyzes the references itself.',
+    tool('suggest_references', 'Step 1. Name the style of music worth studying for this song. Downloads nothing. Returns a message and a command for the listener, '
+         'who runs One Take themselves. It picks, downloads and analyzes the references.',
          {'project': PROJECT, 'brief': {'type': 'string', 'description': 'Style in search words, such as "Ken Carson rage". '
                                         'Nothing else: every extra word changes which music is found.'},
           'artist': {'type': 'string', 'description': 'The artist named by the listener, if any.'},
           'replace': {'type': 'array', 'items': {'type': 'integer'}, 'description': 'Only after a study: numbers of references that do not '
                       'suit the brief, such as [2].'}},
          ('project', 'brief')),
-    tool('read_study', 'Step 2, after the listener said yes. Returns the whole study at once: notes and drum strokes as text, timbre, balance, '
+    tool('read_study', 'Step 2, after the listener ran the command. Returns the whole study at once: notes and drum strokes as text, timbre, balance, '
          'form, pictures, audio, stems and MIDI.', {'project': PROJECT}, ('project',), readOnlyHint=True),
-    tool('start_study', 'Only when read_study says that nothing has started: pass on the yes of the listener. One Take then downloads and '
+    tool('start_study', 'Only when the listener said yes in the chat instead of running the command. One Take then downloads and '
          'analyzes the references, one to three minutes, and returns the study.',
          {'project': PROJECT, 'said': {'type': 'string', 'description': 'What they wrote in this chat, quoted'}}, ('project', 'said'), openWorldHint=True),
     tool('find_sounds', 'Step 3. Find drum packs and playable synths and instruments. Call again with pack to import the '

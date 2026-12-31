@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import pty
 import shutil
 import subprocess
 import sys
@@ -56,7 +57,7 @@ class ServerTests(unittest.TestCase):
         python.chmod(0o755)
         (self.repo/'kit'/'prep.py').write_text(body)
 
-    def test_only_the_yes_of_the_listener_starts_a_study(self):
+    def test_only_the_listener_starts_a_study(self):
         shutil.copy(ROOT/'kit'/'proposal.py', self.repo/'kit')
         self.fake("""import sys, os, proposal
 from pathlib import Path
@@ -70,35 +71,21 @@ else:
         (here/'.study'/'study.txt').write_text(row['code']+chr(10)+'STUDY '+row['said'])
     print(proposal.finished(here) or sys.exit(proposal.waiting()))
 """)
-        python = self.repo/'.venv'/'bin'/'python'
-        chat = self.temp/'chat.jsonl'
         c = self.client()
-
-        def say(prompt, transcript=chat, **more):
-            return subprocess.run(['sh', str(self.repo/'mcp'/'answer.sh')], text=True, capture_output=True,
-                                  input=json.dumps(dict(prompt=prompt, transcript_path=str(transcript), **more))).stdout
-
         read = lambda: c.call('read_study', project=str(self.song))
-        self.assertTrue(python.exists())
+
+        def go(terminal):
+            """Run the command from the message, as a person in a terminal or as an agent without one."""
+            ours, theirs = pty.openpty() if terminal else (None, subprocess.DEVNULL)
+            return subprocess.run(['sh', str(self.repo/'mcp'/'go.sh')], stdin=theirs, capture_output=True, text=True)
+
         self.assertTrue(read()['isError'])
         asked = c.call('suggest_references', project=str(self.song), brief='Ken Carson rage')['content'][0]['text']
-        self.assertIn('Reply yes', asked)
-        chat.write_text(asked)
-        other = self.temp/'other.jsonl'
-        other.write_text('another chat')
-        ended = dict(hook_event_name='Stop', last_assistant_message='Пришли файлы')
-        self.assertIn('Ken Carson rage', json.loads(say('', **ended))['systemMessage'])
-        self.assertEqual(say('', **ended), '')                                   # Shown once
-        for prompt, where in (('нет, не надо', chat), ('да не качай', chat), ('а что это?', chat), ('no', chat), ('да', other)):
-            self.assertEqual(say(prompt, where), '', prompt)
-        self.assertIn('Nothing has started', read()['content'][0]['text'])
-        self.assertIn('mcp/go.sh', read()['content'][0]['text'])
-        go = lambda **k: subprocess.run(['sh', str(self.repo/'mcp'/'go.sh')],  stderr=subprocess.PIPE, text=True, **k)
-        self.assertIn('for the listener', go(stdin=subprocess.DEVNULL).stderr)   # An agent has no terminal
-        self.assertTrue(read()['isError'])
-        self.assertIn('read_study', say('Да, давай!'))
-        self.assertIn('STUDY Да, давай!', read()['content'][0]['text'])
-        self.assertEqual(say('да'), '')                                          # One yes, one study
+        self.assertIn(str(self.repo/'mcp'/'go.sh'), asked)
+        self.assertIn('for the listener', go(False).stderr)
+        self.assertIn('not ready', read()['content'][0]['text'])
+        self.assertIn('Done', go(True).stdout)
+        self.assertIn('STUDY ran the command', read()['content'][0]['text'])
         c.call('suggest_references', project=str(self.song), brief='house', replace=[2])
         self.assertTrue(read()['isError'])                                       # A new proposal needs a new answer
         self.assertIn('STUDY ok', c.call('start_study', project=str(self.song), said='ok')['content'][0]['text'])
