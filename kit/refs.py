@@ -327,6 +327,17 @@ def _artist(text):
     return m[0].strip() if m and len(m[0].split()) > 1 else ''
 
 
+_BEATLESS = re.compile(r'\b(?:solo|piano|classical|neoclassical|orchestra\w*|strings|choir|choral|ambient|drones?|acoustic guitar|'
+                       r'no drums|drumless|without drums|score)\b', re.I)
+_BEATS = re.compile(r'\b(?:beats?|type|trap|rage|drill|hip[ -]?hop|rap|lo-?fi|house|techno|phonk|garage|amapiano|jungle|bass|dnb|'
+                    r'funk|rock|metal|pop|trio|quartet|band)\b', re.I)
+
+
+def beatless(brief):
+    """Music that usually has no drums. A type beat teaches nothing there."""
+    return bool(_BEATLESS.search(brief)) and not _BEATS.search(re.sub(r'\b(?:no|without) drums\b', '', brief, flags=re.I))
+
+
 _TRAITS = ('no drums', 'drumless', 'piano', 'guitar', 'strings', 'orchestral', 'choir', 'acoustic', 'remix', 'extended',
            'slowed', 'sped up', 'dark', 'sad', 'hard', 'melodic', 'ambient', 'vocal', 'instrumental')
 
@@ -348,9 +359,11 @@ def about(row, artist=''):
 
 def pool(box, brief, *, limit=20, lesson_query=None, artist=None):
     """Search recordings and lessons, store private pool.json, and return a blind candidate list."""
-    text = ' '.join(str(brief).split())
+    # Search engines answer long descriptions with whatever matches the last adjectives.
+    text = ' '.join(str(brief).replace(',', ' ').split()[:6])
     if not text:
         raise ValueError('Provide a brief for pool')
+    calm = beatless(text)
     limit = max(1, min(int(limit), 20))
     box.begin()
 
@@ -362,6 +375,8 @@ def pool(box, brief, *, limit=20, lesson_query=None, artist=None):
         if not _downloadable_candidate(row) or not _length_ok(row):
             return False
         t = (row.get('title') or '').lower()
+        if calm and re.search(r'\b(?:beats?|remix|cover|karaoke)\b', t):
+            return False
         return not _ABOUT.search(t) and not re.search(r'\b(?:reaction|interview|acapella|concert|live)\b', t)
 
     def _is_les(row):
@@ -384,7 +399,7 @@ def pool(box, brief, *, limit=20, lesson_query=None, artist=None):
             if not any('unavailable' in w or 'Could not read' in w for w in own.get('warnings', ())):
                 break
     if not beat:
-        for words in (f'{text} type beat', f'{text} instrumental'):
+        for words in ([f'{text} {w}' for w in ('official audio', 'instrumental', 'single official audio', 'short instrumental piece')] if calm else (f'{text} type beat', f'{text} instrumental')):
             if len(groups[1]) >= 5:
                 break
             groups[1] = groups[1]+[r for r in box.find(words[:240], lesson=False, limit=limit)['candidates'] if _is_rec(r)]

@@ -110,7 +110,8 @@ def _format_study(packet, manifest, row=None):
         +_next('references "<style>" --replace 2', 'references with replace=[2]')+'.',
         'Next, name the sounds this style needs: '
         +_next('palette "<character>" --drums "808,kick,clap,hat" --instruments "distorted lead,dark pad,sub bass"',
-               'find_sounds with character, drums and two to five instruments'),
+               'find_sounds with character, drums and two to five instruments')
+        +_next('. For music without drums: --drums none, then no pack is needed', '. For music without drums pass drums=[], then no pack is needed').replace('.venv/bin/python kit/prep.py ', ''),
     ])
 
 

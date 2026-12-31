@@ -24,7 +24,7 @@ The listener stays in this chat, so do everything here yourself. They never need
 |---|---|---|
 | 1. Check, only if something is missing | `setup`, `install` | `kit/prep.py env`, `sh install.sh` |
 | 2. Study references. Repeat the same call while it says `Still working` | `references` | `kit/prep.py references "<style>" --artist "<name>" --said "<their words>"` |
-| 3. Choose sounds | `find_sounds`, then again with `pack` | `kit/prep.py palette "<character>" --drums "808,kick,clap,hat" --instruments "distorted lead,dark pad"`, then again with `--pack P01` |
+| 3. Choose sounds | `find_sounds`, then again with `pack` | `kit/prep.py palette "<character>" --drums "808,kick,clap,hat" --instruments "distorted lead,dark pad"`, then again with `--pack P01`. Music without drums: `--drums none`, no pack |
 | 4. Write | your own `song.py` from the starter that step 3 returns | the same |
 
 - The study arrives whole in one answer: form, notes and drum strokes, timbre, balance, pictures, audio, stems and MIDI, numbered by reference (`melody-1.wav`, `bass-2.wav`). Read all of it before writing. The code behind these tools needs no reading.

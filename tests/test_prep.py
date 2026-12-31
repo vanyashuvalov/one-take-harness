@@ -83,6 +83,13 @@ class PrepTests(ProjectCase):
             self.assertEqual(pool.call_count, 2)                                  # The same request does not search again
             self.assertEqual([c[1]['recordings'] for c in choose.call_args_list], [['R01', 'R02'], ['R01', 'R02'], ['R03', 'R04']])
 
+    def test_solo_music_is_not_searched_as_a_type_beat(self):
+        from refs import beatless
+        for brief in ('sad solo piano', 'dark ambient', 'orchestral score', 'piano no drums'):
+            self.assertTrue(beatless(brief), brief)
+        for brief in ('Ken Carson rage', 'piano house', 'ambient techno', 'jazz piano trio', 'sad piano type beat'):
+            self.assertFalse(beatless(brief), brief)
+
     def test_a_request_for_music_is_no_permission(self):
         from proposal import permits
         for said in ('Напиши рейдж-бит, полный трек', 'Write a rage beat', "Please don't download anything", 'не скачивай ничего', 'Референсы скачивать не разрешаю'):
