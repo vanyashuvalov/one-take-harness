@@ -368,7 +368,7 @@ class Trials(Case):
                 (folder/name).write_bytes(b'x')
             os.utime(folder, (1000+i,)*2)
         _tidy(Path('.takes'))
-        self.assertEqual(sorted(p.parent.name for p in Path('.takes').glob('*/*.wav')), ['scope-3', 'scope-4'])
+        self.assertEqual(sorted(p.parent.name for p in Path('.takes').glob('*/*.wav')), ['scope-4'])
         self.assertEqual(len([*Path('.takes').glob('*/scope.json')]), 5)
 
     def test_a_runaway_effect_is_named_and_render_covers_the_song(self):

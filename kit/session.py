@@ -1016,7 +1016,12 @@ class Session(Project, Structure, PatternEditor, Rack):
         _,end = self._span(0,bars)
         # One call finishes the song: measure what has not been measured and hand the numbers over.
         checked = bars >= self.bars and any(m['fix'].startswith('s.scope(') for m in self.status()['missing'])
-        checked = self.scope()['summary'] if checked else None
+        if checked:
+            full = self.scope()
+            checked = full['summary']
+            # The report of an export names no stems, and they take up to a gigabyte.
+            for wav in Path(full['folder']).glob('*.wav'):
+                wav.unlink(missing_ok=True)
         score = self.score()
         issues = score.check(mono=mono)
         audio = _audio(self.render(end+tail_beats,final=True))
@@ -1030,7 +1035,7 @@ class Session(Project, Structure, PatternEditor, Rack):
         return self._delivered(report, bars)
 
 
-def _tidy(root, keep=2):  # The report being written and the one before it
+def _tidy(root, keep=1):  # The report being written
     """Scope stems take hundreds of megabytes. Older reports keep their numbers and plots only."""
     old = sorted(root.glob('scope-*'), key=lambda p: p.stat().st_mtime, reverse=True)[keep:]
     for folder in old:
