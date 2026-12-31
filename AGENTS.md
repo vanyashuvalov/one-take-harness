@@ -7,14 +7,13 @@ Write original music using the local tools in this folder with `.venv/bin/python
 The listener stays in this chat, so do everything here yourself. They never need a terminal, a restart or another folder.
 
 1. Say that the installation takes about 700 MB and several minutes, then run `sh install.sh` in this folder.
-2. While it runs, ask the question that `kit/prep.py allow` prints about downloads for study. Keep their answer with `kit/prep.py allow --said "their words"`.
-3. Have a brief already? Go on with the pipeline. Otherwise ask what to write. The MCP tools usually appear only in later chats, the commands in the table work now.
+2. Have a brief already? Go on with the pipeline. Otherwise ask what to write. The MCP tools usually appear only in later chats, the commands in the table work now.
 
 ## Hard rules
 
 - **Follow this pipeline strictly.** Do not skip, weaken, or work around any required step.
-- **Study what `study_references` returns** or what the listener supplied. Do not search this computer for music and do not study earlier One Take songs. Name the artist and the style in the brief, extra words change which music is found.
-- **Downloads are the listener's decision.** One Take downloads the references itself, once they have allowed it in the chat. If a tool says that the permission is missing, ask the question it gives you, in their language, and wait: no sounds, no notes, no draft. Keep their answer in their own words with `allow_downloads` or `kit/prep.py allow --said "..."`. Never answer for them.
+- **Study what `read_study` returns** or what the listener supplied. Do not search this computer for music and do not study earlier One Take songs. Name the artist and the style in the brief, extra words change which music is found.
+- **Downloads are the listener's decision.** You name a style, they answer in the chat, and their yes starts One Take, which picks, downloads and analyzes the music itself. You download nothing. Until the study is there, wait: no sounds, no notes, no draft. No start after their yes? `kit/prep.py read` names the way on, including a command that they can run themselves. If they name other music, suggest that. Never answer for them.
 - **Do not bypass the study gate.** Always complete the required step through the standard workflow before starting a new project.
 
 ## Pipeline (required for new tracks)
@@ -24,12 +23,13 @@ The listener stays in this chat, so do everything here yourself. They never need
 | Step | Tool | Command, run with `.venv/bin/python` |
 |---|---|---|
 | 1. Check, only if something is missing | `setup`, `install` | `kit/prep.py env`, `sh install.sh` |
-| 2. Study references | `study_references` | `kit/prep.py auto "<style>" --artist "<name>"`, takes one to three minutes |
-| 3. Choose sounds | `find_sounds`, then again with `pack` | `kit/prep.py palette "<character>" --drums "808,kick,clap,hat" --instruments "distorted lead,dark pad"`, then again with `--pack P01` |
-| 4. Write | your own `song.py` from the starter that step 3 returns | the same |
+| 2. Name a style, ask the question it returns, end your turn | `suggest_references` | `kit/prep.py suggest "<style>" --artist "<name>"` |
+| 3. After their answer read the study | `read_study` | `kit/prep.py read` |
+| 4. Choose sounds | `find_sounds`, then again with `pack` | `kit/prep.py palette "<character>" --drums "808,kick,clap,hat" --instruments "distorted lead,dark pad"`, then again with `--pack P01` |
+| 5. Write | your own `song.py` from the starter that step 4 returns | the same |
 
 - The study arrives whole in one answer: form, notes and drum strokes, timbre, balance, pictures, audio, stems and MIDI, numbered by reference (`melody-1.wav`, `bass-2.wav`). Read all of it before writing. The code behind these tools needs no reading.
-- **Sounds come from step 3 and `s.box`.** Never write your own oscillators, noise drums, mixer or WAV writer. A NumPy or SciPy track is not a One Take track.
+- **Sounds come from step 4 and `s.box`.** Never write your own oscillators, noise drums, mixer or WAV writer. A NumPy or SciPy track is not a One Take track.
 - Write in `Session` with [COMPOSE.md](mcp/COMPOSE.md) at hand (tool `guide`). For a full track read [TASTE.md](kit/TASTE.md) and the stages after research in [WORKFLOW.md](kit/WORKFLOW.md).
 - Export with `s.export("take.mp3", tail_beats=4)`. Read the table and the pictures it returns, run the calls listed in `missing`, fix clipping and mud, export again. End the first script with `s.save()`.
 - If you cannot reach the internet or run commands, do not bypass the study. Give the listener one command for the song folder and wait: `<harness>/.venv/bin/python <harness>/kit/prep.py auto "<brief>"`

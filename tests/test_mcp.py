@@ -46,7 +46,6 @@ class ServerTests(unittest.TestCase):
         self.song = self.temp/'song'
 
     def client(self, **k):
-        k.setdefault('ONE_TAKE_CONSENT', str(self.temp/'consent.json'))      # Never the listener's own file
         c = Client(self.repo, **k)
         self.addCleanup(c.close)
         return c
@@ -57,29 +56,49 @@ class ServerTests(unittest.TestCase):
         python.chmod(0o755)
         (self.repo/'kit'/'prep.py').write_text(body)
 
-    def test_the_listener_answers_in_the_chat(self):
-        shutil.copy(ROOT/'kit'/'consent.py', self.repo/'kit')
-        self.fake("""import sys, consent
-if sys.argv[1] == 'allow':
-    print(consent.record(sys.argv[3], '--no' not in sys.argv))
-elif not consent.given():
-    sys.exit(consent.needed())
+    def test_only_the_yes_of_the_listener_starts_a_study(self):
+        shutil.copy(ROOT/'kit'/'proposal.py', self.repo/'kit')
+        self.fake("""import sys, os, proposal
+from pathlib import Path
+here, what = Path.cwd(), sys.argv[1]
+if what == 'suggest':
+    print(proposal.suggest(here, sys.argv[2], replace=sys.argv[-1] if '--replace' in sys.argv else ''))
 else:
-    print('STUDY READY', sys.argv[1:])
+    if '--said' in sys.argv: proposal.approve(here, sys.argv[-1])
+    row = proposal.current(here)
+    if what == 'start' and row and row['said']:
+        (here/'.study'/'study.txt').write_text(row['code']+chr(10)+'STUDY '+row['said'])
+    print(proposal.finished(here) or sys.exit(proposal.waiting()))
 """)
+        python = self.repo/'.venv'/'bin'/'python'
+        chat = self.temp/'chat.jsonl'
         c = self.client()
-        study = lambda **k: c.call('study_references', project=str(self.song), brief='rage', artist='Someone', **k)
-        r = study()
-        self.assertTrue(r['isError'])
-        self.assertIn('May One Take do this', r['content'][0]['text'])
-        self.assertIn('allow_downloads', r['content'][0]['text'])
-        self.assertTrue(c.call('allow_downloads', said=' ')['isError'])          # An answer without words is no answer
-        self.assertTrue(study()['isError'])
-        self.assertFalse(c.call('allow_downloads', said='да, качай')['isError'])
-        self.assertEqual(json.loads((self.temp/'consent.json').read_text())['said'], 'да, качай')
-        self.assertIn("['auto', 'rage', '--artist', 'Someone', '--replace', '2']", study(replace=[2])['content'][0]['text'])
-        c.call('allow_downloads', said='больше не надо', allowed=False)
-        self.assertTrue(study()['isError'])
+
+        def say(prompt, transcript=chat):
+            return subprocess.run(['sh', str(self.repo/'mcp'/'answer.sh')], text=True, capture_output=True,
+                                  input=json.dumps(dict(prompt=prompt, transcript_path=str(transcript)))).stdout
+
+        read = lambda: c.call('read_study', project=str(self.song))
+        self.assertTrue(python.exists())
+        self.assertTrue(read()['isError'])
+        asked = c.call('suggest_references', project=str(self.song), brief='Ken Carson rage')['content'][0]['text']
+        self.assertIn('Reply yes', asked)
+        chat.write_text(asked)
+        other = self.temp/'other.jsonl'
+        other.write_text('another chat')
+        for prompt, where in (('нет, не надо', chat), ('да не качай', chat), ('а что это?', chat), ('no', chat), ('да', other)):
+            self.assertEqual(say(prompt, where), '', prompt)
+        self.assertIn('Nothing has started', read()['content'][0]['text'])
+        self.assertIn('mcp/go.sh', read()['content'][0]['text'])
+        go = lambda **k: subprocess.run(['sh', str(self.repo/'mcp'/'go.sh')],  stderr=subprocess.PIPE, text=True, **k)
+        self.assertIn('for the listener', go(stdin=subprocess.DEVNULL).stderr)   # An agent has no terminal
+        self.assertTrue(read()['isError'])
+        self.assertIn('read_study', say('Да, давай!'))
+        self.assertIn('STUDY Да, давай!', read()['content'][0]['text'])
+        self.assertEqual(say('да'), '')                                          # One yes, one study
+        c.call('suggest_references', project=str(self.song), brief='house', replace=[2])
+        self.assertTrue(read()['isError'])                                       # A new proposal needs a new answer
+        self.assertIn('STUDY ok', c.call('start_study', project=str(self.song), said='ok')['content'][0]['text'])
 
     def test_no_sounds_before_the_study(self):
         self.fake('print("PALETTE")')
@@ -96,7 +115,7 @@ else:
         r = c.hello['result']
         self.assertEqual(r['protocolVersion'], '2025-06-18')
         tools = {t['name']: t for t in c.ask('tools/list')['result']['tools']}
-        self.assertEqual(set(tools), {'setup', 'install', 'allow_downloads', 'study_references', 'find_sounds', 'guide'})
+        self.assertEqual(set(tools), {'setup', 'install', 'suggest_references', 'read_study', 'start_study', 'find_sounds', 'guide'})
         for name in set(tools)-{'setup'}:
             self.assertIn(name, r['instructions'])
         self.assertIn('s.export', c.call('guide')['content'][0]['text'])
@@ -104,7 +123,7 @@ else:
 
     def test_starts_before_the_installation(self):
         c = self.client()
-        r = c.call('study_references', project=str(self.song), brief='house')
+        r = c.call('suggest_references', project=str(self.song), brief='house')
         self.assertTrue(r['isError'])
         self.assertIn('call install', r['content'][0]['text'])
         self.assertIn('not installed', c.call('setup')['content'][0]['text'])
@@ -113,23 +132,23 @@ else:
         self.fake('print("ok")')
         c = self.client()
         for folder in ('song', '', '/', str(Path.home())):
-            self.assertTrue(c.call('study_references', project=folder, brief='x')['isError'], folder)
+            self.assertTrue(c.call('suggest_references', project=folder, brief='x')['isError'], folder)
 
     def test_long_work_continues_between_calls(self):
         self.fake('import time, sys\ntime.sleep(1.5)\nopen("runs","a").write("1")\nprint("result", *sys.argv[1:])')
         c = self.client(ONE_TAKE_WAIT='0.3')
-        first = c.call('study_references', project=str(self.song), brief='slow; $(house)')
+        first = c.call('suggest_references', project=str(self.song), brief='slow; $(house)')
         self.assertIn('Still working', first['content'][0]['text'])
         c.close()
         text = Client(self.repo, ONE_TAKE_WAIT='10')
         self.addCleanup(text.close)
-        r = text.call('study_references', project=str(self.song), brief='slow; $(house)')
-        self.assertIn('auto slow; $(house)', r['content'][0]['text'])
+        r = text.call('suggest_references', project=str(self.song), brief='slow; $(house)')
+        self.assertIn('suggest slow; $(house)', r['content'][0]['text'])
         self.assertEqual((self.song/'runs').read_text(), '1')
 
     def test_failure_keeps_the_reason(self):
         self.fake('raise ValueError("No recordings for this brief")')
-        r = self.client().call('study_references', project=str(self.song), brief='x')
+        r = self.client().call('suggest_references', project=str(self.song), brief='x')
         self.assertTrue(r['isError'])
         self.assertIn('No recordings for this brief', r['content'][0]['text'])
 
@@ -138,10 +157,10 @@ else:
         (self.song/'reference-1.png').write_bytes(b'png')
         (self.song/'melody-1.mp3').write_bytes(b'mp3')
         self.fake(f'print("## Reference 1\\nImage: {self.song}/reference-1.png\\nAudio: {self.song}/melody-1.mp3")')
-        r = self.client().call('study_references', project=str(self.song), brief='x')
+        r = self.client().call('suggest_references', project=str(self.song), brief='x')
         self.assertEqual([x['type'] for x in r['content']], ['text', 'text', 'image', 'text', 'audio'])
         self.assertEqual(r['content'][3]['text'], 'melody 1:')
-        old = self.client(version='2024-11-05').call('study_references', project=str(self.song), brief='x')
+        old = self.client(version='2024-11-05').call('suggest_references', project=str(self.song), brief='x')
         self.assertNotIn('audio', [x['type'] for x in old['content']])
 
     def test_client_settings_point_at_the_launcher(self):

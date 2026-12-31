@@ -1,4 +1,4 @@
-"""Unified preparation and study shell: env -> auto (search, choice, download, study) -> palette."""
+"""Unified preparation and study shell: env -> suggest, the listener's yes, read -> palette."""
 import argparse
 import importlib.util
 import json
@@ -14,7 +14,7 @@ KIT = Path(__file__).resolve().parent
 if str(KIT) not in sys.path:
     sys.path.insert(0, str(KIT))
 
-import consent
+import proposal
 import refs
 from soundbox import SoundBox
 
@@ -91,12 +91,11 @@ def _format_scan(pool_data):
     return '\n'.join(lines)
 
 
-def _format_study(packet, manifest):
+def _format_study(packet, manifest, row=None):
     """Everything about the references in one answer. Recordings go by number, never by title."""
-    allowed = consent.given()
     return '\n'.join([
         f"STUDY READY | {manifest['recordings_analyzed']} recordings, {manifest['lessons_analyzed']} lessons",
-        *([f"One Take found and downloaded them itself with the listener's permission of {allowed['date']}: \"{allowed['said']}\""] if allowed else []),
+        *([f"One Take found and downloaded them itself after the listener's answer on {row['date']}: \"{row['said']}\""] if row else []),
         '',
         packet['digest'],
         '',
@@ -105,7 +104,7 @@ def _format_study(packet, manifest):
         *(f'Audio: {p}' for p in packet['sounds']),
         '',
         'If a reference does not suit the brief, replace it by number: '
-        +_next('auto "<brief>" --replace 2', 'study_references with the same brief and replace=[2]')+'.',
+        +_next('suggest "<style>" --replace 2', 'suggest_references with replace=[2]')+'.',
         'Next, name the sounds this style needs: '
         +_next('palette "<character>" --drums "808,kick,clap,hat" --instruments "distorted lead,dark pad,sub bass"',
                'find_sounds with character, drums and two to five instruments'),
@@ -514,9 +513,13 @@ def main():
     study_p.add_argument('--start', type=float, default=0)
     study_p.add_argument('--json', action='store_true')
 
-    allow_p = sub.add_parser('allow', help="Keep the listener's answer about downloads for study")
-    allow_p.add_argument('--said', default='', help='Their own words')
-    allow_p.add_argument('--no', action='store_true', help='They declined or withdrew the permission')
+    sug_p = sub.add_parser('suggest', help='Name a style to study and get the question for the listener')
+    sug_p.add_argument('brief', help='Style in search words, such as "Ken Carson rage"')
+    sug_p.add_argument('--artist', default='', help='The artist named by the listener')
+    sug_p.add_argument('--replace', default='', help='Numbers of studied references to change, such as 2')
+    start_p = sub.add_parser('start', help='Find, choose, download and study references after the yes of the listener')
+    start_p.add_argument('--said', default='', help='Their own words')
+    sub.add_parser('read', help='Print the finished study')
 
     auto_p = sub.add_parser('auto', help='Find, choose, download and study references in one step')
     auto_p.add_argument('brief', help='Style or artist brief')
@@ -545,12 +548,28 @@ def main():
         print(json.dumps(status, indent=2) if a.json else format_env(status))
         return 0
 
-    if a.action == 'allow':
-        print(consent.record(a.said, not a.no))
+    here = Path.cwd()
+    if a.action == 'suggest':
+        print(proposal.suggest(here, a.brief, a.artist, a.replace))
         return 0
 
-    if a.action in ('auto', 'study') and not consent.given():
-        raise ValueError(consent.needed())
+    if a.action in ('start', 'read'):
+        if a.action == 'start' and a.said:
+            proposal.approve(here, a.said)
+        text = proposal.finished(here)
+        row = proposal.current(here)
+        if text is None and (a.action == 'read' or not (row and row['said'])):
+            raise ValueError(proposal.waiting())
+        if text is None:
+            a = p.parse_args(['auto', row['brief'], '--artist', row['artist'], '--replace', row['replace']])
+            text = _format_study(*_automatic(refs.ReferenceBox(), a), row)
+            (here/'.study'/'study.txt').write_text(row['code']+'\n'+text)
+        print(text)
+        return 0
+
+    # These two download at once, so they belong to a person in a terminal or follow a yes in the chat.
+    if a.action in ('auto', 'study') and not sys.stdin.isatty() and not (proposal.current(here) or {}).get('said'):
+        raise ValueError(proposal.waiting())
 
     if a.action == 'auto':
         packet, manifest = _automatic(refs.ReferenceBox(), a)

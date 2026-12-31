@@ -24,15 +24,16 @@ VERSIONS = ('2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05')
 INSTRUCTIONS = """One Take makes original music on this computer. You are the composer, these tools prepare the material.
 
 For every new track, in this order:
-1. study_references: give the style and the artist. One Take itself finds, chooses, downloads and analyzes recordings and a lesson, you only read the result. Everything comes back in this one answer: tempo, key, form, notes of each part, drum strokes, timbre, balance, pictures, audio and paths to the separated stems and MIDI. Nothing else to open. The recordings serve only as study: write your own notes and never sample them. Do not study files found on this computer or earlier songs unless the listener gave them to you.
-2. find_sounds: name the drums and instruments you heard. Then choose a drum pack. Returns a ready starter script.
-3. Save the starter as song.py in the project folder. Write your own notes, arrangement and mix in it with Session, then run it with the Python path it names. guide() lists the calls.
-4. Read the table that s.export returns, fix what it reports and export again.
+1. suggest_references: name the style. Ask the listener the question it returns and end your turn. Their yes starts One Take, which picks, downloads and analyzes the music itself. You download nothing.
+2. read_study: the result in one answer: tempo, key, form, notes of each part, drum strokes, timbre, balance, pictures, audio and paths to the separated stems and MIDI. Nothing else to open. The recordings serve only as study: write your own notes and never sample them. Do not study files found on this computer or earlier songs unless the listener gave them to you.
+3. find_sounds: name the drums and instruments you heard. Then choose a drum pack. Returns a ready starter script.
+4. Save the starter as song.py in the project folder. Write your own notes, arrangement and mix in it with Session, then run it with the Python path it names. guide() lists the calls.
+5. Read the table that s.export returns, fix what it reports and export again.
 A request for a track or a beat means the full length of the references, usually 60 to 100 bars, with sections that differ.
 
 Sounds come from find_sounds and s.box (drum samples, Surge XT synths, sampled instruments). Do not write oscillators, noise drums, a mixer or a WAV writer of your own: a NumPy or SciPy track skips the sound library, the mix check and later edits.
 No need to open the source code of this project. If a tool fails, say what failed instead of working around it.
-The references are the base of the song. Until the study has arrived, choose no sounds and write nothing. One Take downloads only with the listener's permission: if a tool says that it is missing, ask them in the chat, wait, and pass on their answer with allow_downloads. Never answer for them.
+The references are the base of the song. Until the study has arrived, choose no sounds and write nothing. Never answer for the listener. start_study is only for apps where their yes did not start it, read_study tells you when.
 If a tool says that One Take is not installed, call install.
 To change an existing song: s = Session.open() in its folder, change only what was asked."""
 
@@ -52,20 +53,20 @@ TOOLS = [
     tool('setup', 'Check what is installed. Only needed when another tool says that One Take is not installed.', {}, readOnlyHint=True),
     tool('install', 'Install what is missing into this folder, about 700 MB and several minutes. Needed once. Tell the listener '
          'first.', {}),
-    tool('allow_downloads', 'Keep the answer of the listener to the question whether One Take may download recordings and lessons for study. '
-         'Only after they answered in this chat. Asked once for all songs.',
-         {'said': {'type': 'string', 'description': 'Their own words, quoted'},
-          'allowed': {'type': 'boolean', 'description': 'false if they declined or withdrew it', 'default': True}}, ('said',)),
-    tool('study_references', 'Step 1. One Take finds recordings and a lesson for the style, downloads them with the listener\'s permission and '
-         'analyzes them on this computer. Returns the whole study at once: notes and drum strokes as text, timbre, balance, form, '
-         'pictures, audio, stems and MIDI. Takes one to three minutes.',
+    tool('suggest_references', 'Step 1. Name the style of music worth studying for this song. Downloads nothing. Returns the question for the listener, '
+         'their yes starts One Take, which picks, downloads and analyzes the references itself.',
          {'project': PROJECT, 'brief': {'type': 'string', 'description': 'Style in search words, such as "Ken Carson rage". '
                                         'Nothing else: every extra word changes which music is found.'},
-          'artist': {'type': 'string', 'description': 'The artist named by the listener, if any. Adds their own recordings.'},
+          'artist': {'type': 'string', 'description': 'The artist named by the listener, if any.'},
           'replace': {'type': 'array', 'items': {'type': 'integer'}, 'description': 'Only after a study: numbers of references that do not '
-                      'suit the brief, such as [2]. One Take takes others instead.'}},
-         ('project', 'brief'), openWorldHint=True),
-    tool('find_sounds', 'Step 2. Find drum packs and playable synths and instruments. Call again with pack to import the '
+                      'suit the brief, such as [2].'}},
+         ('project', 'brief')),
+    tool('read_study', 'Step 2, after the listener said yes. Returns the whole study at once: notes and drum strokes as text, timbre, balance, '
+         'form, pictures, audio, stems and MIDI.', {'project': PROJECT}, ('project',), readOnlyHint=True),
+    tool('start_study', 'Only when read_study says that nothing has started: pass on the yes of the listener. One Take then downloads and '
+         'analyzes the references, one to three minutes, and returns the study.',
+         {'project': PROJECT, 'said': {'type': 'string', 'description': 'What they wrote in this chat, quoted'}}, ('project', 'said'), openWorldHint=True),
+    tool('find_sounds', 'Step 3. Find drum packs and playable synths and instruments. Call again with pack to import the '
          'drums and get the starter script.',
          {'project': PROJECT, 'character': {'type': 'string', 'description': 'Style and tone of the drums, such as "distorted rage trap".'},
           'drums': text_list('Drums to pick from the pack. Default 808, kick, clap, hat. An empty list for music without drums.'),
@@ -167,7 +168,7 @@ def setup(start):
     base = running/hashlib.sha256(json.dumps(command).encode()).hexdigest()[:16]
     ready, gaps = (False, []) if base.with_suffix('.pid').is_file() else check()
     if ready and not gaps:
-        return True, 'One Take is ready. Start with study_references.'
+        return True, 'One Take is ready. Start with suggest_references.'
     if not start and not base.with_suffix('.pid').is_file():
         return True, (('One Take works, but without: ' if ready else 'One Take is not installed here. Missing: ')+', '.join(gaps)
                       + '. Tell the listener that it takes about 700 MB and several minutes, then call install.'
@@ -185,7 +186,7 @@ def setup(start):
     if not ok:
         return False, 'Installation failed.\n'+output[-1200:]
     ready, gaps = check()
-    return ready, 'One Take is ready. Start with study_references.' if ready else 'Still missing: '+', '.join(gaps)
+    return ready, 'One Take is ready. Start with suggest_references.' if ready else 'Still missing: '+', '.join(gaps)
 
 
 def folder(args):
@@ -206,21 +207,23 @@ def ids(value):
 
 
 def prepare(name, args):
-    project = ROOT if name == 'allow_downloads' else folder(args)
+    project = folder(args)
     if not PYTHON.exists():
         return False, 'One Take is not installed yet. Tell the listener that it takes about 700 MB and several minutes, then call install.'
     command = [str(PYTHON), str(ROOT/'kit'/'prep.py')]
-    if name == 'study_references':
-        command += ['auto', str(args['brief'])[:200]]
+    if name == 'suggest_references':
+        command += ['suggest', str(args['brief'])[:200]]
         if args.get('artist'):
             command += ['--artist', str(args['artist'])[:80]]
         if args.get('replace'):
             command += ['--replace', ids(args['replace'])]
-    elif name == 'allow_downloads':
-        command += ['allow', '--said', str(args['said'])[:300]]+(['--no'] if args.get('allowed') is False else [])
+    elif name == 'read_study':
+        command += ['read']
+    elif name == 'start_study':
+        command += ['start', '--said', str(args['said'])[:300]]
     else:
         if not any((project/f).is_file() for f in ('.study/reference_ready.json', 'song.json')):
-            return False, ('No study yet, and everything in the song rests on it. Finish study_references first.')
+            return False, ('No study yet, and everything in the song rests on it. Finish read_study first.')
         command += ['palette', str(args['character'])[:200], '--drums', 'none' if args.get('drums') == [] else ids(args.get('drums')) or '808,kick,clap,hat',
                     '--instruments', ids(args.get('instruments'))]
         if args.get('pack'):
@@ -250,7 +253,7 @@ def call(name, args):
         if topic not in GUIDES:
             raise ValueError('Topics: '+', '.join(GUIDES))
         ok, text = True, (ROOT/GUIDES[topic]).read_text()
-    elif name in ('allow_downloads', 'study_references', 'find_sounds'):
+    elif name in ('suggest_references', 'read_study', 'start_study', 'find_sounds'):
         ok, text = prepare(name, args)
     else:
         raise ValueError('Unknown tool: '+str(name))

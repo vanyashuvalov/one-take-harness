@@ -89,7 +89,7 @@ class PrepTests(ProjectCase):
         import shutil
         shutil.rmtree(self.root / '.study', ignore_errors=True)
         with patch.dict(os.environ, {'ONETAKE_SKIP_REF_GATE': '1'}):
-            with self.assertRaisesRegex(RuntimeError, 'prep.py auto'):
+            with self.assertRaisesRegex(RuntimeError, 'prep.py suggest'):
                 Session(148, key='F minor')
 
         # Forged manifest using drum one-shots and custom selection_mode
