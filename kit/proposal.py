@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import shlex
 import subprocess
@@ -27,6 +28,18 @@ def command():
     return f'sh {shlex.quote(str(ROOT/"mcp"/"go.sh"))}'
 
 
+_NO = r"(?:\b(?:не|без|нельзя|dont|not|no|never|without)\b)"
+_GIVEN = r'(?:скач|загруз|кача|разреш|download|permi|allow)'
+
+
+def permits(said, asked):
+    """A request for music is no permission. Before the question only words about the download count, after it any answer but a no."""
+    text = said.casefold().replace("'", '').replace('’', '')
+    if re.search(_NO+r'\W+(?:\w+\W+){0,2}'+_GIVEN, text) or re.match(r'\W*(?:нет|no|nope|stop|стоп)\b', text):
+        return False
+    return bool(asked or re.search(r'\b'+_GIVEN, text))
+
+
 def ask(project, brief, artist='', replace='', said=''):
     """Write the request down and return it. The permission of the listener covers the whole song, also replacements."""
     project = Path(project).resolve()
@@ -40,9 +53,11 @@ def ask(project, brief, artist='', replace='', said=''):
     new = dict(brief=brief, artist=str(artist or ''), replace=str(replace or ''))
     row = current(project) or {}
     if any(row.get(k) != v for k, v in new.items()):
-        row = dict(new, code=secrets.token_hex(4), project=str(project), said=row.get('said', ''), date=row.get('date', ''))
-    if said and not row['said']:
+        row = dict(new, code=secrets.token_hex(4), project=str(project), asked=row.get('asked', False), said=row.get('said', ''), date=row.get('date', ''))
+    if said and not row['said'] and permits(said, row.get('asked')):
         row.update(said=said, date=time.strftime('%Y-%m-%d'))
+    if not row['said']:
+        row['asked'] = True      # The caller prints the question now
     _save(project, row)
     return row
 

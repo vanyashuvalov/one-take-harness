@@ -59,7 +59,7 @@ TOOLS = [
          {'project': PROJECT, 'brief': {'type': 'string', 'description': 'Style in search words, such as "Ken Carson rage". '
                                         'Nothing else: every extra word changes which music is found.'},
           'artist': {'type': 'string', 'description': 'The artist named by the listener, if any.'},
-          'said': {'type': 'string', 'description': 'The words of the listener that permit the download, quoted from this chat. Leave out if they have not.'},
+          'said': {'type': 'string', 'description': 'The words of the listener that permit the download, quoted from this chat. A request for music is not a permission. Leave out if they have not.'},
           'replace': {'type': 'array', 'items': {'type': 'integer'}, 'description': 'Only after a study: numbers of references that do not '
                       'suit the brief, such as [2]. The permission still holds.'}},
          ('project', 'brief'), openWorldHint=True),

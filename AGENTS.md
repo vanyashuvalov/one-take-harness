@@ -13,12 +13,12 @@ The listener stays in this chat, so do everything here yourself. They never need
 
 - **Follow this pipeline strictly.** Do not skip, weaken, or work around any required step.
 - **Study what `references` returns** or what the listener supplied. Do not search this computer for music and do not study earlier One Take songs. Name the artist and the style in the brief, extra words change which music is found.
-- **Downloads are the listener's decision.** One Take finds references mostly on YouTube and downloads them to this computer. If the listener's message already permits it, pass their words in `said`. Otherwise ask the question that `references` returns and end your turn. One yes covers the song. Until the study is there, wait: no sounds, no notes, no draft. Never answer for them.
+- **Downloads are the listener's decision.** One Take finds references mostly on YouTube and downloads them to this computer. If the listener's message already permits the download, pass those words in `said`. A request for music is not a permission: call without `said`, ask the question that `references` returns and end your turn. One yes covers the song. Until the study is there, wait: no sounds, no notes, no draft. Never answer for them.
 - **Do not bypass the study gate.** Always complete the required step through the standard workflow before starting a new project.
 
 ## Pipeline (required for new tracks)
 
-`Session(...)` blocks new projects until a study exists. Use the MCP server `one-take` that comes with this folder. No MCP tools in your list? Run the command from the right column in the song folder, it does the same. It needs the internet, so in a sandbox ask for network access first. In Codex the server appears once the folder is trusted.
+`Session(...)` blocks new projects until a study exists. Use the MCP server `one-take` that comes with this folder. No MCP tools in your list? Run the command from the right column, it does the same. Commands start in the song folder, so write the full path of this folder before `.venv` and `kit`. It needs the internet, so in a sandbox ask for network access first. In Codex the server appears once the folder is trusted.
 
 | Step | Tool | Command, run with `.venv/bin/python` |
 |---|---|---|

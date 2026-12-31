@@ -85,6 +85,7 @@ else:
         self.assertIn(str(self.repo/'mcp'/'go.sh'), first)
         self.assertIn('for the listener', go(False).stderr)
         self.assertIn('Nothing has been downloaded', ask(brief='rage'))
+        self.assertIn('Nothing has been downloaded', ask(brief='rage', said='no, use my files'))
         self.assertIn('STUDY rage yes', ask(brief='rage', said='yes'))
         self.assertIn('STUDY rage yes', ask(brief='rage', said='yes, do it'))
         self.assertIn('STUDY rage yes', ask(brief='rage'))                       # A repeated call only reads
@@ -92,7 +93,7 @@ else:
         ask(brief='rage', replace=[2])                                           # The permission covers the song
         self.assertEqual((self.song/'runs').read_text(), '11')
         self.song = self.temp/'other'
-        self.assertIn('Nothing has been downloaded', ask(brief='house'))         # Another song asks again
+        self.assertIn('Nothing has been downloaded', ask(brief='house', said='Write a house track'))      # Another song asks again
         self.assertIn('Done', go(True).stdout)
         self.assertIn('ran the command', ask(brief='house'))
 

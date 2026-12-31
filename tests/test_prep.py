@@ -83,6 +83,15 @@ class PrepTests(ProjectCase):
             self.assertEqual(pool.call_count, 2)                                  # The same request does not search again
             self.assertEqual([c[1]['recordings'] for c in choose.call_args_list], [['R01', 'R02'], ['R01', 'R02'], ['R03', 'R04']])
 
+    def test_a_request_for_music_is_no_permission(self):
+        from proposal import permits
+        for said in ('Напиши рейдж-бит, полный трек', 'Write a rage beat', "Please don't download anything", 'не скачивай ничего', 'Референсы скачивать не разрешаю'):
+            self.assertFalse(permits(said, False), said)
+        for said in ('Референсы можешь скачать, разрешаю', 'Да, скачивай сам и больше не спрашивай', 'You may download references'):
+            self.assertTrue(permits(said, False), said)
+        self.assertTrue(permits('да, давай', True))
+        self.assertFalse(permits('Нет, лучше мои файлы', True))
+
     def test_starter_runs_as_printed(self):
         from support import hit
         for name in ('808', 'kick', 'hat'):

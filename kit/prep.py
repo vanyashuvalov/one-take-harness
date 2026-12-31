@@ -98,7 +98,7 @@ def _format_study(packet, manifest, row=None):
     """Everything about the references in one answer. Recordings go by number, never by title."""
     return '\n'.join([
         f"STUDY READY | {manifest['recordings_analyzed']} recordings, {manifest['lessons_analyzed']} lessons",
-        *([f"One Take found and downloaded them itself after the listener's answer on {row['date']}: \"{row['said']}\""] if row else []),
+        *([f"One Take found and downloaded them with the listener's permission of {row['date']}: \"{row['said']}\""] if row else []),
         '',
         packet['digest'],
         '',
