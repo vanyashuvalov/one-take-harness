@@ -253,7 +253,14 @@ def _studied(root):
         return None
 
 
-def starter(root, picked, found, hints=()):
+def _bass_top(box, found):
+    """An audible bass to double a chosen sub with."""
+    if any(re.search(r'\bsub\b', n, re.I) and r and r[0][0] for n, r in found.items()):
+        return next((i for i, t in instruments_for(box, ['warm bass'])['warm bass'] if i and 'bass / bass' in t.lower()), None)
+    return None
+
+
+def starter(root, picked, found, hints=(), top=None):
     """A script that already uses Session and the chosen sounds. The agent writes the music in it."""
     from session import has_valid_study
     lines = ['Starter. Save it as song.py in the project folder, write your music in it and run it with '
@@ -301,7 +308,15 @@ def starter(root, picked, found, hints=()):
         lines.append(f's.bar(0).phrase({_part(tone)!r}, [(0, "1", 1), (1.5, "5", .5, .7), (2, chord("Am7"), 2)])')
     for name in tuned:
         lines.append(f's.bar(0).phrase({name!r}, [(0, "A1", 1.5), (2.5, "E1", 1)])      # the bass line follows your harmony')
-    lines += ['s.copy(0, bars=1, to=1, repeats=3)',
+    lines.append('s.copy(0, bars=1, to=1, repeats=3)')
+    sub = next((n for n, r in found.items() if r and r[0][0] and re.search(r'\bsub\b', n, re.I)), None)
+    if sub and top:
+        # A sub alone sits below 80 Hz, and drive adds almost nothing above it.
+        lines.append(f"if any(e.part == {_part(sub)!r} for e in s.song.events):      # doubles the sub for small speakers, keep it after the notes")
+        lines.append(f"    s.layer({_part(sub)!r}, 'bass_top', s.box.pick({top!r}))")
+        lines.append("    s['bass_top'].set(gain_db=-8)")
+        lines.append("    s['bass_top'].fx('eq', eq(low_cut=80))")
+    lines += [
               'print(s.export("take.mp3", tail_beats=4))      # checks and measures the mix, read what it returns',
               's.save()']
     return lines
@@ -331,7 +346,7 @@ def palette(box, character, *, roles=('808', 'kick', 'clap', 'hat', 'snare'),
     if found and not roles:
         # Music without drums needs no pack, so the starter comes at once.
         return dict(mode='starter', warning=warning, character=character, picked={}, root=str(box.root),
-                    surge_leads=surge_leads, instruments=found, unknown=unknown)
+                    surge_leads=surge_leads, instruments=found, unknown=unknown, bass_top=_bass_top(box, found))
 
     if pack_id:
         if not packs_file.is_file():
@@ -365,7 +380,7 @@ def palette(box, character, *, roles=('808', 'kick', 'clap', 'hat', 'snare'),
         # Remember what was offered, so the starter after the import still has the instruments.
         found = found or {k: [tuple(r) for r in v] for k, v in saved.get('instruments', {}).items()}
         return dict(mode='imported', warning=warning, pack=chosen, picked=picked, root=str(box.root),
-                    shorten_hints=shorten_hints, surge_leads=surge_leads, instruments=found)
+                    shorten_hints=shorten_hints, surge_leads=surge_leads, instruments=found, bass_top=_bass_top(box, found))
 
     # Search mode: collect unique pack leads matching character and roles
     queries = [character, *[r for r in roles if r not in character.lower()][:3]]
@@ -424,7 +439,7 @@ def format_palette(data):
 
     if data['mode'] == 'starter':
         lines += [f"PALETTE without drums for: {data['character']}", *_instrument_lines(data), '',
-                  *starter(Path(data['root']), {}, data['instruments'])]
+                  *starter(Path(data['root']), {}, data['instruments'], top=data.get('bass_top'))]
         return '\n'.join(lines)
 
     lines += [f"PALETTE ready: {data['pack']['id']} | {data['pack']['title']}", '', 'Samples:']
@@ -435,7 +450,7 @@ def format_palette(data):
         lines += ['', 'Live synth preset leads:']
         lines.extend(f'  {x}' for x in data['surge_leads'][:5])
     lines += _instrument_lines(data)
-    lines += ['', *starter(Path(data['root']), data['picked'], data.get('instruments') or {}, data.get('shorten_hints', ()))]
+    lines += ['', *starter(Path(data['root']), data['picked'], data.get('instruments') or {}, data.get('shorten_hints', ()), data.get('bass_top'))]
     return '\n'.join(lines)
 
 

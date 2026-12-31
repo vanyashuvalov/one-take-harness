@@ -132,6 +132,13 @@ class PrepTests(ProjectCase):
 
 
 class HeldSounds(unittest.TestCase):
+    def test_a_sub_gets_an_audible_double(self):
+        found = {'sub bass': [('pick-000000000001', 'surge Surge XT local | Bass / Sub 1')]}
+        text = '\n'.join(prep.starter(Path('.'), {}, found, top='pick-000000000002'))
+        self.assertIn("s.layer('sub_bass', 'bass_top', s.box.pick('pick-000000000002'))", text)
+        self.assertLess(text.index('s.copy('), text.index('s.layer('))
+        compile(text[text.index('from session'):], 'song.py', 'exec')
+
     def test_held_notes_do_not_start_with_a_short_bank(self):
         rows = ['bank X | string ensemble 1', 'sfz VSCO CC0 | Cello Ensemble Pizzicato', 'surge Surge XT local | Pads / Comb Strings ~ sustained']
         order = sorted(rows, key=lambda r: prep._fits('string ensemble', None, r))
